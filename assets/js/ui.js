@@ -46,6 +46,47 @@ export function wrapDerivations(root) {
   }
 }
 
+// Closed form with an optional derivation, in one frame (fix-06): the formula centered,
+// a small toggle at the bottom right ("Derivation ↓"), and the derivation expanding
+// below a divider inside the same frame. formula: an element holding display math;
+// derivations: <details class="derivation"> elements (their content is used, the
+// summary gives the toggle label). With no derivation, the frame holds the formula only.
+export function formulaBox(formula, derivations = []) {
+  const box = document.createElement('div');
+  box.className = 'formula-box';
+  const main = document.createElement('div');
+  main.className = 'formula-main';
+  if (formula) main.append(...formula.childNodes);
+  box.appendChild(main);
+  const body = document.createElement('div');
+  body.className = 'formula-deriv';
+  for (const d of derivations) {
+    for (const n of [...d.childNodes]) {
+      if (n.nodeName === 'SUMMARY') continue;
+      if (n.nodeType === 1 && n.classList.contains('body')) body.append(...n.childNodes);
+      else body.appendChild(n);
+    }
+  }
+  if (!body.textContent.trim()) return box;
+  const label = derivations[0]?.querySelector('summary')?.textContent.trim() || 'Derivation';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'formula-toggle';
+  body.hidden = true;
+  body.id = `deriv-${Math.random().toString(36).slice(2, 8)}`;
+  toggle.setAttribute('aria-controls', body.id);
+  const set = (open) => {
+    body.hidden = !open;
+    toggle.setAttribute('aria-expanded', open);
+    toggle.textContent = `${label} ${open ? '↑' : '↓'}`;
+    box.classList.toggle('open', open);
+  };
+  toggle.addEventListener('click', () => set(body.hidden));
+  set(false);
+  box.append(toggle, body);
+  return box;
+}
+
 // Numbers. Signs use a true minus.
 export function fmt(x, dp = 4) {
   if (!Number.isFinite(x)) return '–';

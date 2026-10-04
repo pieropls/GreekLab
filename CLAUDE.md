@@ -39,11 +39,17 @@
 - Charts: y-axis label is the Greek symbol (or name), x-axis label is S (S_T for payoffs).
   Units only in the hover readout. No chart background or outer border.
 - Greek page order: breadcrumb · title · chips (exposure tags + definition chip linking to
-  Basics) · 01 Introduction · 02 Closed form (boxed formula + collapsed derivation) ·
-  03 Plot (controls, chart) · bottom nav (prev · ten-Greek row · next, then Back to strategy).
-  No top switcher. Arrow keys navigate. Parameters persist in the URL.
+  Basics) · Introduction · Closed form · Plot (controls, chart) · bottom nav (prev ·
+  ten-Greek row · next, then Back to strategy). No top switcher. Arrow keys navigate.
+  Parameters persist in the URL.
+- Greek page subtitles are unnumbered h3, the same style as the strategy page subsections.
+  The strategy page keeps its numbered h2 sections.
+- Closed form and derivation share one frame with an inline toggle ("Derivation ↓/↑",
+  collapsed by default): formulaBox in assets/js/ui.js. No derivation: framed formula only.
 - Exposure tags: "long"/"short" only; zone tags use desk moneyness (ITM/OTM for single-option
   strategies, strike zones for multi-strike). Computed by the classifier (area share > 1%).
 - Exposure table Sign column is computed; Range and Effect are authored.
-- Charts: one control-row component everywhere; tracks 2px #D2D2CC. Readout: symbol and unit
-  once in the header, rows in a 3-column grid, no KaTeX inside. Axis titles never overlap ticks.
+- Charts: one control-row component everywhere; tracks 2px #D2D2CC; below 600px, sliders two
+  per row. Readout: header = the Greek's name plus its readoutUnit (greeks.js), once, on one
+  line at 375px; rows in a 3-column grid, no KaTeX inside. deskUnit keeps the full unit
+  wording. Axis titles never overlap ticks.

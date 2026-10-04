@@ -4,7 +4,7 @@
 // fetched at load: the strategy file stays the single source. Chart parameters
 // live in the URL (&K=&sigma=&r=&m=), so they persist from one Greek to the next.
 
-import { injectHeader, renderMath, wrapDerivations } from './ui.js';
+import { injectHeader, renderMath, formulaBox } from './ui.js';
 import { CATALOGUE, withParams, strategyGreeks, exposureTags } from './legs.js';
 import { GREEKS } from './greeks.js';
 import { greekChart, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
@@ -98,18 +98,20 @@ async function render() {
     `<a class="def-chip" href="../basics/#greek-${greek.key}" title="Definition in Basics">$${inlineFraction(greek.definition)}$ ↗</a>`;
   head.append(el('h1', null, title(greek)), chips);
 
-  // Sections, numbered like the strategy page; empty ones are left out.
+  // Subsections: unnumbered h3, the same style as the strategy page subsections.
+  // Empty ones are left out.
   const sections = [];
   const section = (id, label, nodes) => {
     if (!nodes.length) return;
     const sec = el('section');
     sec.id = id;
-    sec.append(el('h2', null, `<span class="n">${String(sections.length + 1).padStart(2, '0')}</span>${label}`), ...nodes);
+    sec.append(el('h3', null, label), ...nodes);
     sections.push(sec);
   };
   const chartMount = el('div', 'greek-chart');
   section('introduction', 'Introduction', text);
-  section('closed-form', 'Closed form', [...(formula ? [formula] : []), ...derivations]);
+  // Closed form and derivation share one frame, with the derivation behind a toggle.
+  section('closed-form', 'Closed form', formula || derivations.length ? [formulaBox(formula, derivations)] : []);
   section('plot', 'Plot', [chartMount]);
 
   // Bottom navigation: previous · the ten Greeks · next, then back to the strategy.
@@ -128,7 +130,6 @@ async function render() {
   setNav();
 
   main.replaceChildren(crumbs, head, ...sections, nav);
-  wrapDerivations(main);
   renderMath(main);
 
   const build = (p, T) => withParams(strategy, p.K, T);

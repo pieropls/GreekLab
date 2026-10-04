@@ -59,6 +59,7 @@ docs/fix-02.md             fix 02: scalable strategy template, Greeks grid, comp
 docs/fix-03.md             fix 03: Greek tiles and Greek pages, Basics tables, review items
 docs/fix-04.md             fix 04: exposure tags, cleaner charts, no background fills
 docs/fix-05.md             fix 05: chart repair, Greek page structure, moneyness tags
+docs/fix-06.md             fix 06: Greek page subtitles, closed form box, readout headers, phones
 docs/strategy-template.md  how to add a strategy page, and the exposure classifier
 docs/screenshots/          visual checks per fix (Greek pages and the Long Call plot, 1440px and 375px)
 CLAUDE.md                  standing rules for contributors and coding agents

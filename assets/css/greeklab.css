@@ -351,7 +351,7 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
   transition: opacity 100ms;
 }
 .plot .tip.show { opacity: 1; }
-.plot .tip .head { color: var(--muted); margin-bottom: 2px; }
+.plot .tip .head { color: var(--muted); margin-bottom: 2px; white-space: nowrap; }
 .plot .tip .row { display: grid; grid-template-columns: 24px auto auto; column-gap: 10px; align-items: center; }
 /* Rows share one set of columns, so swatches, labels and values line up exactly. */
 @supports (grid-template-columns: subgrid) {
@@ -461,6 +461,26 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 @media (min-width: 1100px) { .doc > .greek-page { grid-column: 2; } }
 .formula { border: 1px solid var(--line); border-radius: 2px; padding: 12px 16px; margin: 0 0 1em; }
 
+/* Closed form with an optional derivation in one frame (formulaBox in ui.js). */
+.formula-box { border: 1px solid var(--line); border-radius: 2px; margin: 0 0 1em; }
+.formula-main { padding: 14px 16px 6px; }
+.formula-main .katex-display { margin: 0; }
+.formula-box:not(:has(.formula-toggle)) .formula-main { padding-bottom: 14px; }
+.formula-toggle {
+  display: block;
+  margin: 0 12px 8px auto;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.formula-toggle:hover { color: var(--accent); }
+.formula-deriv { border-top: 1px solid var(--line); padding: 20px; }
+.formula-deriv > :last-child { margin-bottom: 0; }
+
 .greek-page { padding-top: 32px; }
 .crumbs { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
 .crumbs a { color: var(--muted); }
@@ -519,6 +539,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .doc-main h2 { font-size: 20px; margin-top: 48px; }
   .doc-main h3 { margin-top: 28px; }
   details.derivation > .body { padding: 16px 14px; }
+  .formula-deriv { padding: 16px 14px; }
   details.derivation > summary { padding: 9px 12px; }
   .ctl input[type='text'] { font-size: 14px; }
   .gtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -527,6 +548,11 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .greek-list { grid-column: 1 / -1; grid-row: 2; }
   /* Fixed-layout tables keep their proportions and scroll inside their wrapper. */
   .table-wrap table { min-width: 600px; }
+}
+
+/* Phones: sliders two per row (min 140px, 16px gap); the payoff plot's six make three rows. */
+@media (max-width: 599.98px) {
+  .ctl-row { grid-template-columns: repeat(2, minmax(140px, 1fr)); column-gap: 16px; }
 }
 
 @media (max-width: 560px) {

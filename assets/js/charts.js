@@ -275,12 +275,14 @@ class Plot {
       `<div class="head">${d.tip.head(xv)}</div>` +
         order.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span class="sw">${swatch(r.s)}</span><span class="lab">${r.s.label}</span><span class="val">${fmtY(r.v)}</span></div>`).join(''),
     );
-    // Fits its content, at most 40% of the plot; 12px right of the cursor, flipped to its
-    // left in the right half of the plot; 8px below the top of the plot area.
-    this.tip.style('max-width', `${Math.round(0.4 * this.width)}px`).style('top', `${this.m.top + 8}px`);
+    // Fits its content, at most 40% of the plot (on phones, the plot width, so the header
+    // stays on one line); 12px right of the cursor, flipped to its left in the right half
+    // of the plot, kept inside the plot; 8px below the top of the plot area.
+    const maxW = this.width < 600 ? this.width : Math.round(0.4 * this.width);
+    this.tip.style('max-width', `${maxW}px`).style('top', `${this.m.top + 8}px`);
     const tipW = this.tip.node().offsetWidth;
     const left = px < this.iw / 2 ? this.m.left + px + 12 : this.m.left + px - 12 - tipW;
-    this.tip.style('left', `${Math.max(0, left)}px`).classed('show', true);
+    this.tip.style('left', `${Math.max(0, Math.min(left, this.width - tipW))}px`).classed('show', true);
   }
 
   unhover() {
@@ -485,7 +487,8 @@ export function greekChart(mount, greek, { greeksAt, strikes, state, onChange })
     const p = { K: state.K, r: state.r / 100 };
     const sigma = state.sigma / 100;
     const xs = spotGrid(p.K, 0.4 * p.K);
-    const head = [greek.glyph || greek.name.toLowerCase(), greek.deskUnit].filter(Boolean).join(' ');
+    // Readout header: the Greek's name and its short unit code (fix-06).
+    const head = [greek.name.toLowerCase(), greek.readoutUnit].filter(Boolean).join(' ');
     plot.render(
       {
         x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
