@@ -193,6 +193,7 @@ const LIVE = {
   'long-call': LONG_CALL.legs,
   'short-call': [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }],
   'long-put': [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }],
+  'short-put': [{ type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }],
 };
 
 const GROUPS = [

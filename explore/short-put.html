@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Put · GreekLab</title>
+<meta name="description" content="Short Put: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-put">
+
+<section data-slot="definition">
+<p>Selling a put gives the buyer the right, but not the obligation, to sell the underlying $S$ to you at the strike $K$ on the expiry date $T$. You receive the premium $P_0$ today and take on the obligation to buy if the buyer exercises.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = -(K - S_T)^+, \qquad \text{P\&amp;L}_T = P_0 - (K - S_T)^+ .$$
+</section>
+
+<section data-slot="price">
+$$V = -P = -\left[Ke^{-r\tau}N(-d_2) - S\,N(-d_1)\right], \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The seller receives $P$ today and owes $(K-S_T)^+$ at expiry, so the position is worth $V=-P$. The put price $P$ is derived on the <a href="long-put.html">Long Put</a> page.</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>The seller's worst case</summary>
+<p>The loss at expiry, $(K-S_T)^+ - P_0$, is largest when the underlying goes to zero:</p>
+<div class="eq">$$\text{Max loss} = K - P_0 .$$</div>
+<p>From the Long Put page, $P \ge \left(Ke^{-r\tau}-S\right)^+$, so before expiry the position is worth $V = -P \le -\left(Ke^{-r\tau}-S\right)^+$. Deep in the money this bound is above minus the intrinsic value $-(K-S)$: the seller can be better off before expiry than at exercise, which is why early assignment of an American put is a real risk.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to stay above the strike, or to rise, and want to collect the premium $P_0$.</li>
+<li><em>Buying at a discount</em>: if assigned, you buy the stock at $K$, an effective price of $K - P_0$. Investors sell puts on stocks they would be happy to own.</li>
+<li>You are <em>short volatility</em> and short the downside: the premium is rich because downside puts trade at high implied volatility, but losses accelerate in a sell-off, when volatility rises at the same time.</li>
+<li><em>Cash-secured</em> or <em>naked</em>: a cash-secured put keeps the strike in cash so the purchase is funded; a naked short put uses margin, which rises in a sell-off.</li>
+<li>Strike choice: an <em>out-of-the-money</em> put collects less premium but is less likely to be assigned; an <em>in-the-money</em> put behaves like a long stock position.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Gains when the spot rises."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Hedged, the position loses on large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-rKe^{-r\\tau},\\,+\\infty)$",
+    "effect": "Usually gains as time passes; can lose deep in the money."
+  },
+  {
+    "greek": "rho",
+    "range": "$(0,\\,K\\tau e^{-r\\tau})$",
+    "effect": "Gains when rates rise; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = N(-d_1) = 1 - N(d_1)$$</div>
+<p>Between 0 and 1: the position gains when the spot rises. As expiry approaches it sharpens into a step: 1 if $S&lt;K$, 0 if $S&gt;K$. To hedge one short put, sell $N(-d_1)$ shares.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its delta is minus the put's: $\;\Delta = \dfrac{\partial V}{\partial S} = -\dfrac{\partial P}{\partial S} = -\big(N(d_1)-1\big) = N(-d_1)$. The put's delta is derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Negative: the position is short convexity, like the short call. Delta-hedged, it loses about $\tfrac12\lvert\Gamma\rvert(\delta S)^2$ on a move in either direction, most near the strike and close to expiry.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its gamma is minus the put's: $\;\Gamma = \dfrac{\partial^2 V}{\partial S^2} = -\dfrac{\partial^2 P}{\partial S^2} = -\dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$. The put's gamma is derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -S\sqrt{\tau}\,N'(d_1)$$</div>
+<p>Negative: the position gains when implied volatility falls. Largest near the money and for long maturities.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its vega is minus the put's: $\;\nu = \dfrac{\partial V}{\partial \sigma} = -\dfrac{\partial P}{\partial \sigma} = -S\sqrt{\tau}\,N'(d_1)$. The put's vega is derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(-d_2)$$</div>
+<p>Positive except deep in the money: the seller earns the put's decay. Deep in the money the put's value grows toward the strike as time passes, so the short position loses.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its theta is minus the put's: $\;\Theta = \dfrac{\partial V}{\partial t} = -\dfrac{\partial P}{\partial t} = \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(-d_2)$. The put's theta is derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = K\tau\,e^{-r\tau}N(-d_2)$$</div>
+<p>Positive: a higher rate lowers the value of the put you sold. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its rho is minus the put's: $\;\rho = \dfrac{\partial V}{\partial r} = -\dfrac{\partial P}{\partial r} = K\tau\,e^{-r\tau}N(-d_2)$. The put's rho is derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = \dfrac{N'(d_1)\,d_2}{\sigma}$$</div>
+<p>In the money a rise in volatility lowers the short put's delta; out of the money it raises it. On equity indices, where volatility rises as prices fall, the position gets longer the market as it sells off, which deepens losses.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its vanna is minus the put's: $\;\text{vanna} = \dfrac{\partial^2 V}{\partial S\,\partial \sigma} = -\dfrac{\partial^2 P}{\partial S\,\partial \sigma} = \dfrac{N'(d_1)\,d_2}{\sigma}$. The put's vanna is derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$$</div>
+<p>Negative on both sides of the strike: large volatility moves hurt the seller more than vega alone suggests. Slightly positive only in a narrow band around $S = Ke^{-r\tau}$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its volga is minus the put's: $\;\text{volga} = \dfrac{\partial^2 V}{\partial \sigma^2} = -\dfrac{\partial^2 P}{\partial \sigma^2} = -S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$. The put's volga is derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward 1 if $S&lt;K$, toward 0 if $S&gt;K$, and toward $\tfrac12$ exactly at the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its charm is minus the put's: $\;\text{charm} = \dfrac{\partial^2 V}{\partial S\,\partial t} = -\dfrac{\partial^2 P}{\partial S\,\partial t} = N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$. The put's charm is derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$$</div>
+<p>Typically positive: the short vega shrinks as expiry approaches, so the seller's volatility risk falls every day.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its veta is minus the put's: $\;\text{veta} = \dfrac{\partial^2 V}{\partial \sigma\,\partial t} = -\dfrac{\partial^2 P}{\partial \sigma\,\partial t} = -S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$. The put's veta is derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Negative below the gamma peak and positive above it: the short gamma deepens as the spot approaches the strike from below, then fades above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short put is worth $V = -P$, so its speed is minus the put's: $\;\text{speed} = \dfrac{\partial^3 V}{\partial S^3} = -\dfrac{\partial^3 P}{\partial S^3} = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$. The put's speed is derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Large downside.</em> The maximum loss, $K - P_0$, is reached if the stock goes to zero. Losses come in sell-offs, when implied volatility also rises, so delta and vega mark the position down at the same time.</li>
+<li><em>Early assignment.</em> An American put can be exercised early when deep in the money, even without dividends (see the Long Put page), so the seller can be assigned before expiry.</li>
+<li><em>Skew.</em> The seller collects the high implied volatility of downside strikes. That premium pays for crash risk: it is earned most of the time and given back, with interest, in sharp sell-offs.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, the put is $P = Ke^{-r\tau}N(-d_2) - Se^{-q\tau}N(-d_1)$, with $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the short put's delta becomes $e^{-q\tau}N(-d_1)$. Dividends raise the put, which hurts the seller.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
