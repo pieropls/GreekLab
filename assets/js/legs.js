@@ -192,6 +192,7 @@ export const LONG_CALL = { name: 'Long Call', legs: [{ type: 'call', side: +1, K
 const LIVE = {
   'long-call': LONG_CALL.legs,
   'short-call': [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }],
+  'long-put': [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }],
 };
 
 const GROUPS = [
