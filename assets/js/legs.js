@@ -76,6 +76,82 @@ export function maxGain(strategy, premium) {
   return Math.max(...points.map((S) => payoffAtExpiry(strategy, S) - premium));
 }
 
+// Spot grid on [K - w, K + w], denser near the strike where short-dated Greeks are
+// sharpest (spacing about 0.4x uniform at K, 2.5x at the edges). Includes K itself.
+// Shared by the charts and the exposure tags, so tags describe what is plotted.
+export function spotGrid(K, w, n = 361) {
+  const a = 2.5;
+  return Array.from({ length: n }, (_, i) => K + (w * Math.sinh(a * (-1 + (2 * i) / (n - 1)))) / Math.sinh(a));
+}
+
+// Exposure tags (fix-04, section 1): the sign of one Greek, zone by zone between the
+// strikes, computed from the legs at the default parameters over the plotted grid
+// (0.6K to 1.4K), for the 3M and 1W maturities.
+// A sign counts in a zone when it holds at least 1% of the zone's area between the
+// curve and zero. Area rather than pointwise values: Greeks such as speed or charm
+// change sign slightly off the strike, and the sliver next to K would otherwise make
+// the zone mixed. A zone with under 1% of the largest zone's area has no sign ('0').
+// Maturities combine as: equal signs stay; a mixed or empty zone at one maturity takes
+// the other's sign; opposite signs give '±'. A zone that is '±' gets no tag.
+const SUB = '₀₁₂₃₄₅₆₇₈₉';
+const sub = (n) => String(n).split('').map((d) => SUB[d]).join('');
+
+export function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 / 365] } = {}) {
+  const K0 = strategy.legs[0].K;
+  const xs = spotGrid(K0, 0.4 * K0);
+  const strikes = [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
+  const edges = [-Infinity, ...strikes, Infinity];
+  const perMaturity = taus.map((tau) => {
+    const strat = withParams(strategy, K0, tau);
+    const ys = xs.map((S) => strategyGreeks(strat, S, sigma, r)[key]);
+    const areas = edges.slice(0, -1).map((lo, z) => {
+      const hi = edges[z + 1];
+      let pos = 0;
+      let neg = 0;
+      for (let i = 1; i < xs.length; i++) {
+        if (!(xs[i - 1] >= lo && xs[i] <= hi)) continue; // segments inside the zone
+        const y = (ys[i] + ys[i - 1]) / 2;
+        const dA = Math.abs(y) * (xs[i] - xs[i - 1]);
+        if (y > 0) pos += dA;
+        else neg += dA;
+      }
+      return { pos, neg };
+    });
+    const largest = Math.max(...areas.map((a) => a.pos + a.neg));
+    return areas.map(({ pos, neg }) => {
+      const tot = pos + neg;
+      if (!(tot > 0.01 * largest)) return '0';
+      const p = pos >= 0.01 * tot;
+      const m = neg >= 0.01 * tot;
+      return p && m ? '±' : p ? '+' : '−';
+    });
+  });
+  const combine = (a, b) => (a === b ? a : a === '0' ? b : b === '0' ? a : a === '±' ? b : b === '±' ? a : '±');
+  const signs = perMaturity.reduce((acc, s) => acc.map((x, i) => combine(x, s[i])));
+  // Merge adjacent zones with the same sign.
+  const zones = [];
+  signs.forEach((sign, z) => {
+    const last = zones.at(-1);
+    if (last && last.sign === sign) last.hi = z + 1;
+    else zones.push({ lo: z, hi: z + 1, sign });
+  });
+  const name = (i) => (strikes.length > 1 ? `K${sub(i + 1)}` : 'K');
+  const label = ({ lo, hi }) =>
+    lo === 0 ? `S < ${name(hi - 1)}` : hi === edges.length - 1 ? `S > ${name(lo - 1)}` : `${name(lo - 1)} < S < ${name(hi - 1)}`;
+  return zones.map((z) => ({ sign: z.sign, label: label(z) }));
+}
+
+export function exposureTags(strategy, key, opts) {
+  const zones = exposureZones(strategy, key, opts);
+  const signed = zones.filter((z) => z.sign === '+' || z.sign === '−');
+  if (!signed.length) return [];
+  const side = (z) => (z.sign === '+' ? 'long' : 'short');
+  const uniform = zones.every((z) => z.sign === signed[0].sign || z.sign === '0');
+  return uniform
+    ? [{ side: side(signed[0]), text: `${side(signed[0])} ${key}` }]
+    : signed.map((z) => ({ side: side(z), text: `${side(z)} ${key} · ${z.label}` }));
+}
+
 // Same structure, legs re-struck and re-dated by a common scale (used by the
 // parameter panel: strikes relative to K = 100, maturities relative to T).
 export function withParams(strategy, K, T) {

@@ -15,7 +15,7 @@ const LIVE = {
 
 Write legs at the reference strike `K = 100` and maturity `T = 0.25`. The page's `K` and `T` controls rescale every leg in proportion to the first one. Stock legs go in `stock` on the strategy (see `legs.js`).
 
-Header, tags, plot, breakevens, max loss, the ten Greek tiles and the ten Greek pages are all computed from these legs.
+Header, tags, plot, breakevens, max loss, the ten Greek tiles, the ten Greek pages and their exposure tags (`long vanna · S < K`, ...) are all computed from these legs. Never write exposure tags by hand.
 
 ## 2. Page
 

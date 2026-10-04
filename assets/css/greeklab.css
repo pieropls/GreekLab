@@ -24,7 +24,6 @@
 
 :root {
   --bg: #FAFAF8;
-  --surface: #FFFFFF;
   --ink: #111111;
   --muted: #6B6B6B;
   --line: #E4E4E0;
@@ -71,7 +70,6 @@ code {
   border: 1px solid var(--line);
   border-radius: 2px;
   padding: 0 4px;
-  background: var(--surface);
 }
 
 ::selection { background: rgba(47, 91, 234, 0.15); }
@@ -171,6 +169,10 @@ code {
 .tag.neutral { background: var(--muted); }
 .tag.vol { color: var(--ink); border-color: var(--ink); background: transparent; }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+/* Exposure tags on Greek pages: long filled green, short filled red. */
+.tag.exp { color: #fff; border-color: transparent; }
+.tag.exp.long { background: var(--pos); }
+.tag.exp.short { background: var(--neg); }
 
 /* Landing */
 
@@ -184,7 +186,6 @@ code {
   gap: 10px;
   padding: 24px;
   min-height: 200px;
-  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 2px;
   color: var(--ink);
@@ -224,7 +225,6 @@ code {
   gap: 10px;
   padding: 14px 16px;
   min-height: 116px;
-  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 2px;
   color: var(--ink);
@@ -255,7 +255,6 @@ details.derivation {
   border: 1px solid var(--line);
   border-radius: 2px;
   margin: 0 0 1em;
-  background: var(--bg);
 }
 details.derivation > summary {
   cursor: pointer;
@@ -271,7 +270,6 @@ details > summary::-webkit-details-marker { display: none; }
 details.derivation > summary::before { content: '→'; color: var(--muted); display: inline-block; transition: transform 150ms; }
 details[open] > summary::before { transform: rotate(90deg); color: var(--accent); }
 details.derivation > summary:hover { color: var(--accent); }
-details.derivation[open] { background: var(--surface); }
 details.derivation[open] > summary { border-bottom: 1px solid var(--line); }
 details.derivation > .body { padding: 20px; }
 details.derivation > .body > :last-child { margin-bottom: 0; }
@@ -326,18 +324,19 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
   white-space: nowrap;
 }
 .chip:hover { border-color: var(--ink); color: var(--ink); }
-.chip.on { border-color: var(--ink); color: var(--ink); background: var(--surface); }
+.chip.on { border-color: var(--ink); color: var(--ink); }
 .chip .sw { display: block; }
 .chip:not(.on) .sw { opacity: 0.35; }
 
-.plot { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 2px; touch-action: pan-y; }
+/* Charts sit directly on the page: no background, no outer border. */
+.plot { position: relative; touch-action: pan-y; }
 .plot svg { display: block; width: 100%; height: auto; overflow: visible; }
 .plot .tip {
   position: absolute;
   top: 8px;
   z-index: 2;
   pointer-events: none;
-  background: var(--surface);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 2px;
   padding: 6px 9px;
@@ -350,19 +349,22 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .plot .tip.show { opacity: 1; }
 .plot .tip .x { color: var(--muted); }
 .plot .tip .row { display: flex; justify-content: space-between; gap: 16px; }
+.plot .tip { max-width: calc(100% - 8px); }
+.plot .tip .row span:last-child { white-space: normal; text-align: right; }
 .plot .tip .row span:first-child { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .plot .tip .row.hi span { color: var(--ink); }
 
 .axis text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
 .axis path, .axis line { stroke: var(--line); }
 .grid line { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
-.axis-label { font-size: 12px; fill: var(--muted); }
+.axis-title { position: absolute; pointer-events: none; font-size: 14px; color: var(--muted); line-height: 1; }
+.axis-title .katex { font-size: 1.05em; }
 .series { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
 .series-label { font-size: 12px; }
 .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .marker-label { font-size: 11px; fill: var(--muted); }
 .crosshair { stroke: var(--ink); stroke-width: 1; opacity: 0.35; }
-.dot { stroke: var(--surface); stroke-width: 1.5; }
+.dot { stroke: var(--bg); stroke-width: 1.5; }
 
 /* Control rows: always above the chart they drive. */
 
@@ -442,7 +444,12 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .formula { border: 1px solid var(--line); border-radius: 2px; padding: 12px 16px; margin: 0 0 1em; }
 
 .greek-page { padding-top: 32px; }
-.crumbs { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+.crumbs { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.greek-switch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 13px; margin-bottom: 24px; }
+.greek-switch a { color: var(--muted); padding: 2px 0; }
+.greek-switch a:hover { color: var(--ink); text-decoration: none; }
+.greek-switch a.current { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.greek-switch .katex { font-size: 1.1em; }
 .crumbs a { color: var(--muted); }
 .crumbs a:hover { color: var(--accent); }
 .greek-head h1 { font-size: 40px; letter-spacing: -0.03em; margin-bottom: 12px; }

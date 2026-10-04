@@ -192,7 +192,7 @@ $$C = S\,N(d_1) - Ke^{-r\tau}N(d_2), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \
 
 <article data-greek="volga">
 <div class="formula">$$\text{volga} = \nu\,\dfrac{d_1 d_2}{\sigma}$$</div>
-<p>Positive on both sides of the strike and slightly negative close to the money: a call far from the strike, in or out of the money, gains more from large volatility moves than vega alone suggests.</p>
+<p>Positive on both sides of the strike, and slightly negative only in a narrow band around $S = Ke^{-r\tau}$, where the forward equals the strike: a call far from the strike, in or out of the money, gains more from large volatility moves than vega alone suggests.</p>
 <details class="derivation"><summary>Derivation</summary>
 <p>Differentiate $\nu = S\sqrt{\tau}\,N'(d_1)$ with respect to $\sigma$. The density satisfies $N''(x) = -x\,N'(x)$, so</p>
 <div class="eq">$$\text{volga} = S\sqrt{\tau}\,N''(d_1)\frac{\partial d_1}{\partial \sigma} = S\sqrt{\tau}\,\big(-d_1N'(d_1)\big)\left(-\frac{d_2}{\sigma}\right) = S\sqrt{\tau}\,N'(d_1)\,\frac{d_1d_2}{\sigma} = \nu\,\frac{d_1d_2}{\sigma}. \qquad\blacksquare$$</div>

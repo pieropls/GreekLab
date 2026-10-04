@@ -36,3 +36,9 @@
 - Tables: table-layout fixed with explicit column widths; tables of the same kind share
   widths; math-only cells centered, text cells left-aligned. No fills, except the Map of
   the Greeks, whose fills encode the order of the Greek.
+- Every element has the page background. Only exceptions: filled tags, Map of the Greeks
+  cells, slider thumbs. Borders are 1px --line.
+- Charts: y-axis label is the Greek symbol (or name), x-axis label is S (S_T for payoffs).
+  Units only in the hover readout. No chart background or outer border.
+- Greek pages show exposure tags computed from the legs (fix-04 section 1), never authored.
+- Greek pages: switcher row, prev/next links and arrow keys; parameters persist in the URL.

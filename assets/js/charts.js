@@ -3,7 +3,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, payoffAtExpiry, breakevens, maxLoss } from './legs.js';
+import { strategyPrice, payoffAtExpiry, breakevens, maxLoss, spotGrid } from './legs.js';
 import { controlRow, renderMath, fmt, fmtSigned, fmtDays, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
@@ -32,12 +32,12 @@ const REF = { K: 100, sigma: 0.2, r: 0.04, tau: 0.25 };
 let uid = 0;
 const linspace = (a, b, n) => d3.range(n).map((i) => a + ((b - a) * i) / (n - 1));
 
-// Spot grid on [K - w, K + w], denser near the strike where short-dated Greeks are
-// sharpest (spacing about 0.4x uniform at K, 2.5x at the edges). Includes K itself.
-function strikeGrid(K, w, n = 361) {
-  const a = 2.5;
-  return linspace(-1, 1, n).map((u) => K + (w * Math.sinh(a * u)) / Math.sinh(a));
-}
+// Axis titles and readout symbols are math, typeset with KaTeX (loaded before this module).
+const tex = (t) => (window.katex ? window.katex.renderToString(t, { throwOnError: false }) : t);
+const escapeHTML = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const titleHTML = (spec) => (spec.tex ? tex(spec.tex) : escapeHTML(spec.label || ''));
+// The Greek's symbol, or its name when it has none.
+const greekSymbol = (g) => (g.symbol ? tex(g.symbol) : g.name.toLowerCase());
 
 const strikesOf = (strategy) => [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
 
@@ -74,12 +74,13 @@ class Plot {
     this.gSeries = g.append('g').attr('clip-path', `url(#${id}c)`);
     this.gLabels = g.append('g');
     this.gDots = g.append('g');
-    this.yLabel = g.append('text').attr('class', 'axis-label');
-    this.xLabel = g.append('text').attr('class', 'axis-label').attr('text-anchor', 'end');
+
     this.gHover = g.append('g').style('display', 'none').attr('pointer-events', 'none');
     this.cross = this.gHover.append('line').attr('class', 'crosshair');
     this.overlay = g.append('rect').attr('fill', 'transparent');
     this.tip = d3.select(this.box).append('div').attr('class', 'tip');
+    this.yTitle = d3.select(this.box).append('div').attr('class', 'axis-title');
+    this.xTitle = d3.select(this.box).append('div').attr('class', 'axis-title');
 
     this.overlay
       .on('pointermove pointerdown', (e) => this.hover(e))
@@ -137,8 +138,9 @@ class Plot {
     this.gX.attr('transform', `translate(0,${ih})`);
     tr(this.gX).call(xAxis);
     tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0));
-    this.yLabel.attr('x', -m.left + 4).attr('y', -11).text(d.y.label);
-    this.xLabel.attr('x', iw).attr('y', ih + 33).text(d.x.label);
+    // Axis titles: symbol on y, S on x. Units live in the hover readout only.
+    this.yTitle.html(titleHTML(d.y)).style('left', '4px').style('top', '2px');
+    this.xTitle.html(titleHTML(d.x)).style('right', `${m.right}px`).style('top', `${m.top + ih + 18}px`);
 
     const line = d3.line().defined((p) => Number.isFinite(p[1])).x((p) => x(p[0])).y((p) => y(p[1]));
 
@@ -256,7 +258,7 @@ class Plot {
 
     const fmtY = d.y.fmt || ((v) => fmtValue(v));
     this.tip.html(
-      `<div class="x">${d.x.fmt(xv)}${d.y.unit ? ` · ${d.y.unit}` : ''}</div>` +
+      `<div class="x">${d.x.fmt(xv)}</div>` +
         rows.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span>${swatch(r.s)}${r.s.name || r.s.label}</span><span>${fmtY(r.v)}</span></div>`).join(''),
     );
     const tipW = this.tip.node().offsetWidth;
@@ -359,7 +361,7 @@ export function payoffChart(mount, { build }) {
     const strat = build(p);
     const premium = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
     const t = state.days / DAYS_PER_YEAR;
-    const xs = strikeGrid(p.K, 0.5 * p.K);
+    const xs = spotGrid(p.K, 0.5 * p.K);
     const expiry = xs.map((S) => [S, payoffAtExpiry(strat, S) - premium]);
     // Fixed y-range for given parameters, so the convergence reads clearly.
     const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - premium);
@@ -382,7 +384,7 @@ export function payoffChart(mount, { build }) {
     ];
     plot.render(
       {
-        x: { domain: [xs[0], xs.at(-1)], label: 'spot at expiry, S_T', fmt: (v) => `S = ${v.toFixed(2)}` },
+        x: { domain: [xs[0], xs.at(-1)], tex: 'S_T', fmt: (v) => `S = ${v.toFixed(2)}` },
         y: { domain: [d3.min(ys), d3.max(ys)], label: 'P&L', fmt: (v) => fmtSigned(v, 2) },
         series,
         fill: 'expiry',
@@ -402,7 +404,7 @@ export function payoffChart(mount, { build }) {
 // greeksAt(p, S, tau, sigma) returns raw Greeks; href(greek) gives the link.
 
 export function greekTiles(mount, greeks, { greeksAt, href }) {
-  const xs = strikeGrid(REF.K, 0.4 * REF.K, 121);
+  const xs = spotGrid(REF.K, 0.4 * REF.K, 121);
   const values = xs.map((S) => toDesk(greeksAt({ K: REF.K, r: REF.r }, S, REF.tau, REF.sigma)));
   mount.innerHTML = greeks
     .map((g) => {
@@ -465,11 +467,13 @@ export function greekChart(mount, greek, { greeksAt, strikes, state, onChange })
   function update(animate = true) {
     const p = { K: state.K, r: state.r / 100 };
     const sigma = state.sigma / 100;
-    const xs = strikeGrid(p.K, 0.4 * p.K);
+    const xs = spotGrid(p.K, 0.4 * p.K);
+    const sym = greekSymbol(greek);
+    const unit = greek.deskUnit ? ` ${greek.deskUnit}` : '';
     plot.render(
       {
-        x: { domain: [xs[0], xs.at(-1)], label: 'spot, S', fmt: (v) => `S = ${v.toFixed(2)}` },
-        y: { label: `${greek.name.toLowerCase()}, ${greek.deskUnit}`, unit: greek.deskUnit },
+        x: { domain: [xs[0], xs.at(-1)], tex: 'S', fmt: (v) => `S = ${v.toFixed(2)}` },
+        y: { ...(greek.symbol ? { tex: greek.symbol } : { label: sym }), fmt: (v) => `${sym} = ${fmtValue(v)}${unit}` },
         series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => ({
           id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
           points: xs.map((S) => [S, toDesk(greeksAt(p, S, mt.tau, sigma))[greek.key]]),

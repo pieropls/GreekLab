@@ -4,8 +4,8 @@
 // fetched at load: the strategy file stays the single source. Chart parameters
 // live in the URL (&K=&sigma=&r=&m=), so they persist from one Greek to the next.
 
-import { injectHeader, renderMath, tagsHTML, wrapDerivations } from './ui.js';
-import { CATALOGUE, withParams, strategyGreeks } from './legs.js';
+import { injectHeader, renderMath, wrapDerivations } from './ui.js';
+import { CATALOGUE, withParams, strategyGreeks, exposureTags } from './legs.js';
 import { GREEKS } from './greeks.js';
 import { greekChart, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
 
@@ -34,6 +34,8 @@ function el(tag, cls, html) {
 }
 
 const title = (g) => `${g.name}${g.symbol ? ` <span class="sym">$${g.symbol}$</span>` : ''}`;
+// Switcher label: the symbol, or the name for Greeks without one.
+const short = (g) => (g.symbol ? `$${g.symbol}$` : g.name.toLowerCase());
 
 async function render() {
   injectHeader();
@@ -84,27 +86,37 @@ async function render() {
   crumbs.setAttribute('aria-label', 'Breadcrumb');
   crumbs.innerHTML = `<a href="./">Explore</a> / <a href="${slug}.html">${entry.name}</a> / <a href="${pageUrl(slug, greek.key, state)}" aria-current="page">${greek.name}</a>`;
 
+  // Exposure tags for this Greek, computed from the legs (fix-04, section 1).
+  const strategy = { name: entry.name, legs: entry.legs };
+  const tags = exposureTags(strategy, greek.key).map((t) => `<span class="tag exp ${t.side}">${t.text}</span>`).join('');
   const head = el('header', 'greek-head');
-  head.append(el('h1', null, title(greek)), el('div', 'tags', tagsHTML(entry)));
+  head.append(el('h1', null, title(greek)), el('div', 'tags', tags));
+
+  // Switcher: every Greek, current one highlighted.
+  const switcher = el('nav', 'greek-switch');
+  switcher.setAttribute('aria-label', 'All Greeks');
 
   const def = el('p', 'def-line', `$\\displaystyle ${greek.definition}$ <a href="../basics/#greek-${greek.key}">Definition in Basics →</a>`);
 
   const chartMount = el('div', 'greek-chart');
   const nav = el('nav', 'greek-nav');
   nav.setAttribute('aria-label', 'Greeks');
+  switcher.innerHTML = GREEKS.map((g) =>
+    `<a data-g="${g.key}" title="${g.name}"${g.key === greek.key ? ' class="current" aria-current="page"' : ''}>${short(g)}</a>`).join('');
+  nav.innerHTML =
+    `<a class="prev" data-g="${prev.key}">← ${prev.name}</a>` +
+    `<a class="back" href="${slug}.html#greeks">Back to ${entry.name}</a>` +
+    `<a class="next" data-g="${next.key}">${next.name} →</a>`;
+  // Every Greek link carries the current parameters (switcher, prev/next, breadcrumb).
   const setNav = () => {
-    nav.innerHTML =
-      `<a class="prev" href="${pageUrl(slug, prev.key, state)}">← ${prev.name}</a>` +
-      `<a class="back" href="${slug}.html#greeks">Back to ${entry.name}</a>` +
-      `<a class="next" href="${pageUrl(slug, next.key, state)}">${next.name} →</a>`;
+    for (const a of [...switcher.querySelectorAll('a'), ...nav.querySelectorAll('a[data-g]')]) a.href = pageUrl(slug, a.dataset.g, state);
   };
   setNav();
 
-  main.replaceChildren(crumbs, head, def, ...(formula ? [formula] : []), ...text, chartMount, ...derivations, nav);
+  main.replaceChildren(crumbs, switcher, head, def, ...(formula ? [formula] : []), ...text, chartMount, ...derivations, nav);
   wrapDerivations(main);
   renderMath(main);
 
-  const strategy = { name: entry.name, legs: entry.legs };
   const build = (p, T) => withParams(strategy, p.K, T);
   greekChart(chartMount, greek, {
     greeksAt: (p, S, tau, sigma) => strategyGreeks(build(p, tau), S, sigma, p.r),
@@ -115,6 +127,14 @@ async function render() {
       crumbs.lastElementChild.href = pageUrl(slug, greek.key, st);
       setNav();
     },
+  });
+  // Arrow keys: previous and next Greek, ignored while typing or moving a slider.
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+    const t = e.target;
+    if (t.closest?.('input, textarea, select, [contenteditable]')) return;
+    location.href = pageUrl(slug, (e.key === 'ArrowLeft' ? prev : next).key, state);
   });
   main.classList.add('ready');
 }

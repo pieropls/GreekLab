@@ -1,11 +1,11 @@
 // The ten Greeks shown on every strategy page, in order of importance for trading
 // and hedging. Tile order, Greek pages, chart units and readouts all come from this
 // list. definition: the Greek as a derivative (LaTeX), shared by tiles, Greek pages
-// and Basics. deskScale converts raw units (per unit of spot, sigma, r, per year) to
-// desk units.
+// and Basics. deskUnit is shown in hover readouts only (delta needs none: Δ = 0.5596).
+// deskScale converts raw units (per unit of spot, sigma, r, per year) to desk units.
 
 export const GREEKS = [
-  { key: 'delta', name: 'Delta', symbol: '\\Delta', definition: '\\frac{\\partial V}{\\partial S}', deskUnit: 'per 1 of spot', deskScale: 1 },
+  { key: 'delta', name: 'Delta', symbol: '\\Delta', definition: '\\frac{\\partial V}{\\partial S}', deskUnit: '', deskScale: 1 },
   { key: 'gamma', name: 'Gamma', symbol: '\\Gamma', definition: '\\frac{\\partial^2 V}{\\partial S^2}', deskUnit: 'per 1 of spot', deskScale: 1 },
   { key: 'vega', name: 'Vega', symbol: '\\nu', definition: '\\frac{\\partial V}{\\partial \\sigma}', deskUnit: 'per vol point', deskScale: 1 / 100 },
   { key: 'theta', name: 'Theta', symbol: '\\Theta', definition: '\\frac{\\partial V}{\\partial t}', deskUnit: 'per day', deskScale: 1 / 365 },
