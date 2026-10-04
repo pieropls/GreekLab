@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GreekLab</title>
+<meta name="description" content="The options desk, explained. An interactive options manual.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/greeklab.css">
+</head>
+<body>
+<main class="wrap landing">
+  <h1>GreekLab</h1>
+  <p class="slogan">The options desk, explained.</p>
+  <nav class="cards" aria-label="Sections">
+<a class="card" href="explore/">
+  <span class="num">01</span>
+  <h2>Explore</h2>
+  <p>Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations.</p>
+  <span class="foot"><span class="tag live">live</span><span class="arrow">→</span></span>
+</a>
+<a class="card" href="price/">
+  <span class="num">02</span>
+  <h2>Price</h2>
+  <p>One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier.</p>
+  <span class="foot"><span class="tag">in progress</span><span class="arrow">→</span></span>
+</a>
+<a class="card" href="trade/">
+  <span class="num">03</span>
+  <h2>Trade</h2>
+  <p>Build a position, set the rules, and see when it pays and when it doesn't.</p>
+  <span class="foot"><span class="tag">in progress</span><span class="arrow">→</span></span>
+</a>
+<a class="card" href="volatility/">
+  <span class="num">04</span>
+  <h2>Volatility</h2>
+  <p>Build an implied volatility surface and trade it against the market's.</p>
+  <span class="foot"><span class="tag">in progress</span><span class="arrow">→</span></span>
+</a>
+  </nav>
+  <p class="built">Built by students, for students and professionals heading into options trading.</p>
+  <div class="authors">
+    <div>Piero Pelosi · Romain Almeida · Isabella Lai</div>
+    <div>UC Berkeley MFE '27 · Under the supervision of Prof. Dmitry Livdan</div>
+  </div>
+</main>
+<script type="module">
+  import { injectHeader } from './assets/js/ui.js';
+  injectHeader();
+</script>
+</body>
+</html>

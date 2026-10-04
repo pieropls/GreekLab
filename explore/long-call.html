@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Call · GreekLab</title>
+<meta name="description" content="Long Call: payoff, Black-Scholes pricing, every Greek with interactive charts and full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<main>
+  <div class="wrap strat-head">
+    <h1>Long Call</h1>
+    <div class="meta"><span class="tag">bullish</span><code>+1 Call(K, T)</code></div>
+  </div>
+  <div class="wrap">
+    <div class="snapshot">
+<div><div class="k">Max gain</div><div class="v">Unlimited</div></div>
+<div><div class="k">Max loss</div><div class="v">Premium paid, $C_0$</div><div class="live" data-live="C0"></div></div>
+<div><div class="k">Breakeven at expiry</div><div class="v">$K + C_0$</div><div class="live" data-live="be"></div></div>
+<div><div class="k">Exposure</div><div class="v"><span class="nowrap">$\Delta$ + · $\Gamma$ + · $\nu$ + · $\Theta$ −</span></div></div>
+</div>
+    <p class="muted small">Conventions for the whole page: European call, non-dividend-paying stock, Black-Scholes model. $S$ spot, $K$ strike, $\tau=T-t$ time to expiry in years, $\sigma$ volatility, $r$ risk-free rate, $N$ the standard normal cdf and $N'(x)=\frac{1}{\sqrt{2\pi}}e^{-x^2/2}$ its density.</p>
+  </div>
+  <div class="panel" role="group" aria-label="Parameters"></div>
+  <article class="wrap content">
+<section id="when">
+<h2>When to use it</h2>
+<p>You buy a call when you expect the underlying to rise and want that exposure with a loss capped at the premium you pay.</p>
+<p>Compared with buying the stock, the call gives leverage, since the same capital controls more shares, and a floor on losses. The price of both is time decay: if the stock does not move enough, fast enough, the premium erodes.</p>
+<p>A long call is also long volatility: it gains when implied volatility rises. It is cheapest to buy when implied volatility is low relative to the move you expect.</p>
+<p>Choosing the strike: an in-the-money call behaves like the stock (delta close to 1, little time value); an out-of-the-money call is cheaper and more leveraged, but more likely to expire worthless.</p>
+</section>
+
+<section id="payoff">
+<h2>Payoff and P&amp;L</h2>
+<p>At expiry the call pays</p>
+<div class="eq">$$\text{Payoff} = (S_T - K)^+ = \max(S_T - K,\,0).$$</div>
+<p>Net of the premium $C_0$ paid at inception, the P&amp;L at expiry is</p>
+<div class="eq">$$\text{P\&amp;L}_T = (S_T - K)^+ - C_0 .$$</div>
+<ul>
+<li><strong>Breakeven:</strong> $S_T = K + C_0$.</li>
+<li><strong>Max loss:</strong> $C_0$, when $S_T \le K$.</li>
+<li><strong>Max gain:</strong> unlimited as $S_T$ rises.</li>
+</ul>
+<p><em>Note.</em> Strictly, the premium is paid today and the payoff received at $T$; including financing, the P&amp;L is $(S_T-K)^+ - C_0e^{rT}$. The chart ignores financing for readability.</p>
+<p>Before expiry the call is worth more than its intrinsic value $(S-K)^+$: the difference is its <strong>time value</strong>, which decays to zero at expiry. Move the time slider to watch the value curve converge onto the payoff.</p>
+<div class="chart-mount" data-chart="payoff"></div>
+<details class="derivation"><summary>Why the call is worth more than its intrinsic value</summary>
+<div class="body">
+<p>Compare two portfolios at time $t$:</p>
+<ul>
+<li><strong>A:</strong> one call and cash $Ke^{-r\tau}$ invested at the risk-free rate.</li>
+<li><strong>B:</strong> one share.</li>
+</ul>
+<p>At expiry, A is worth $(S_T-K)^+ + K = \max(S_T, K) \ge S_T$, which is what B is worth. Since A is worth at least B in every state at $T$, absence of arbitrage requires the same today:</p>
+<div class="eq">$$C + Ke^{-r\tau} \ge S \quad\Longrightarrow\quad C \ge S - Ke^{-r\tau}.$$</div>
+<p>The call also has a non-negative payoff, so $C \ge 0$. Together:</p>
+<div class="eq">$$C \ge \left(S - Ke^{-r\tau}\right)^+ \ge (S-K)^+ \quad \text{for } r \ge 0.$$</div>
+<p>The second inequality holds because $Ke^{-r\tau} \le K$. So the call is always worth at least its intrinsic value, and the excess is time value.</p>
+<p><em>Consequence.</em> An American call on a non-dividend-paying stock should never be exercised early: exercising yields $S-K$, while selling it yields at least $S-Ke^{-r\tau} \ge S-K$. Its price therefore equals the European price.</p>
+</div>
+</details>
+</section>
+
+<section id="pricing">
+<h2>Pricing</h2>
+<p>The Black-Scholes price of a European call is</p>
+<div class="eq">$$C = S\,N(d_1) - Ke^{-r\tau}N(d_2),$$</div>
+<div class="eq">$$d_1 = \frac{\ln(S/K) + \left(r + \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad d_2 = \frac{\ln(S/K) + \left(r - \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}} = d_1 - \sigma\sqrt{\tau}.$$</div>
+<p><strong>How to read it.</strong> The call is a claim on the stock, paid for with the strike, if exercised.</p>
+<ul>
+<li>$N(d_2)$ is the risk-neutral probability that the call finishes in the money, so $Ke^{-r\tau}N(d_2)$ is the present value of the strike you expect to pay.</li>
+<li>$S\,N(d_1)$ is the present value of the stock you expect to receive. $N(d_1)$ is also a probability of finishing in the money, but measured with the stock as numéraire, which is why it is larger than $N(d_2)$.</li>
+</ul>
+<details class="derivation"><summary>Derivation: the call price as a risk-neutral expectation</summary>
+<div class="body">
+<p>Under the risk-neutral measure $\mathbb{Q}$ the stock follows a geometric Brownian motion with drift $r$, so</p>
+<div class="eq">$$S_T = S\exp\!\left(\left(r - \tfrac12\sigma^2\right)\tau + \sigma\sqrt{\tau}\,Z\right), \qquad Z \sim \mathcal{N}(0,1).$$</div>
+<p>The price of the call is the discounted expected payoff:</p>
+<div class="eq">$$C = e^{-r\tau}\,\mathbb{E}^{\mathbb{Q}}\!\left[(S_T-K)^+\right] = e^{-r\tau}\,\mathbb{E}^{\mathbb{Q}}\!\left[S_T\,\mathbf{1}_{\{S_T&gt;K\}}\right] - Ke^{-r\tau}\,\mathbb{Q}(S_T&gt;K).$$</div>
+<p><strong>Exercise region.</strong> Taking logs,</p>
+<div class="eq">$$S_T &gt; K \iff \ln(S/K) + \left(r-\tfrac12\sigma^2\right)\tau + \sigma\sqrt{\tau}\,Z &gt; 0 \iff Z &gt; -d_2 .$$</div>
+<p><strong>Second term.</strong> By symmetry of the normal distribution,</p>
+<div class="eq">$$\mathbb{Q}(S_T&gt;K) = \mathbb{Q}(Z&gt;-d_2) = N(d_2).$$</div>
+<p><strong>First term.</strong> Write the expectation as an integral against the normal density:</p>
+<div class="eq">$$e^{-r\tau}\,\mathbb{E}^{\mathbb{Q}}\!\left[S_T\,\mathbf{1}_{\{Z&gt;-d_2\}}\right] = e^{-r\tau}\int_{-d_2}^{\infty} S\,e^{\left(r-\frac12\sigma^2\right)\tau + \sigma\sqrt{\tau}\,z}\,\frac{e^{-z^2/2}}{\sqrt{2\pi}}\,dz = S\int_{-d_2}^{\infty} \frac{1}{\sqrt{2\pi}}\,e^{-\frac12\sigma^2\tau + \sigma\sqrt{\tau}\,z - \frac12 z^2}\,dz .$$</div>
+<p>Complete the square in the exponent:</p>
+<div class="eq">$$-\tfrac12 z^2 + \sigma\sqrt{\tau}\,z - \tfrac12\sigma^2\tau = -\tfrac12\left(z - \sigma\sqrt{\tau}\right)^2 .$$</div>
+<p>Substituting $u = z - \sigma\sqrt{\tau}$:</p>
+<div class="eq">$$S\int_{-d_2-\sigma\sqrt{\tau}}^{\infty} \frac{1}{\sqrt{2\pi}}\,e^{-u^2/2}\,du = S\,\big[1 - N(-d_2-\sigma\sqrt{\tau})\big] = S\,N(d_2+\sigma\sqrt{\tau}) = S\,N(d_1).$$</div>
+<p>Putting both terms together:</p>
+<div class="eq">$$C = S\,N(d_1) - Ke^{-r\tau}N(d_2). \qquad\blacksquare$$</div>
+<p><em>The same price solves the Black-Scholes PDE; that route is covered in the Price section.</em></p>
+</div>
+</details>
+</section>
+
+<section id="identity">
+<h2>A useful identity</h2>
+<p>Every Greek derivation below uses one identity:</p>
+<div class="eq">$$S\,N'(d_1) = Ke^{-r\tau}\,N'(d_2).$$</div>
+<p>It also gives the partial derivatives of $d_1$ and $d_2$ that we reuse:</p>
+<div class="eq">$$\frac{\partial d_1}{\partial S} = \frac{\partial d_2}{\partial S} = \frac{1}{S\sigma\sqrt{\tau}}, \qquad d_1 - d_2 = \sigma\sqrt{\tau}.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Start from the density at $d_2 = d_1 - \sigma\sqrt{\tau}$:</p>
+<div class="eq">$$N'(d_2) = \frac{1}{\sqrt{2\pi}}e^{-(d_1-\sigma\sqrt{\tau})^2/2} = \frac{1}{\sqrt{2\pi}}e^{-d_1^2/2}\,e^{d_1\sigma\sqrt{\tau}}\,e^{-\frac12\sigma^2\tau} = N'(d_1)\,e^{d_1\sigma\sqrt{\tau} - \frac12\sigma^2\tau}.$$</div>
+<p>By definition of $d_1$, $\;d_1\sigma\sqrt{\tau} = \ln(S/K) + \left(r+\tfrac12\sigma^2\right)\tau$, so</p>
+<div class="eq">$$d_1\sigma\sqrt{\tau} - \tfrac12\sigma^2\tau = \ln(S/K) + r\tau .$$</div>
+<p>Hence</p>
+<div class="eq">$$N'(d_2) = N'(d_1)\,\frac{S}{K}\,e^{r\tau} \quad\Longrightarrow\quad Ke^{-r\tau}N'(d_2) = S\,N'(d_1). \qquad\blacksquare$$</div>
+<p>For the derivatives in $S$: $d_1$ and $d_2$ depend on $S$ only through $\ln(S/K)/(\sigma\sqrt{\tau})$, whose derivative is $1/(S\sigma\sqrt{\tau})$.</p>
+</div>
+</details>
+</section>
+
+<section id="greeks">
+<h2>The Greeks</h2>
+<p>Quoting conventions used on this page and in the readouts: <strong>vega per vol point</strong> (divide $\partial C/\partial\sigma$ by 100), <strong>theta per calendar day</strong> (divide by 365), <strong>rho per 1% rate</strong> (divide by 100).</p>
+<hr>
+<section class="greek" id="delta">
+<h3>Delta, $\Delta$</h3>
+<p><strong>Definition.</strong> Sensitivity of the price to the spot: $\Delta = \dfrac{\partial C}{\partial S}$.</p>
+<div class="eq">$$\boxed{\Delta_{\text{call}} = N(d_1)}$$</div>
+<p><strong>What it means.</strong> Delta is the number of shares that replicate the call locally, so it is also the hedge ratio: to hedge one long call, sell $\Delta$ shares. It lies between 0 and 1. At the money it is slightly above $\tfrac12$, because $d_1 = \left(\frac{r}{\sigma}+\frac{\sigma}{2}\right)\sqrt{\tau} &gt; 0$ when $S=K$. As expiry approaches, delta sharpens into a step: it tends to 1 if $S&gt;K$ and to 0 if $S&lt;K$. Higher volatility flattens the curve, since a far strike becomes more reachable.</p>
+<div class="chart-mount" data-chart="delta"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Differentiate $C = S\,N(d_1) - Ke^{-r\tau}N(d_2)$ with respect to $S$, using the product rule on the first term:</p>
+<div class="eq">$$\Delta = \frac{\partial C}{\partial S} = N(d_1) + S\,N'(d_1)\frac{\partial d_1}{\partial S} - Ke^{-r\tau}N'(d_2)\frac{\partial d_2}{\partial S}.$$</div>
+<p>Since $\dfrac{\partial d_1}{\partial S} = \dfrac{\partial d_2}{\partial S} = \dfrac{1}{S\sigma\sqrt{\tau}}$:</p>
+<div class="eq">$$\Delta = N(d_1) + \frac{1}{S\sigma\sqrt{\tau}}\Big[S\,N'(d_1) - Ke^{-r\tau}N'(d_2)\Big].$$</div>
+<p>By the identity, $S\,N'(d_1) = Ke^{-r\tau}N'(d_2)$, so the bracket is zero:</p>
+<div class="eq">$$\Delta = N(d_1). \qquad\blacksquare$$</div>
+<p><em>Bonus.</em> By put-call parity, $P = C - S + Ke^{-r\tau}$. Differentiating with respect to $S$:</p>
+<div class="eq">$$\Delta_{\text{put}} = N(d_1) - 1.$$</div>
+</div>
+</details>
+</section>
+<hr>
+<section class="greek" id="gamma">
+<h3>Gamma, $\Gamma$</h3>
+<p><strong>Definition.</strong> Sensitivity of delta to the spot: $\Gamma = \dfrac{\partial^2 C}{\partial S^2} = \dfrac{\partial \Delta}{\partial S}$.</p>
+<div class="eq">$$\boxed{\Gamma = \frac{N'(d_1)}{S\sigma\sqrt{\tau}}}$$</div>
+<p><strong>What it means.</strong> Gamma measures how fast delta changes. A long call is long gamma: once delta-hedged, the position gains from moves in either direction, approximately $\tfrac12\Gamma(\delta S)^2$. Gamma peaks around the strike and, near the money, explodes as expiry approaches: short-dated at-the-money options have the most convexity. Calls and puts with the same strike and maturity have the same gamma.</p>
+<div class="chart-mount" data-chart="gamma"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Differentiate $\Delta = N(d_1)$ with respect to $S$ by the chain rule:</p>
+<div class="eq">$$\Gamma = \frac{\partial N(d_1)}{\partial S} = N'(d_1)\,\frac{\partial d_1}{\partial S} = N'(d_1)\cdot\frac{1}{S\sigma\sqrt{\tau}} = \frac{N'(d_1)}{S\sigma\sqrt{\tau}}. \qquad\blacksquare$$</div>
+<p>Since $\Delta_{\text{put}} = N(d_1) - 1$ differs from $\Delta_{\text{call}}$ by a constant, the put has the same gamma.</p>
+</div>
+</details>
+</section>
+<hr>
+<section class="greek" id="vega">
+<h3>Vega, $\nu$</h3>
+<p><strong>Definition.</strong> Sensitivity of the price to volatility: $\nu = \dfrac{\partial C}{\partial \sigma}$.</p>
+<div class="eq">$$\boxed{\nu = S\sqrt{\tau}\,N'(d_1)}$$</div>
+<p><strong>What it means.</strong> A long call gains when implied volatility rises. Vega is largest near the money and grows with $\sqrt{\tau}$: unlike gamma, it is the long-dated options that carry the most vega. Quoted per vol point, $\nu/100$ is the price change for a one-point rise in implied volatility (for example from 20% to 21%).</p>
+<div class="chart-mount" data-chart="vega"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Both $d_1$ and $d_2$ depend on $\sigma$. Differentiate:</p>
+<div class="eq">$$\nu = \frac{\partial C}{\partial \sigma} = S\,N'(d_1)\frac{\partial d_1}{\partial \sigma} - Ke^{-r\tau}N'(d_2)\frac{\partial d_2}{\partial \sigma}.$$</div>
+<p>By the identity, $Ke^{-r\tau}N'(d_2) = S\,N'(d_1)$, so</p>
+<div class="eq">$$\nu = S\,N'(d_1)\left(\frac{\partial d_1}{\partial \sigma} - \frac{\partial d_2}{\partial \sigma}\right) = S\,N'(d_1)\,\frac{\partial (d_1-d_2)}{\partial \sigma}.$$</div>
+<p>Since $d_1 - d_2 = \sigma\sqrt{\tau}$, its derivative with respect to $\sigma$ is $\sqrt{\tau}$:</p>
+<div class="eq">$$\nu = S\sqrt{\tau}\,N'(d_1). \qquad\blacksquare$$</div>
+</div>
+</details>
+</section>
+<hr>
+<section class="greek" id="theta">
+<h3>Theta, $\Theta$</h3>
+<p><strong>Definition.</strong> Sensitivity of the price to the passage of time: $\Theta = \dfrac{\partial C}{\partial t} = -\dfrac{\partial C}{\partial \tau}$.</p>
+<div class="eq">$$\boxed{\Theta = -\frac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(d_2)}$$</div>
+<p><strong>What it means.</strong> Theta is the cost of holding the option one more day, everything else equal; for a call on a non-dividend-paying stock it is always negative. At the money, the decay accelerates as expiry approaches. Theta is the price of gamma: the Black-Scholes PDE links the two, so a delta-hedged long call pays theta every day and earns it back only if the stock moves enough.</p>
+<div class="chart-mount" data-chart="theta"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Differentiate $C$ with respect to $\tau$. The discount factor also depends on $\tau$:</p>
+<div class="eq">$$\frac{\partial C}{\partial \tau} = S\,N'(d_1)\frac{\partial d_1}{\partial \tau} - Ke^{-r\tau}N'(d_2)\frac{\partial d_2}{\partial \tau} + rKe^{-r\tau}N(d_2).$$</div>
+<p>By the identity, the first two terms combine:</p>
+<div class="eq">$$\frac{\partial C}{\partial \tau} = S\,N'(d_1)\,\frac{\partial (d_1-d_2)}{\partial \tau} + rKe^{-r\tau}N(d_2).$$</div>
+<p>Since $d_1 - d_2 = \sigma\sqrt{\tau}$, $\;\dfrac{\partial (d_1-d_2)}{\partial \tau} = \dfrac{\sigma}{2\sqrt{\tau}}$. Therefore</p>
+<div class="eq">$$\frac{\partial C}{\partial \tau} = \frac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(d_2),$$</div>
+<p>and, because $\tau = T - t$,</p>
+<div class="eq">$$\Theta = \frac{\partial C}{\partial t} = -\frac{\partial C}{\partial \tau} = -\frac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(d_2). \qquad\blacksquare$$</div>
+<p><em>Check with the PDE.</em> The Black-Scholes PDE states $\Theta + \tfrac12\sigma^2S^2\Gamma + rS\Delta - rC = 0$. Substituting the closed forms:</p>
+<div class="eq">$$\tfrac12\sigma^2S^2\Gamma = \tfrac12\sigma^2S^2\frac{N'(d_1)}{S\sigma\sqrt{\tau}} = \frac{S\sigma N'(d_1)}{2\sqrt{\tau}}, \qquad rS\Delta - rC = rS N(d_1) - r\big[SN(d_1) - Ke^{-r\tau}N(d_2)\big] = rKe^{-r\tau}N(d_2).$$</div>
+<p>Both terms cancel exactly against $\Theta$, as they must.</p>
+</div>
+</details>
+</section>
+<hr>
+<section class="greek" id="rho">
+<h3>Rho, $\rho$</h3>
+<p><strong>Definition.</strong> Sensitivity of the price to the risk-free rate: $\rho = \dfrac{\partial C}{\partial r}$.</p>
+<div class="eq">$$\boxed{\rho = K\tau\,e^{-r\tau}N(d_2)}$$</div>
+<p><strong>What it means.</strong> A higher rate lowers the present value of the strike you will pay, so the call gains. Rho is small for short-dated options and matters mainly for long-dated ones (LEAPS). Quoted per 1% rate, $\rho/100$.</p>
+<div class="chart-mount" data-chart="rho"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Both $d_1$ and $d_2$ depend on $r$, with $\dfrac{\partial d_1}{\partial r} = \dfrac{\partial d_2}{\partial r} = \dfrac{\sqrt{\tau}}{\sigma}$. Differentiate, including the discount factor:</p>
+<div class="eq">$$\rho = \frac{\partial C}{\partial r} = S\,N'(d_1)\frac{\partial d_1}{\partial r} - Ke^{-r\tau}N'(d_2)\frac{\partial d_2}{\partial r} + K\tau e^{-r\tau}N(d_2).$$</div>
+<p>By the identity, the first two terms cancel:</p>
+<div class="eq">$$\frac{\sqrt{\tau}}{\sigma}\Big[S\,N'(d_1) - Ke^{-r\tau}N'(d_2)\Big] = 0,$$</div>
+<p>which leaves</p>
+<div class="eq">$$\rho = K\tau\,e^{-r\tau}N(d_2). \qquad\blacksquare$$</div>
+</div>
+</details>
+</section>
+</section>
+
+<section id="advanced">
+<h2>Advanced Greeks</h2>
+<details class="group"><summary>Second-order Greeks: vanna, volga, charm</summary>
+<div class="body">
+<p>These are what a volatility desk watches once delta, gamma and vega are hedged.</p>
+<section class="greek" id="vanna">
+<h3>Vanna</h3>
+<p><strong>Definition.</strong> $\text{vanna} = \dfrac{\partial \Delta}{\partial \sigma} = \dfrac{\partial \nu}{\partial S}$.</p>
+<div class="eq">$$\boxed{\text{vanna} = -\frac{N'(d_1)\,d_2}{\sigma}}$$</div>
+<p><strong>What it means.</strong> How delta moves when volatility moves, or equivalently how vega moves with the spot. It matters whenever spot and volatility move together, as they do for equity indices (volatility rises when the market falls).</p>
+<div class="chart-mount" data-chart="vanna"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>First compute $\partial d_1/\partial\sigma$. Write $d_1 = \dfrac{\ln(S/K) + r\tau}{\sigma\sqrt{\tau}} + \dfrac{\sigma\sqrt{\tau}}{2}$. Then</p>
+<div class="eq">$$\frac{\partial d_1}{\partial \sigma} = -\frac{\ln(S/K) + r\tau}{\sigma^2\sqrt{\tau}} + \frac{\sqrt{\tau}}{2} = -\frac{1}{\sigma}\left(d_1 - \frac{\sigma\sqrt{\tau}}{2}\right) + \frac{\sqrt{\tau}}{2} = -\frac{d_1 - \sigma\sqrt{\tau}}{\sigma} = -\frac{d_2}{\sigma}.$$</div>
+<p>Then, by the chain rule on $\Delta = N(d_1)$:</p>
+<div class="eq">$$\text{vanna} = \frac{\partial N(d_1)}{\partial \sigma} = N'(d_1)\frac{\partial d_1}{\partial \sigma} = -\frac{N'(d_1)\,d_2}{\sigma}. \qquad\blacksquare$$</div>
+</div>
+</details>
+</section>
+<section class="greek" id="volga">
+<h3>Volga (vomma)</h3>
+<p><strong>Definition.</strong> $\text{volga} = \dfrac{\partial \nu}{\partial \sigma} = \dfrac{\partial^2 C}{\partial \sigma^2}$.</p>
+<div class="eq">$$\boxed{\text{volga} = \nu\,\frac{d_1 d_2}{\sigma}}$$</div>
+<p><strong>What it means.</strong> The convexity of the price in volatility. It is close to zero at the money and positive for out-of-the-money options: a long out-of-the-money call gains more from large volatility moves than a linear vega would suggest.</p>
+<div class="chart-mount" data-chart="volga"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Differentiate $\nu = S\sqrt{\tau}\,N'(d_1)$ with respect to $\sigma$. The density satisfies $N''(x) = -x\,N'(x)$, so</p>
+<div class="eq">$$\text{volga} = S\sqrt{\tau}\,N''(d_1)\frac{\partial d_1}{\partial \sigma} = S\sqrt{\tau}\,\big(-d_1N'(d_1)\big)\left(-\frac{d_2}{\sigma}\right) = S\sqrt{\tau}\,N'(d_1)\,\frac{d_1d_2}{\sigma} = \nu\,\frac{d_1d_2}{\sigma}. \qquad\blacksquare$$</div>
+<p>(The expression for $\partial d_1/\partial\sigma$ is derived under vanna.)</p>
+</div>
+</details>
+</section>
+<section class="greek" id="charm">
+<h3>Charm</h3>
+<p><strong>Definition.</strong> Change of delta with the passage of time: $\text{charm} = \dfrac{\partial \Delta}{\partial t}$.</p>
+<div class="eq">$$\boxed{\text{charm} = -N'(d_1)\,\frac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}}$$</div>
+<p><strong>What it means.</strong> Charm tells a hedger how much delta will drift overnight with no move in the spot. As expiry approaches, delta migrates toward 1 if $S&gt;K$ and toward 0 if $S&lt;K$; exactly at $S=K$ it tends to $\tfrac12$.</p>
+<div class="chart-mount" data-chart="charm"></div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Write $d_1 = \dfrac{\ln(S/K)}{\sigma\sqrt{\tau}} + \dfrac{(r+\frac12\sigma^2)\sqrt{\tau}}{\sigma}$ and differentiate with respect to $\tau$:</p>
+<div class="eq">$$\frac{\partial d_1}{\partial \tau} = -\frac{\ln(S/K)}{2\sigma\tau^{3/2}} + \frac{r+\frac12\sigma^2}{2\sigma\sqrt{\tau}}.$$</div>
+<p>Using $\ln(S/K) = d_1\sigma\sqrt{\tau} - \left(r+\tfrac12\sigma^2\right)\tau$:</p>
+<div class="eq">$$\frac{\partial d_1}{\partial \tau} = -\frac{d_1}{2\tau} + \frac{r+\frac12\sigma^2}{2\sigma\sqrt{\tau}} + \frac{r+\frac12\sigma^2}{2\sigma\sqrt{\tau}} = \frac{2\left(r+\frac12\sigma^2\right)\tau - d_1\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}.$$</div>
+<p>Since $d_1\sigma\sqrt{\tau} = d_2\sigma\sqrt{\tau} + \sigma^2\tau$, the numerator simplifies to $2r\tau - d_2\sigma\sqrt{\tau}$:</p>
+<div class="eq">$$\frac{\partial d_1}{\partial \tau} = \frac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}.$$</div>
+<p>Finally, since $\tau = T-t$:</p>
+<div class="eq">$$\text{charm} = \frac{\partial N(d_1)}{\partial t} = -N'(d_1)\frac{\partial d_1}{\partial \tau} = -N'(d_1)\,\frac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}. \qquad\blacksquare$$</div>
+</div>
+</details>
+</section>
+</div>
+</details>
+</section>
+
+<section id="example">
+<h2>Worked example</h2>
+<p>$S=100$, $K=100$, $\tau=0.25$ (3 months), $\sigma=20\%$, $r=4\%$.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Quantity</th><th>Formula</th><th>Value</th><th>Desk units</th></tr></thead>
+<tbody>
+<tr><td>$d_1$, $d_2$</td><td></td><td class="num">0.1500, 0.0500</td><td class="num"></td></tr>
+<tr><td>$N(d_1)$, $N(d_2)$</td><td></td><td class="num">0.5596, 0.5199</td><td class="num"></td></tr>
+<tr><td>Call price $C_0$</td><td>$SN(d_1)-Ke^{-r\tau}N(d_2)$</td><td class="num">4.4852</td><td class="num"></td></tr>
+<tr><td>Breakeven</td><td>$K+C_0$</td><td class="num">104.49</td><td class="num"></td></tr>
+<tr><td>Delta</td><td>$N(d_1)$</td><td class="num">0.5596</td><td class="num"></td></tr>
+<tr><td>Gamma</td><td>$N'(d_1)/(S\sigma\sqrt\tau)$</td><td class="num">0.0394</td><td class="num">per 1 of spot</td></tr>
+<tr><td>Vega</td><td>$S\sqrt\tau N'(d_1)$</td><td class="num">19.7240</td><td class="num">0.1972 per vol point</td></tr>
+<tr><td>Theta</td><td>see above</td><td class="num">−9.9486 per year</td><td class="num">−0.0273 per day</td></tr>
+<tr><td>Rho</td><td>$K\tau e^{-r\tau}N(d_2)$</td><td class="num">12.8691</td><td class="num">0.1287 per 1% rate</td></tr>
+<tr><td>Vanna</td><td>$-N'(d_1)d_2/\sigma$</td><td class="num">−0.0986</td><td class="num"></td></tr>
+<tr><td>Volga</td><td>$\nu d_1d_2/\sigma$</td><td class="num">0.7396</td><td class="num"></td></tr>
+<tr><td>Charm</td><td>see above</td><td class="num">−0.1183 per year</td><td class="num">−0.0003 per day</td></tr>
+</tbody></table></div>
+<p><strong>In words.</strong> The call costs 4.49. If the stock rises by 1, the call gains about 0.56 (delta), and its delta rises by about 0.04 (gamma). One point of implied volatility is worth about 0.20; each day that passes costs about 0.027. The stock must end above 104.49 for the trade to make money at expiry.</p>
+</section>
+
+<section id="notes">
+<h2>Practical notes</h2>
+<ul>
+<li><strong>Implied volatility crush.</strong> Implied volatility often falls sharply after an event (earnings, a central bank decision). A call bought before the event can lose money even if the stock rises, because the fall in vega value outweighs the gain from delta.</li>
+<li><strong>Early exercise.</strong> On a non-dividend-paying stock, an American call is worth the same as a European call (see the first derivation). With dividends, early exercise just before an ex-dividend date can be optimal.</li>
+<li><strong>Dividends.</strong> With a continuous dividend yield $q$, replace $S$ by $Se^{-q\tau}$ in the price and $r$ by $r-q$ in $d_1$ and $d_2$. Delta becomes $e^{-q\tau}N(d_1)$.</li>
+<li><strong>Costs.</strong> Bid-ask spreads on options are wide relative to their price, especially out of the money. Breakevens on screen ignore them.</li>
+</ul>
+</section>
+
+<section id="related">
+<h2>Related strategies</h2>
+<ul>
+<li><strong>Long Put</strong>: the mirror image; by put-call parity, $P = C - S + Ke^{-r\tau}$.</li>
+<li><strong>Bull Call Spread</strong>: sell a higher-strike call to cheapen the trade, capping the upside.</li>
+<li><strong>Protective Put</strong>: long stock plus long put is worth the same as a long call plus a zero-coupon bond paying $K$ at expiry (put-call parity).</li>
+<li><strong>Covered Call</strong>: the opposite view on upside volatility.</li>
+</ul>
+</section>
+  </article>
+  <div class="wrap page-end"><a href="./">All strategies →</a></div>
+</main>
+<script type="module">
+  import { injectHeader, renderMath, createPanel, fmt } from '../assets/js/ui.js';
+  import { LONG_CALL, withParams, strategyPrice, strategyGreeks } from '../assets/js/legs.js';
+  import { payoffChart, greekChart } from '../assets/js/charts.js';
+
+  injectHeader();
+  renderMath();
+
+  // The strategy struck at the panel's K and dated at maturity T (years).
+  const build = (p, T = p.T) => withParams(LONG_CALL, p.K, T);
+  const greeksAt = (p, S, tau, sigma) => strategyGreeks(build(p, tau), S, sigma, p.r);
+
+  const GREEKS = [
+    { key: 'delta', name: 'Delta', axis: 'delta', unit: '' },
+    { key: 'gamma', name: 'Gamma', axis: 'gamma, per 1 of spot', unit: 'per 1 of spot' },
+    { key: 'vega', name: 'Vega', axis: 'vega, per vol point', unit: 'per vol point', rawUnit: 'per unit of σ' },
+    { key: 'theta', name: 'Theta', axis: 'theta, per day', unit: 'per day', rawUnit: 'per year' },
+    { key: 'rho', name: 'Rho', axis: 'rho, per 1% rate', unit: 'per 1% rate', rawUnit: 'per unit of r' },
+    { key: 'vanna', name: 'Vanna', axis: 'vanna, per unit of σ', unit: 'per unit of σ' },
+    { key: 'volga', name: 'Volga', axis: 'volga, per unit of σ²', unit: 'per unit of σ²' },
+    { key: 'charm', name: 'Charm', axis: 'charm, per day', unit: 'per day', rawUnit: 'per year' },
+  ];
+
+  const charts = [payoffChart(document.querySelector('[data-chart="payoff"]'), { build })];
+  for (const g of GREEKS) charts.push(greekChart(document.querySelector(`[data-chart="${g.key}"]`), { ...g, greeksAt }));
+
+  const liveC0 = document.querySelector('[data-live="C0"]');
+  const liveBE = document.querySelector('[data-live="be"]');
+
+  function update(p, animate = true) {
+    const C0 = strategyPrice(build(p), p.S0, p.sigma, p.r);
+    liveC0.textContent = `= ${fmt(C0, 2)} now`;
+    liveBE.textContent = `= ${(p.K + C0).toFixed(2)} now`;
+    for (const c of charts) c.update(p, animate);
+  }
+
+  const params = createPanel(document.querySelector('.panel'), (p) => update(p));
+  update(params(), false);
+</script>
+</body>
+</html>
