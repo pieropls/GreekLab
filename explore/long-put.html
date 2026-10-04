@@ -159,7 +159,7 @@ $$P = Ke^{-r\tau}N(-d_2) - S\,N(-d_1), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r
 <div class="formula">$$\text{vanna} = -\dfrac{N'(d_1)\,d_2}{\sigma}$$</div>
 <p>Identical to the call's. In the money a rise in volatility makes the put's delta less negative; out of the money it makes it more negative, which is why out-of-the-money puts gain delta when a sell-off lifts volatility.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The put's delta is the call's delta minus 1, a constant, so its derivatives with respect to $\sigma$ and $t$ are the call's, so the put's vanna equals the call's. Its closed form is derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page.</p>
+<p>By put-call parity, $P = C - S + Ke^{-r\tau}$, so the put's delta is the call's delta minus 1, a constant. Its derivative with respect to $\sigma$ is therefore the call's vanna. The closed form is derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page.</p>
 </details>
 </article>
 
@@ -167,7 +167,7 @@ $$P = Ke^{-r\tau}N(-d_2) - S\,N(-d_1), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r
 <div class="formula">$$\text{volga} = S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$$</div>
 <p>Identical to the call's: positive on both sides of the strike, slightly negative only in a narrow band around $S = Ke^{-r\tau}$. Out-of-the-money puts carry large volga, one reason downside wings trade at higher implied volatility.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The put's vega equals the call's (the terms $-S$ and $Ke^{-r\tau}$ do not depend on $\sigma$), so its derivatives with respect to $\sigma$ and $t$ are the call's, so the put's volga equals the call's. Its closed form is derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page.</p>
+<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The terms $-S$ and $Ke^{-r\tau}$ do not depend on $\sigma$, so the put's vega equals the call's, and its derivative with respect to $\sigma$ is the call's volga. The closed form is derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page.</p>
 </details>
 </article>
 
@@ -175,7 +175,7 @@ $$P = Ke^{-r\tau}N(-d_2) - S\,N(-d_1), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r
 <div class="formula">$$\text{charm} = -N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$$</div>
 <p>Identical to the call's, since the put's delta is the call's minus 1. Delta drifts toward −1 if $S&lt;K$, toward 0 if $S&gt;K$, and toward $-\tfrac12$ exactly at the money.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The put's delta is the call's delta minus 1, a constant, so its derivatives with respect to $\sigma$ and $t$ are the call's, so the put's charm equals the call's. Its closed form is derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page.</p>
+<p>By put-call parity, $P = C - S + Ke^{-r\tau}$, so the put's delta is the call's delta minus 1, a constant. Its derivative with respect to $t$ is therefore the call's charm. The closed form is derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page.</p>
 </details>
 </article>
 
@@ -183,7 +183,7 @@ $$P = Ke^{-r\tau}N(-d_2) - S\,N(-d_1), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r
 <div class="formula">$$\text{veta} = S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$$</div>
 <p>Identical to the call's: typically negative, as vega shrinks toward expiry.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The put's vega equals the call's (the terms $-S$ and $Ke^{-r\tau}$ do not depend on $\sigma$), so its derivatives with respect to $\sigma$ and $t$ are the call's, so the put's veta equals the call's. Its closed form is derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page.</p>
+<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The terms $-S$ and $Ke^{-r\tau}$ do not depend on $\sigma$, so the put's vega equals the call's at every date, and its derivative with respect to $t$ is the call's veta. The closed form is derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page.</p>
 </details>
 </article>
 
@@ -191,7 +191,7 @@ $$P = Ke^{-r\tau}N(-d_2) - S\,N(-d_1), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r
 <div class="formula">$$\text{speed} = -\dfrac{\Gamma}{S}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$$</div>
 <p>Identical to the call's: positive below the gamma peak, negative above it.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The put's gamma equals the call's ($-S$ is linear in $S$), so its derivative with respect to $S$ is the call's, so the put's speed equals the call's. Its closed form is derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page.</p>
+<p>By put-call parity, $P = C - S + Ke^{-r\tau}$. The term $-S$ is linear in $S$ and $Ke^{-r\tau}$ does not depend on $S$, so the put's gamma equals the call's, and its derivative with respect to $S$ is the call's speed. The closed form is derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page.</p>
 </details>
 </article>
 

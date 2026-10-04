@@ -42,7 +42,7 @@ const sectionHead = ({ id, n, label }) => {
 };
 
 // Greek exposure table. Sign is computed from the legs by the exposure classifier
-// '+' or '−' when constant, otherwise the zones ('+ OTM / − ITM').
+// '+' or '−' when constant, a deep exception ('− · + deep ITM'), or the zones ('+ OTM / − ITM').
 // Range and Effect are authored in the exposure JSON.
 const SIGN = { '+': '<span class="sign pos">+</span>', '−': '<span class="sign neg">−</span>', '±': '<span class="sign mixed">±</span>' };
 function exposureTable(rows, strategy) {
@@ -50,7 +50,8 @@ function exposureTable(rows, strategy) {
   const body = EXPOSURE.filter((k) => byGreek.has(k)).map((k) => {
     const r = byGreek.get(k);
     const g = GREEKS.find((x) => x.key === k);
-    const sign = strategy ? exposureSign(strategy, k).map((z) => SIGN[z.sign] + (z.zone ? ` ${z.zone}` : '')).join(' / ') : '';
+    const es = strategy ? exposureSign(strategy, k) : null;
+    const sign = es ? es.parts.map((z) => SIGN[z.sign] + (z.zone ? ` ${z.zone}` : '')).join(es.sep) : '';
     return `<tr><td>${g.name}</td><td class="m">${sign}</td><td class="m">${r.range || ''}</td><td>${r.effect || ''}</td></tr>`;
   });
   return el('div', 'table-wrap',

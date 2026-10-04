@@ -323,7 +323,7 @@ section('exposure tags: Long Call table, short positions mirror long ones', () =
   const spread = strategies['bull call spread'];
   check('spread gamma zones', text(spread, 'gamma') === 'long below K₁, short above K₂', text(spread, 'gamma'));
   // Sign column of the exposure table, from the same classifier.
-  const signText = (st, k) => exposureSign(st, k).map((x) => (x.zone ? `${x.sign} ${x.zone}` : x.sign)).join(' / ');
+  const signText = (st, k) => { const e = exposureSign(st, k); return e.parts.map((x) => (x.zone ? `${x.sign} ${x.zone}` : x.sign)).join(e.sep); };
   check('sign column: delta +', signText(LONG_CALL, 'delta') === '+');
   check('sign column: theta −', signText(LONG_CALL, 'theta') === '−');
   check('sign column: vanna + OTM / − ITM', signText(LONG_CALL, 'vanna') === '+ OTM / − ITM', signText(LONG_CALL, 'vanna'));
@@ -383,7 +383,7 @@ section('batch 01: put reference values, short positions, markers, exposure tags
     delta: ['short', 'short', 'long'],
     gamma: ['short', 'long', 'short'],
     vega: ['short', 'long', 'short'],
-    theta: ['long', 'short OTM', 'long OTM'],
+    theta: ['long', 'short, long deep ITM', 'long, short deep ITM'],
     rho: ['short', 'short', 'long'],
     vanna: ['short OTM, long ITM', 'long ITM, short OTM', 'short ITM, long OTM'],
     volga: ['short', 'long', 'short'],
@@ -399,6 +399,10 @@ section('batch 01: put reference values, short positions, markers, exposure tags
       check(`${e.slug} ${k}: ${w[i]}`, got === w[i], got);
     });
   }
+  // Mixed zones split at the 3M zero crossing (fix 08): Sign cells of the put thetas.
+  const signCell = (e, k) => { const r = exposureSign({ legs: e.legs }, k); return r.parts.map((x) => (x.zone ? `${x.sign} ${x.zone}` : x.sign)).join(r.sep); };
+  check('long put theta Sign: − · + deep ITM', signCell(live[1], 'theta') === '− · + deep ITM', signCell(live[1], 'theta'));
+  check('short put theta Sign: + · − deep ITM', signCell(live[2], 'theta') === '+ · − deep ITM', signCell(live[2], 'theta'));
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

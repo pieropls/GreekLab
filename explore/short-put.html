@@ -37,7 +37,7 @@ $$V = -P = -\left[Ke^{-r\tau}N(-d_2) - S\,N(-d_1)\right], \qquad d_{1,2} = \frac
 <details class="derivation"><summary>The seller's worst case</summary>
 <p>The loss at expiry, $(K-S_T)^+ - P_0$, is largest when the underlying goes to zero:</p>
 <div class="eq">$$\text{Max loss} = K - P_0 .$$</div>
-<p>From the Long Put page, $P \ge \left(Ke^{-r\tau}-S\right)^+$, so before expiry the position is worth $V = -P \le -\left(Ke^{-r\tau}-S\right)^+$. Deep in the money this bound is above minus the intrinsic value $-(K-S)$: the seller can be better off before expiry than at exercise, which is why early assignment of an American put is a real risk.</p>
+<p>Deep in the money, the put tends to $Ke^{-r\tau} - S$ (see the Long Put page), which is less than its intrinsic value $K - S$. The seller's position, $-P$, is then worth more than $-(K - S)$, its value if assigned immediately. The holder of an American put prefers to exercise in that situation, which is why the seller of an American put can be assigned early.</p>
 </details>
 </section>
 
@@ -155,7 +155,7 @@ $$V = -P = -\left[Ke^{-r\tau}N(-d_2) - S\,N(-d_1)\right], \qquad d_{1,2} = \frac
 
 <article data-greek="speed">
 <div class="formula">$$\text{speed} = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$$</div>
-<p>Negative below the gamma peak and positive above it: the short gamma deepens as the spot approaches the strike from below, then fades above it.</p>
+<p>Negative below the gamma peak, which sits slightly below the strike, and positive above it: the short gamma deepens as the spot rises toward the peak, then fades above it.</p>
 <details class="derivation"><summary>Derivation</summary>
 <p>The short put is worth $V = -P$, so its speed is minus the put's: $\;\text{speed} = \dfrac{\partial^3 V}{\partial S^3} = -\dfrac{\partial^3 P}{\partial S^3} = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$. The put's speed is derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page.</p>
 </details>

@@ -38,7 +38,9 @@
 - Exposure tags: "long"/"short"; if the sign changes, one tag per zone in increasing spot,
   ITM/OTM for single-option strategies, strike zones (below K₁, K₁ to K₂, above K₂)
   otherwise. Classifier in legs.js, never authored: area share above 1% per zone, 3M and
-  1W; mixed at one maturity takes the other's sign; mixed at both gets no tag.
+  1W; mixed at one maturity takes the other's sign; an outer zone mixed at both splits at
+  the 3M zero crossing into a deep part (deep ITM/OTM, far below/above): 'short',
+  'long deep ITM'.
 
 ## Charts
 - Custom D3 SVG; no chart background or border; gridlines and axes in --line.

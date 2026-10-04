@@ -63,8 +63,10 @@ class Plot {
 
     const g = (this.g = svg.append('g'));
     this.gY = g.append('g').attr('class', 'axis grid');
-    this.zero = g.append('line').attr('stroke', '#C9C9C4').attr('shape-rendering', 'crispEdges');
     this.gX = g.append('g').attr('class', 'axis');
+    // Zero line, always drawn (the y-domain always includes 0), above the x axis so it
+    // stays visible when it sits on the edge of the plot.
+    this.zero = g.append('line').attr('stroke', '#C9C9C4').attr('shape-rendering', 'crispEdges');
     const fill = g.append('g').attr('clip-path', `url(#${id}c)`);
     this.fillPos = fill.append('path').attr('clip-path', `url(#${id}p)`).attr('fill', C.pos).attr('fill-opacity', 0.08);
     this.fillNeg = fill.append('path').attr('clip-path', `url(#${id}n)`).attr('fill', C.neg).attr('fill-opacity', 0.08);
@@ -205,7 +207,7 @@ class Plot {
       const L = isX ? { x1: x(mk.value), x2: x(mk.value), y1: 0, y2: ih } : { x1: 0, x2: iw, y1: y(mk.value), y2: y(mk.value) };
       const T = isX
         ? { x: x(mk.value) + (mk.anchor === 'end' ? -5 : 5), y: mk.pos === 'bottom' ? ih - 6 : 10 }
-        : { x: 4, y: y(mk.value) - 6 };
+        : { x: mk.anchor === 'end' ? iw - 4 : 4, y: y(mk.value) - 6 };
       const ln = sel.select('line');
       const tx = sel.select('text').text(mk.label).attr('text-anchor', mk.anchor === 'end' ? 'end' : 'start');
       const set = (s, o) => { for (const k in o) s.attr(k, o[k]); };
@@ -397,11 +399,14 @@ export function payoffChart(mount, { build }) {
       dots.push({ id: 's0', x: p.S0, y: strategyPrice(strat, p.S0, p.sigma, p.r, t) - premium, color: C.accent });
     }
     const strikes = strikesOf(strat);
+    // A max-loss or max-gain label sits at the end of its line where the expiry P&L
+    // touches it (the flat segment): left for calls, right for puts.
+    const touchSide = (v) => (Math.abs(expiry[0][1] - v) <= 1e-9 * (1 + Math.abs(v)) ? 'start' : 'end');
     const markers = [
       ...strikes.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: `K${strikes.length > 1 ? i + 1 : ''} ${+k.toFixed(2)}`, pos: 'bottom', anchor: 'end' })),
       ...breakevens(strat, premium).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
-      ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}` }] : []),
-      ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}` }] : []),
+      ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
+      ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
     ];
     plot.render(
       {
@@ -441,14 +446,14 @@ export function greekTiles(mount, greeks, { greeksAt, href }) {
   renderMath(mount);
 }
 
-// One curve, no axes or labels; a faint zero line when the curve goes below zero.
+// One curve, no axes or labels; a faint zero line, always (the domain includes 0).
 function thumbnail(xs, ys, w = 160, h = 90) {
   const lo = Math.min(0, d3.min(ys));
   const hi = Math.max(0, d3.max(ys));
   const x = d3.scaleLinear().domain(d3.extent(xs)).range([0, w]);
   const y = d3.scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([h - 4, 4]);
   const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);
-  const zero = lo < 0 ? `<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" vector-effect="non-scaling-stroke"/>` : '';
+  const zero = `<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" vector-effect="non-scaling-stroke"/>`;
   return `<svg class="gtile-plot" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${zero}<path d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 

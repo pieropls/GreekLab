@@ -59,10 +59,11 @@ Content only: no headings, wrappers or scripts inside the slots.
   1. Evaluate the Greek over the plotted spot grid (0.6K to 1.4K) at the default parameters (σ = 20%, r = 4%), for the 3M and 1W maturities.
   2. Split the grid into zones at the strikes.
   3. In each zone, a sign counts if its share of the zone's area under the curve exceeds 1%: `+`, `−`, or `±` if both.
-  4. Where one maturity is mixed, use the other maturity's sign. A zone mixed at both maturities gets no tag.
-  5. Merge adjacent zones with the same sign.
-  6. Wording: one sign everywhere gives `long` or `short`. Otherwise one tag per zone, in increasing spot: desk moneyness for single-option strategies (call: below K is `OTM`, above K is `ITM`; put: the reverse), strike zones otherwise (`below K₁`, `K₁ to K₂`, `above K₂`).
-  7. Sign column: `+` or `−` when constant, otherwise the zones (`+ OTM / − ITM`).
+  4. Where one maturity is mixed, use the other maturity's sign.
+  5. An outer zone (below the lowest strike or above the highest) mixed at both maturities is split at the outermost zero crossing of its 3M curve: the part next to the strike keeps the zone name, the far part is `deep ITM` / `deep OTM` (strike zones: `far below K₁` / `far above Kₙ`). Each part is classified again; a part, or a middle zone, still mixed gets no tag.
+  6. Merge adjacent zones with the same sign.
+  7. Wording: one sign everywhere gives `long` or `short`. If every part except the deep one shares one sign, that sign as a plain tag plus the deep part as an exception (`short`, `long deep ITM`). Otherwise one tag per zone, in increasing spot: desk moneyness for single-option strategies (call: below K is `OTM`, above K is `ITM`; put: the reverse), strike zones otherwise (`below K₁`, `K₁ to K₂`, `above K₂`).
+  8. Sign column: `+` or `−` when constant; a plain sign with its deep exception (`− · + deep ITM`); otherwise the zones (`+ OTM / − ITM`).
 
 ## 5. Writing conventions
 
@@ -79,8 +80,7 @@ Content only: no headings, wrappers or scripts inside the slots.
 
 ### Puts
 
-- Derive in full the Greeks that differ from the call's: delta, theta, rho, and vega as a direct check.
-- The Greeks identical to the call's (gamma, vanna, volga, charm, veta, speed) are derived from put-call parity $P = C - S + Ke^{-r\tau}$, then link to the call's derivation for the closed form.
+- Put pages derive delta, theta and rho in full, since they differ from the call; vega is derived directly as a check, although it equals the call's. The Greeks identical to the call's are derived from put-call parity.
 
 ## 6. Tests to add (`tests/bs.test.mjs`)
 

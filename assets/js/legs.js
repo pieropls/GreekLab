@@ -93,9 +93,13 @@ export function spotGrid(K, w, n = 361) {
 //   sign slightly off the strike, and the sliver next to K must not make the zone mixed.
 //   A zone with under 1% of the largest zone's area has no sign ('0').
 // - Maturities combine: equal signs stay; where one maturity is mixed (or empty), the
-//   other maturity's sign is used; opposite signs give '±'. A zone mixed at both
-//   maturities gets no tag.
-// - Adjacent zones with the same sign merge. Zones are named by desk moneyness for
+//   other maturity's sign is used; opposite signs give '±'.
+// - An outer zone (below the lowest strike or above the highest) mixed at both
+//   maturities is split at the outermost zero crossing of its 3M curve: the part next to
+//   the strike keeps the zone name, the far part is 'deep ITM' / 'deep OTM' (strike
+//   zones: 'far below K₁' / 'far above Kₙ'). Each part is classified again by the rules
+//   above; a part still mixed gets no tag.
+// - Adjacent parts with the same sign merge. Zones are named by desk moneyness for
 //   single-option strategies (call: S < K is OTM, S > K is ITM; put: the reverse), and
 //   relative to the strikes otherwise (below K₁, K₁ to K₂, above K₂).
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
@@ -106,71 +110,127 @@ function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 /
   const xs = spotGrid(K0, 0.4 * K0);
   const strikes = [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
   const edges = [-Infinity, ...strikes, Infinity];
-  const perMaturity = taus.map((tau) => {
+  const nZones = edges.length - 1;
+  const curves = taus.map((tau) => {
     const strat = withParams(strategy, K0, tau);
-    const ys = xs.map((S) => strategyGreeks(strat, S, sigma, r)[key]);
-    const areas = edges.slice(0, -1).map((lo, z) => {
-      const hi = edges[z + 1];
-      let pos = 0;
-      let neg = 0;
-      for (let i = 1; i < xs.length; i++) {
-        if (!(xs[i - 1] >= lo && xs[i] <= hi)) continue; // segments inside the zone
-        const y = (ys[i] + ys[i - 1]) / 2;
-        const dA = Math.abs(y) * (xs[i] - xs[i - 1]);
-        if (y > 0) pos += dA;
-        else neg += dA;
-      }
-      return { pos, neg };
-    });
-    const largest = Math.max(...areas.map((a) => a.pos + a.neg));
-    return areas.map(({ pos, neg }) => {
-      const tot = pos + neg;
-      if (!(tot > 0.01 * largest)) return '0';
-      const p = pos >= 0.01 * tot;
-      const m = neg >= 0.01 * tot;
-      return p && m ? '±' : p ? '+' : '−';
-    });
+    return xs.map((S) => strategyGreeks(strat, S, sigma, r)[key]);
   });
+
+  // Positive and negative area of a curve over [lo, hi] (grid segments inside it).
+  const areas = (ys, lo, hi) => {
+    let pos = 0;
+    let neg = 0;
+    for (let i = 1; i < xs.length; i++) {
+      if (!(xs[i - 1] >= lo && xs[i] <= hi)) continue;
+      const y = (ys[i] + ys[i - 1]) / 2;
+      const dA = Math.abs(y) * (xs[i] - xs[i - 1]);
+      if (y > 0) pos += dA;
+      else neg += dA;
+    }
+    return { pos, neg };
+  };
+  // Reference area per maturity: the largest strike zone, for the '0' rule.
+  const largest = curves.map((ys) => Math.max(...edges.slice(0, -1).map((lo, z) => {
+    const a = areas(ys, lo, edges[z + 1]);
+    return a.pos + a.neg;
+  })));
+  const signOf = (m, lo, hi) => {
+    const { pos, neg } = areas(curves[m], lo, hi);
+    const tot = pos + neg;
+    if (!(tot > 0.01 * largest[m])) return '0';
+    const p = pos >= 0.01 * tot;
+    const n = neg >= 0.01 * tot;
+    return p && n ? '±' : p ? '+' : '−';
+  };
   const combine = (a, b) => (a === b ? a : a === '0' ? b : b === '0' ? a : a === '±' ? b : b === '±' ? a : '±');
-  const signs = perMaturity.reduce((acc, s) => acc.map((x, i) => combine(x, s[i])));
-  // Merge adjacent zones with the same sign.
-  const zones = [];
-  signs.forEach((sign, z) => {
-    const last = zones.at(-1);
-    if (last && last.sign === sign) last.hi = z + 1;
-    else zones.push({ lo: z, hi: z + 1, sign });
-  });
+  const classify = (lo, hi) => curves.map((_, m) => signOf(m, lo, hi)).reduce(combine);
+
+  // Outermost zero crossing of the 3M curve inside [lo, hi], ignoring numerical noise.
+  const crossing = (lo, hi, fromLeft) => {
+    const ys = curves[0];
+    const scale = Math.max(...ys.map(Math.abs));
+    const found = [];
+    for (let i = 1; i < xs.length; i++) {
+      if (!(xs[i - 1] >= lo && xs[i] <= hi)) continue;
+      const a = ys[i - 1];
+      const b = ys[i];
+      if (a * b < 0 && Math.min(Math.abs(a), Math.abs(b)) > 1e-9 * scale) found.push(xs[i - 1] + ((xs[i] - xs[i - 1]) * a) / (a - b));
+    }
+    return found.length ? (fromLeft ? found[0] : found.at(-1)) : null;
+  };
+
+  // Parts in increasing spot: {z (strike zone index), deep, lo, hi, sign}.
+  const parts = [];
+  for (let z = 0; z < nZones; z++) {
+    const lo = edges[z];
+    const hi = edges[z + 1];
+    const sign = classify(lo, hi);
+    const outer = z === 0 || z === nZones - 1;
+    const xc = sign === '±' && outer ? crossing(lo, hi, z === 0) : null;
+    if (xc === null) {
+      parts.push({ z, deep: false, lo, hi, sign });
+    } else if (z === 0) {
+      parts.push({ z, deep: true, lo, hi: xc, sign: classify(lo, xc) }, { z, deep: false, lo: xc, hi, sign: classify(xc, hi) });
+    } else {
+      parts.push({ z, deep: false, lo, hi: xc, sign: classify(lo, xc) }, { z, deep: true, lo: xc, hi, sign: classify(xc, hi) });
+    }
+  }
+
+  // Merge adjacent parts with the same sign; a deep part merged into its neighbour stops
+  // being deep. Each merged part spans strike zones zLo..zHi.
+  const merged = [];
+  for (const p of parts) {
+    const last = merged.at(-1);
+    if (last && last.sign === p.sign) {
+      last.zHi = p.z;
+      last.deep = last.deep && p.deep;
+    } else {
+      merged.push({ zLo: p.z, zHi: p.z, deep: p.deep, sign: p.sign });
+    }
+  }
+
   const single = strategy.legs.length === 1; // one option leg, with or without stock
   const name = (i) => (strikes.length > 1 ? `K${sub(i + 1)}` : 'K');
-  const label = ({ lo, hi }) => {
+  const label = ({ zLo, zHi, deep }) => {
     if (single) {
-      const below = lo === 0; // one strike: zone 0 is S < K, zone 1 is S > K
-      return (strategy.legs[0].type === 'call') === below ? 'OTM' : 'ITM';
+      const moneyness = (strategy.legs[0].type === 'call') === (zLo === 0) ? 'OTM' : 'ITM';
+      return deep ? `deep ${moneyness}` : moneyness;
     }
-    return lo === 0 ? `below ${name(hi - 1)}` : hi === edges.length - 1 ? `above ${name(lo - 1)}` : `${name(lo - 1)} to ${name(hi - 1)}`;
+    const base = zLo === 0 ? `below ${name(zHi)}` : zHi === nZones - 1 ? `above ${name(zLo - 1)}` : `${name(zLo - 1)} to ${name(zHi)}`;
+    return deep ? `far ${base}` : base;
   };
-  return zones.map((z) => ({ sign: z.sign, label: label(z) }));
+  return merged.map((m) => ({ sign: m.sign, deep: m.deep, label: label(m) }));
 }
 
-// Tags for a Greek page, in increasing spot: [{side: 'long'|'short', zone, text}].
-// One sign everywhere gives a single 'long' or 'short' (the page names the Greek).
+// Tags for a Greek page: [{side: 'long'|'short', zone, text}].
+// - One sign everywhere: a single 'long' or 'short' (the page names the Greek).
+// - Every part but a deep one shares a sign: that sign as a plain tag, then the deep part
+//   as an exception ('short', 'long deep ITM').
+// - Otherwise one tag per zone, in increasing spot.
 export function exposureTags(strategy, key, opts) {
   const zones = exposureZones(strategy, key, opts);
   const signed = zones.filter((z) => z.sign === '+' || z.sign === '−');
   if (!signed.length) return [];
   const side = (z) => (z.sign === '+' ? 'long' : 'short');
-  const uniform = zones.every((z) => z.sign === signed[0].sign || z.sign === '0');
-  return uniform
-    ? [{ side: side(signed[0]), zone: null, text: side(signed[0]) }]
-    : signed.map((z) => ({ side: side(z), zone: z.label, text: `${side(z)} ${z.label}` }));
+  const plain = (z) => ({ side: side(z), zone: null, text: side(z) });
+  const tag = (z) => ({ side: side(z), zone: z.label, text: `${side(z)} ${z.label}` });
+  if (zones.every((z) => z.sign === signed[0].sign || z.sign === '0')) return [plain(signed[0])];
+  const deep = zones.filter((z) => z.deep && (z.sign === '+' || z.sign === '−'));
+  const rest = zones.filter((z) => !deep.includes(z) && z.sign !== '0');
+  if (deep.length && rest.length && rest.every((z) => z.sign === rest[0].sign) && deep.every((z) => z.sign !== rest[0].sign)) {
+    return [plain(rest[0]), ...deep.map(tag)];
+  }
+  return signed.map(tag);
 }
 
-// Sign column of the exposure table: '+' or '−' when constant, otherwise the zones in
-// the same words as the tags ('+ OTM / − ITM'), or '±' when no zone has a clear sign.
+// Sign column of the exposure table, from the same tags: '+' or '−' when constant; a
+// plain sign with its deep exception ('− · + deep ITM'); otherwise the zones
+// ('+ OTM / − ITM'); '±' when no zone has a clear sign. Returns {parts, sep}.
 export function exposureSign(strategy, key, opts) {
   const tags = exposureTags(strategy, key, opts);
-  if (!tags.length) return [{ sign: '±', zone: null }];
-  return tags.map((t) => ({ sign: t.side === 'long' ? '+' : '−', zone: t.zone }));
+  if (!tags.length) return { parts: [{ sign: '±', zone: null }], sep: '' };
+  const parts = tags.map((t) => ({ sign: t.side === 'long' ? '+' : '−', zone: t.zone }));
+  return { parts, sep: parts[0].zone === null ? ' · ' : ' / ' };
 }
 
 // Same structure, legs re-struck and re-dated by a common scale (used by the
