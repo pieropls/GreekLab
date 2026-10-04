@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Call · GreekLab</title>
+<meta name="description" content="Short Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-call">
+
+<section data-slot="definition">
+<p>Selling a call gives the buyer the right, but not the obligation, to buy the underlying $S$ from you at the strike $K$ on the expiry date $T$. You receive the premium $C_0$ today and take on the obligation to deliver if the buyer exercises.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = -(S_T - K)^+, \qquad \text{P\&amp;L}_T = C_0 - (S_T - K)^+ .$$
+</section>
+
+<section data-slot="price">
+$$V = -C = -\left[S\,N(d_1) - Ke^{-r\tau}N(d_2)\right], \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The seller receives $C$ today and owes $(S_T-K)^+$ at expiry, so the position is worth $V=-C$. The call price $C$ is derived on the <a href="long-call.html">Long Call</a> page.</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Why the short call is always marked below its payoff</summary>
+<p>From the Long Call page, $C \ge \left(S - Ke^{-r\tau}\right)^+ \ge (S-K)^+$ for $r \ge 0$. Multiplying by $-1$ reverses the inequalities:</p>
+<div class="eq">$$V = -C \le -\left(S - Ke^{-r\tau}\right)^+ \le -(S-K)^+ .$$</div>
+<p>Before expiry the short call is worth less than minus its intrinsic value: the difference is the time value the seller still owes, which decays to zero at expiry and is the seller's gain if nothing moves.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to stay below the strike, or to fall, and want to collect the premium $C_0$.</li>
+<li><em>Income</em>: the premium is earned in full if the call expires out of the money. The price is an <em>unlimited loss</em> if the underlying rallies.</li>
+<li>You are <em>short volatility</em>: the position gains when implied volatility falls and when the stock moves less than implied volatility predicted. It is most attractive when implied volatility is high relative to the move you expect.</li>
+<li><em>Covered</em> or <em>naked</em>: selling a call against stock you own (a covered call) gives up the stock's upside above the strike in exchange for the premium; a naked short call has unlimited loss and requires margin.</li>
+<li>Strike choice: an <em>out-of-the-money</em> call collects less premium but is less likely to be exercised; an <em>in-the-money</em> call collects more but behaves like a short stock position.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,0)$",
+    "effect": "Loses when the spot rises."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Delta falls as the spot rises; hedged, the position loses on large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains as time passes, all else equal."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K\\tau e^{-r\\tau},\\,0)$",
+    "effect": "Loses when rates rise; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = -N(d_1)$$</div>
+<p>Between −1 and 0: the position loses when the spot rises. As expiry approaches it sharpens into a step: −1 if $S&gt;K$, 0 if $S&lt;K$. To hedge one short call, buy $N(d_1)$ shares.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its delta is minus the call's: $\;\Delta = \dfrac{\partial V}{\partial S} = -\dfrac{\partial C}{\partial S} = -N(d_1)$. The call's delta is derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Negative: the position is short convexity. Delta-hedged, it loses about $\tfrac12\lvert\Gamma\rvert(\delta S)^2$ on a move in either direction. The exposure peaks around the strike and grows as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its gamma is minus the call's: $\;\Gamma = \dfrac{\partial^2 V}{\partial S^2} = -\dfrac{\partial^2 C}{\partial S^2} = -\dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$. The call's gamma is derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -S\sqrt{\tau}\,N'(d_1)$$</div>
+<p>Negative: the position gains when implied volatility falls. Largest near the money and for long maturities.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its vega is minus the call's: $\;\nu = \dfrac{\partial V}{\partial \sigma} = -\dfrac{\partial C}{\partial \sigma} = -S\sqrt{\tau}\,N'(d_1)$. The call's vega is derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(d_2)$$</div>
+<p>Always positive on a non-dividend-paying stock: the seller earns the decay the buyer pays. Delta-hedged, the position keeps its theta only if the stock moves less than implied volatility predicts.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its theta is minus the call's: $\;\Theta = \dfrac{\partial V}{\partial t} = -\dfrac{\partial C}{\partial t} = \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(d_2)$. The call's theta is derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -K\tau\,e^{-r\tau}N(d_2)$$</div>
+<p>Negative: a higher rate raises the value of the call you sold. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its rho is minus the call's: $\;\rho = \dfrac{\partial V}{\partial r} = -\dfrac{\partial C}{\partial r} = -K\tau\,e^{-r\tau}N(d_2)$. The call's rho is derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = \dfrac{N'(d_1)\,d_2}{\sigma}$$</div>
+<p>Out of the money, a rise in volatility makes the short call's delta more negative; in the money, less negative. It matters because spot and volatility move together on equity indices.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its vanna is minus the call's: $\;\text{vanna} = \dfrac{\partial^2 V}{\partial S\,\partial \sigma} = -\dfrac{\partial^2 C}{\partial S\,\partial \sigma} = \dfrac{N'(d_1)\,d_2}{\sigma}$. The call's vanna is derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$$</div>
+<p>Negative on both sides of the strike: large volatility moves hurt the seller more than vega alone suggests. Slightly positive only in a narrow band around $S = Ke^{-r\tau}$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its volga is minus the call's: $\;\text{volga} = \dfrac{\partial^2 V}{\partial \sigma^2} = -\dfrac{\partial^2 C}{\partial \sigma^2} = -S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$. The call's volga is derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward −1 if $S&gt;K$, toward 0 if $S&lt;K$, and toward $-\tfrac12$ exactly at the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its charm is minus the call's: $\;\text{charm} = \dfrac{\partial^2 V}{\partial S\,\partial t} = -\dfrac{\partial^2 C}{\partial S\,\partial t} = N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$. The call's charm is derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$$</div>
+<p>Typically positive: the short vega shrinks as expiry approaches, so the seller's volatility risk falls every day.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its veta is minus the call's: $\;\text{veta} = \dfrac{\partial^2 V}{\partial \sigma\,\partial t} = -\dfrac{\partial^2 C}{\partial \sigma\,\partial t} = -S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$. The call's veta is derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Negative below the gamma peak and positive above it: the short gamma deepens as the spot rises toward the strike, then fades through and above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call is worth $V = -C$, so its speed is minus the call's: $\;\text{speed} = \dfrac{\partial^3 V}{\partial S^3} = -\dfrac{\partial^3 C}{\partial S^3} = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$. The call's speed is derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Unlimited loss.</em> The loss grows without bound as the underlying rallies, and a gap on news can jump through any stop. A naked short call requires margin, which rises as the position moves against you.</li>
+<li><em>Early assignment.</em> On a non-dividend-paying stock, an American call is never exercised early (see the Long Call page), so the seller is not assigned before expiry. With dividends, the buyer may exercise just before an ex-dividend date, when the dividend exceeds the call's remaining time value.</li>
+<li><em>Volatility risk.</em> The seller is short vega and short gamma: a rise in implied volatility marks the position down even if the stock does not move, and a large move costs more than the theta earned.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, the call is $C = Se^{-q\tau}N(d_1) - Ke^{-r\tau}N(d_2)$, with $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the short call's delta becomes $-e^{-q\tau}N(d_1)$. Dividends lower the call, which helps the seller.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

@@ -53,7 +53,7 @@ Content only: no headings, wrappers or scripts inside the slots.
 ## 4. Computed automatically (never authored)
 
 - **Header and catalogue:** name and direction/vol tags from `CATALOGUE`; the catalogue card with its payoff sparkline.
-- **Strategy page:** section numbering, subsection titles, TOC, the plot and its controls, markers for each strike, each breakeven and the max loss when it lies inside the plotted range (all from the legs), the exposure table's `Sign` column, and the ten Greek tiles with their thumbnails.
+- **Strategy page:** section numbering, subsection titles, TOC, the plot and its controls, markers for each strike, each breakeven, and the max loss and max gain when they lie inside the plotted range (all from the legs), the exposure table's `Sign` column, and the ten Greek tiles with their thumbnails.
 - **Greek pages:** `explore/greek.html?s=<slug>&g=<key>` for all ten Greeks: title, exposure tags, definition chip (links to Basics), closed form with its derivation, chart with controls, navigation. Parameters persist in the URL.
 - **Exposure tags and Sign column:** one classifier (`exposureTags` and `exposureSign` in `legs.js`):
   1. Evaluate the Greek over the plotted spot grid (0.6K to 1.4K) at the default parameters (σ = 20%, r = 4%), for the 3M and 1W maturities.

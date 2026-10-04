@@ -189,7 +189,10 @@ export const LONG_CALL = { name: 'Long Call', legs: [{ type: 'call', side: +1, K
 // The Explore catalogue: [{group, name, slug, dir, vol, live, legs}]. Groups pair
 // each long position with its short counterpart. dir: bullish | bearish | neutral;
 // vol: 'long vol' | 'short vol' | null. Legs are defined for live pages only.
-const LIVE = { 'long-call': LONG_CALL.legs };
+const LIVE = {
+  'long-call': LONG_CALL.legs,
+  'short-call': [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }],
+};
 
 const GROUPS = [
   ['Single options', [

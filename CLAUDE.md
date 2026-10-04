@@ -21,8 +21,8 @@
 - 01 Introduction (Definition, Payoff, Black-Scholes price, Plot) · 02 Tradability (When to
   use it, Greek exposure) · 03 Greeks (ten tiles) · 04 Practical notes. Sticky TOC; header
   = name and tags from CATALOGUE.
-- Plot: controls above the chart; strike, breakeven, max-loss markers from the legs, only
-  inside the plotted range. Exposure table: Sign computed, Range and Effect authored.
+- Plot: controls above the chart; strike, breakeven, max-loss and max-gain markers from the
+  legs, only inside the plotted range. Exposure table: Sign computed, Range, Effect authored.
 - Tiles: 5 × 2 in GREEKS order; name + symbol, definition, thumbnail (3M, K 100, σ 20%,
   r 4%); each links to explore/greek.html?s=<slug>&g=<key>.
 

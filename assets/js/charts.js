@@ -3,7 +3,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, payoffAtExpiry, breakevens, maxLoss, spotGrid } from './legs.js';
+import { strategyPrice, payoffAtExpiry, breakevens, maxLoss, maxGain, spotGrid } from './legs.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
@@ -383,9 +383,11 @@ export function payoffChart(mount, { build }) {
     const expiry = xs.map((S) => [S, payoffAtExpiry(strat, S) - premium]);
     // Fixed y-range for given parameters, so the convergence reads clearly.
     const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - premium);
-    // Max loss is marked when it is reached inside the plotted spot range.
+    // Max loss and max gain are marked when they are reached inside the plotted spot range.
     const loss = maxLoss(strat, premium);
     const showLoss = Number.isFinite(loss) && Math.abs(d3.min(expiry, (q) => q[1]) + loss) < 1e-9 * (1 + loss);
+    const gain = maxGain(strat, premium);
+    const showGain = Number.isFinite(gain) && Math.abs(d3.max(expiry, (q) => q[1]) - gain) < 1e-9 * (1 + Math.abs(gain));
     const ys = [...expiry.map((q) => q[1]), ...start];
     const series = [{ id: 'expiry', label: 'expiry', color: C.ink, width: 2, points: expiry }];
     const dots = [];
@@ -399,6 +401,7 @@ export function payoffChart(mount, { build }) {
       ...strikes.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: `K${strikes.length > 1 ? i + 1 : ''} ${+k.toFixed(2)}`, pos: 'bottom', anchor: 'end' })),
       ...breakevens(strat, premium).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}` }] : []),
+      ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}` }] : []),
     ];
     plot.render(
       {
