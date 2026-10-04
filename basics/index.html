@@ -28,7 +28,7 @@
 <li><em>Price</em> shows how an option price is actually computed. <em>Trade</em> backtests strategies on real market data. <em>Volatility</em> builds and trades volatility surfaces.</li>
 <li>Charts are interactive: set the parameters in the control row above each chart, hover to read values, and click the maturity chips to add or remove curves.</li>
 <li>Derivations are collapsed. Click <em>Derivation</em> to open the complete step-by-step proof.</li>
-<li>Tags: <span class="tag dir bullish">bullish</span>, <span class="tag dir bearish">bearish</span>, <span class="tag dir neutral">neutral</span> give the directional view; <span class="tag vol">long vol</span>, <span class="tag vol">short vol</span> give the volatility view.</li>
+<li>Tags: <span class="tag dir bullish">bullish</span>, <span class="tag dir bearish">bearish</span>, <span class="tag dir neutral">neutral</span> give the directional view; <span class="tag vol">long vol</span>, <span class="tag vol">short vol</span> give the volatility view. On a Greek page, <span class="tag exp long">long</span> or <span class="tag exp short">short</span> gives the position's exposure to that Greek, with the moneyness zone (<code>ITM</code>, <code>OTM</code>) when the sign changes.</li>
 </ul>
 </section>
 <section id="conventions">
@@ -61,8 +61,24 @@
 <tr><td>$(x)^+ = \max(x, 0)$</td><td>positive part</td></tr>
 </tbody></table></div>
 </section>
+<section id="moneyness">
+<h2><span class="n">03</span>Moneyness</h2>
+<p>Desks describe an option by where the spot sits relative to its strike, not by an inequality.</p>
+<div class="table-wrap"><table class="c2 c3">
+<colgroup><col style="width: 40%"><col style="width: 30%"><col style="width: 30%"></colgroup>
+<thead><tr><th></th><th>Call</th><th>Put</th></tr></thead>
+<tbody>
+<tr><th>In the money (ITM)</th><td>$S &gt; K$</td><td>$S &lt; K$</td></tr>
+<tr><th>At the money (ATM)</th><td>$S \approx K$</td><td>$S \approx K$</td></tr>
+<tr><th>Out of the money (OTM)</th><td>$S &lt; K$</td><td>$S &gt; K$</td></tr>
+</tbody></table></div>
+<p>An in-the-money option has positive intrinsic value: $(S-K)^+$ for a call, $(K-S)^+$ for a put. An out-of-the-money option is worth only its time value.</p>
+<p><em>At the money</em> depends on the desk: the strike closest to the spot, the strike equal to the forward $Se^{r\tau}$, or the 50-delta strike.</p>
+<p>Desks also quote moneyness by delta: a <em>25-delta call</em> is the out-of-the-money call with $\Delta = 0.25$, a <em>25-delta put</em> the out-of-the-money put with $\Delta = -0.25$. Delta-based quotes compare options across maturities and volatility levels, which strike distances do not.</p>
+<p>For strategies with several strikes $K_1 &lt; K_2 &lt; \dots$, GreekLab names zones relative to the strikes: below $K_1$, between two strikes, above the highest strike.</p>
+</section>
 <section id="black-scholes">
-<h2><span class="n">03</span>Black-Scholes in one place</h2>
+<h2><span class="n">04</span>Black-Scholes in one place</h2>
 <div class="eq">$$C = S\,N(d_1) - Ke^{-r\tau}N(d_2), \qquad P = Ke^{-r\tau}N(-d_2) - S\,N(-d_1),$$</div>
 <div class="eq">$$d_1 = \frac{\ln(S/K) + \left(r + \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad d_2 = d_1 - \sigma\sqrt{\tau}.$$</div>
 <h3>How to read it</h3>
@@ -96,7 +112,7 @@
 </details>
 </section>
 <section id="greeks">
-<h2><span class="n">04</span>The Greeks</h2>
+<h2><span class="n">05</span>The Greeks</h2>
 <p>A Greek is a partial derivative of the value $V$ of a position with respect to one input, all others held fixed. It tells you how the value changes when that input moves. The Greeks of a strategy are the sum of the Greeks of its legs.</p>
 <h3>Map of the Greeks</h3>
 <p>Each cell is the derivative of the row quantity with respect to the column variable. Darker cells are lower-order Greeks.</p>
@@ -164,7 +180,7 @@
   import { injectHeader, renderMath, toc } from '../assets/js/ui.js';
   injectHeader();
   renderMath();
-  toc(document.querySelector('.toc'), [{ id: 'how', n: '01', label: 'How to use GreekLab' }, { id: 'conventions', n: '02', label: 'Conventions' }, { id: 'black-scholes', n: '03', label: 'Black-Scholes in one place' }, { id: 'greeks', n: '04', label: 'The Greeks' }]);
+  toc(document.querySelector('.toc'), [{ id: 'how', n: '01', label: 'How to use GreekLab' }, { id: 'conventions', n: '02', label: 'Conventions' }, { id: 'moneyness', n: '03', label: 'Moneyness' }, { id: 'black-scholes', n: '04', label: 'Black-Scholes in one place' }, { id: 'greeks', n: '05', label: 'The Greeks' }]);
 </script>
 </body>
 </html>

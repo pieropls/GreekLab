@@ -4,7 +4,7 @@
 
 import { toDesk } from './bs.js';
 import { strategyPrice, payoffAtExpiry, breakevens, maxLoss, spotGrid } from './legs.js';
-import { controlRow, renderMath, fmt, fmtSigned, fmtDays, DAYS_PER_YEAR } from './ui.js';
+import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
 const DUR = 250;
@@ -36,8 +36,6 @@ const linspace = (a, b, n) => d3.range(n).map((i) => a + ((b - a) * i) / (n - 1)
 const tex = (t) => (window.katex ? window.katex.renderToString(t, { throwOnError: false }) : t);
 const escapeHTML = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const titleHTML = (spec) => (spec.tex ? tex(spec.tex) : escapeHTML(spec.label || ''));
-// The Greek's symbol, or its name when it has none.
-const greekSymbol = (g) => (g.symbol ? tex(g.symbol) : g.name.toLowerCase());
 
 const strikesOf = (strategy) => [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
 
@@ -107,7 +105,9 @@ class Plot {
     const W = this.width;
     const H = this.height;
     const narrow = W < 600;
-    const m = { top: 26, right: this.o.right, bottom: 38, left: narrow ? 50 : 60 };
+    // Room for the axis titles: y title above the top tick label, x title under the
+    // tick labels, each with a 10px gap, so a title never overlaps a tick label.
+    const m = { top: 40, right: this.o.right, bottom: 56, left: narrow ? 50 : 60 };
     const iw = W - m.left - m.right;
     const ih = H - m.top - m.bottom;
     this.m = m;
@@ -129,9 +129,10 @@ class Plot {
     const tr = (sel) => sel.transition(t);
 
     // Axes and horizontal gridlines. Small values switch to scientific-style ticks.
-    const yAxis = d3.axisLeft(y).ticks(ih < 200 ? 4 : 5).tickSize(-iw).tickPadding(8);
+    const yTicks = ih < 200 ? 4 : 5;
     const span = Math.max(Math.abs(y.domain()[0]), Math.abs(y.domain()[1]));
-    if (span < 1e-3) yAxis.tickFormat(d3.format('.1e'));
+    const yFormat = span < 1e-3 ? d3.format('.1e') : y.tickFormat(yTicks);
+    const yAxis = d3.axisLeft(y).ticks(yTicks).tickSize(-iw).tickPadding(8).tickFormat(yFormat);
     tr(this.gY).call(yAxis);
     this.gY.select('.domain').remove();
     const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(narrow ? 4 : W < 800 ? 5 : 7);
@@ -139,8 +140,18 @@ class Plot {
     tr(this.gX).call(xAxis);
     tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0));
     // Axis titles: symbol on y, S on x. Units live in the hover readout only.
-    this.yTitle.html(titleHTML(d.y)).style('left', '4px').style('top', '2px');
-    this.xTitle.html(titleHTML(d.x)).style('right', `${m.right}px`).style('top', `${m.top + ih + 18}px`);
+    // y: left-aligned with the tick labels, bottom 10px above the top tick label.
+    // x: right-aligned with the plot area, top 10px below the tick labels.
+    // Tick labels are 11px JetBrains Mono (0.6em per character). Their text is set inside
+    // a transition, so the width comes from the formatted values, not from the DOM.
+    const tickW = d3.max(y.ticks(yTicks).map(yFormat), (s) => s.length) * 11 * 0.6;
+    const TICK_HALF = 7; // half the height of an 11px tick label
+    this.yTitle.html(titleHTML(d.y))
+      .style('left', `${Math.max(0, m.left - 8 - tickW)}px`)
+      .style('top', `${m.top - TICK_HALF - 10}px`)
+      .style('transform', 'translateY(-100%)');
+    const TICK_BOTTOM = 4 + 6 + 13; // tick, padding, label height
+    this.xTitle.html(titleHTML(d.x)).style('right', `${m.right}px`).style('top', `${m.top + ih + TICK_BOTTOM + 10}px`);
 
     const line = d3.line().defined((p) => Number.isFinite(p[1])).x((p) => x(p[0])).y((p) => y(p[1]));
 
@@ -256,15 +267,20 @@ class Plot {
       .attr('cx', px).attr('cy', (r) => this.y(r.v)).attr('fill', (r) => r.s.color)
       .style('display', (r) => (Number.isFinite(r.v) ? null : 'none'));
 
-    const fmtY = d.y.fmt || ((v) => fmtValue(v));
+    // Readout: symbol and unit once in the header; one 3-column row per series
+    // (swatch, label, value). Plain text, no KaTeX inside.
+    const fmtY = d.tip.val || fmtValue;
+    const order = d.tip.order ? d.tip.order.map((id) => rows.find((r) => r.s.id === id)).filter(Boolean) : rows;
     this.tip.html(
-      `<div class="x">${d.x.fmt(xv)}</div>` +
-        rows.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span>${swatch(r.s)}${r.s.name || r.s.label}</span><span>${fmtY(r.v)}</span></div>`).join(''),
+      `<div class="head">${d.tip.head(xv)}</div>` +
+        order.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span class="sw">${swatch(r.s)}</span><span class="lab">${r.s.label}</span><span class="val">${fmtY(r.v)}</span></div>`).join(''),
     );
+    // Fits its content, at most 40% of the plot; 12px right of the cursor, flipped to its
+    // left in the right half of the plot; 8px below the top of the plot area.
+    this.tip.style('max-width', `${Math.round(0.4 * this.width)}px`).style('top', `${this.m.top + 8}px`);
     const tipW = this.tip.node().offsetWidth;
-    let left = this.m.left + px + 14;
-    if (left + tipW > this.width - 4) left = this.m.left + px - 14 - tipW;
-    this.tip.style('left', `${Math.max(4, left)}px`).classed('show', true);
+    const left = px < this.iw / 2 ? this.m.left + px + 12 : this.m.left + px - 12 - tipW;
+    this.tip.style('left', `${Math.max(0, left)}px`).classed('show', true);
   }
 
   unhover() {
@@ -281,10 +297,12 @@ class Plot {
   }
 }
 
-// Readout values: 4 decimals, or 3 significant digits for very small values.
+// Readout values: 4 decimals, or 3 significant digits for small values. Values below
+// 1e-10 are numerically zero (deep in or out of the money) and read 0.0000.
 function fmtValue(v) {
   if (!Number.isFinite(v)) return '–';
-  if (v !== 0 && Math.abs(v) < 1e-3) return (v < 0 ? '−' : '') + Math.abs(v).toExponential(2);
+  if (Math.abs(v) < 1e-10) return fmt(0, 4);
+  if (Math.abs(v) < 1e-3) return (v < 0 ? '−' : '') + Math.abs(v).toExponential(2);
   return fmt(v, 4);
 }
 
@@ -325,6 +343,8 @@ export function payoffChart(mount, { build }) {
   const fig = el('figure', 'chart');
   mount.appendChild(fig);
   const controls = el('div', 'controls');
+  const chips = el('div', 'ctl-chips');
+  controls.appendChild(chips);
   fig.appendChild(controls);
   const plot = new Plot(fig, { right: 62, highlight: false, endLabels: true, ariaLabel: 'Payoff and P&L chart' });
 
@@ -352,9 +372,7 @@ export function payoffChart(mount, { build }) {
     render();
   }, { color: C.accent });
   tog.title = 'show the value today, before expiry';
-  const togBox = el('div', 'ctl ctl-chip');
-  togBox.appendChild(tog);
-  ctl.row.appendChild(togBox);
+  chips.appendChild(tog);
 
   function render(animate = true) {
     const p = { S0: state.S0, K: state.K, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
@@ -369,11 +387,11 @@ export function payoffChart(mount, { build }) {
     const loss = maxLoss(strat, premium);
     const showLoss = Number.isFinite(loss) && Math.abs(d3.min(expiry, (q) => q[1]) + loss) < 1e-9 * (1 + loss);
     const ys = [...expiry.map((q) => q[1]), ...start];
-    const series = [{ id: 'expiry', label: 'expiry', name: 'at expiry', color: C.ink, width: 2, points: expiry }];
+    const series = [{ id: 'expiry', label: 'expiry', color: C.ink, width: 2, points: expiry }];
     const dots = [];
     if (theo) {
       const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - premium]);
-      series.push({ id: 'today', label: 'today', name: `today, τ = ${fmtDays(state.T - state.days)}`, color: C.accent, width: 2, points: today });
+      series.push({ id: 'today', label: 'today', color: C.accent, width: 2, points: today });
       dots.push({ id: 's0', x: p.S0, y: strategyPrice(strat, p.S0, p.sigma, p.r, t) - premium, color: C.accent });
     }
     const strikes = strikesOf(strat);
@@ -384,8 +402,9 @@ export function payoffChart(mount, { build }) {
     ];
     plot.render(
       {
-        x: { domain: [xs[0], xs.at(-1)], tex: 'S_T', fmt: (v) => `S = ${v.toFixed(2)}` },
-        y: { domain: [d3.min(ys), d3.max(ys)], label: 'P&L', fmt: (v) => fmtSigned(v, 2) },
+        x: { domain: [xs[0], xs.at(-1)], tex: 'S_T' },
+        y: { domain: [d3.min(ys), d3.max(ys)], label: 'P&L' },
+        tip: { head: (v) => `P&amp;L · S<sub>T</sub> = ${v.toFixed(2)}`, val: (v) => fmtSigned(v, 2), order: ['today', 'expiry'] },
         series,
         fill: 'expiry',
         markers,
@@ -438,7 +457,8 @@ function thumbnail(xs, ys, w = 160, h = 90) {
 export function greekChart(mount, greek, { greeksAt, strikes, state, onChange }) {
   const controls = el('div', 'controls');
   mount.appendChild(controls);
-  const chips = el('div', 'chips');
+  const chips = el('div', 'ctl-chips');
+  controls.appendChild(chips);
   for (const mt of MATURITIES) {
     const b = chip(mt.id, state.on.has(mt.id), () => {
       if (state.on.has(mt.id) && state.on.size === 1) return;
@@ -459,21 +479,18 @@ export function greekChart(mount, greek, { greeksAt, strikes, state, onChange })
     state,
     () => update(),
   );
-  const chipBox = el('div', 'ctl ctl-chip');
-  chipBox.appendChild(chips);
-  ctl.row.prepend(chipBox);
   const plot = new Plot(mount, { height: 400, ariaLabel: `${greek.name} chart` });
 
   function update(animate = true) {
     const p = { K: state.K, r: state.r / 100 };
     const sigma = state.sigma / 100;
     const xs = spotGrid(p.K, 0.4 * p.K);
-    const sym = greekSymbol(greek);
-    const unit = greek.deskUnit ? ` ${greek.deskUnit}` : '';
+    const head = [greek.glyph || greek.name.toLowerCase(), greek.deskUnit].filter(Boolean).join(' ');
     plot.render(
       {
-        x: { domain: [xs[0], xs.at(-1)], tex: 'S', fmt: (v) => `S = ${v.toFixed(2)}` },
-        y: { ...(greek.symbol ? { tex: greek.symbol } : { label: sym }), fmt: (v) => `${sym} = ${fmtValue(v)}${unit}` },
+        x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
+        y: greek.symbol ? { tex: greek.symbol } : { label: greek.name.toLowerCase() },
+        tip: { head: (v) => `${head} · S = ${v.toFixed(2)}`, val: fmtValue },
         series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => ({
           id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
           points: xs.map((S) => [S, toDesk(greeksAt(p, S, mt.tau, sigma))[greek.key]]),

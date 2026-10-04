@@ -58,7 +58,9 @@ docs/fix-01.md             fix 01: Basics, catalogue, Long Call restructure, lay
 docs/fix-02.md             fix 02: scalable strategy template, Greeks grid, complete Basics
 docs/fix-03.md             fix 03: Greek tiles and Greek pages, Basics tables, review items
 docs/fix-04.md             fix 04: exposure tags, cleaner charts, no background fills
-docs/strategy-template.md  how to add a strategy page
+docs/fix-05.md             fix 05: chart repair, Greek page structure, moneyness tags
+docs/strategy-template.md  how to add a strategy page, and the exposure classifier
+docs/screenshots/          visual checks per fix (Greek pages and the Long Call plot, 1440px and 375px)
 CLAUDE.md                  standing rules for contributors and coding agents
 ```
 
@@ -69,5 +71,5 @@ CLAUDE.md                  standing rules for contributors and coding agents
 - Every element has the page background; the only fills are filled tags, Map of the Greeks cells and slider thumbs. Charts have no background or border; axis titles are the Greek's symbol and `S`, units appear in the hover readout.
 - Maturity curves: 3M `#7490E8` dashed, 1M `#2F5BEA` dotted, 1W `#1E3FA8` solid, 1D `#0B1F66` solid; every line at least 3:1 contrast on white.
 - Desk units in charts (from `GREEKS`): vega per vol point, theta per calendar day, rho per 1% rate, vanna as change in delta per vol point, volga as change in vega (per vol point) per vol point, charm as change in delta per day, veta as change in vega (per vol point) per day, speed per 1 of spot.
-- Strategy pages: Introduction, Tradability, Greeks (ten tiles), Practical notes, all rendered by `strategy.js`. Each tile opens `explore/greek.html?s=<slug>&g=<greek>`, which reads its content from the strategy file, shows exposure tags computed from the legs (`exposureTags` in `legs.js`), and keeps chart parameters in the URL across the switcher row, prev/next links and arrow keys. To add a strategy, see `docs/strategy-template.md`.
+- Strategy pages: Introduction, Tradability, Greeks (ten tiles), Practical notes, all rendered by `strategy.js`. Each tile opens `explore/greek.html?s=<slug>&g=<greek>`, which reads its content from the strategy file, shows exposure tags computed from the legs (`long`, `short`, `long OTM`... from `exposureTags` in `legs.js`), and keeps chart parameters in the URL across the bottom navigation and arrow keys. The exposure table's Sign column comes from the same classifier. To add a strategy, see `docs/strategy-template.md`.
 - Educational content is authored by the team. See `CLAUDE.md` before editing any explanation, formula or derivation.

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
-import { LONG_CALL, CATALOGUE, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, breakevens, maxLoss, maxGain, exposureTags } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, breakevens, maxLoss, maxGain, exposureTags, exposureSign } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
 let passed = 0;
@@ -282,18 +282,18 @@ section('catalogue: 9 groups, unique slugs, valid tags, Long Call live with legs
 });
 
 // 9b. Exposure tags (fix-04, section 1): classification from the legs.
-section('exposure tags: Long Call table, short positions mirror long ones', () => {
+section('exposure tags: Long Call table (fix-05), short positions mirror long ones', () => {
   const want = {
-    delta: 'long delta',
-    gamma: 'long gamma',
-    vega: 'long vega',
-    theta: 'short theta',
-    rho: 'long rho',
-    vanna: 'long vanna · S < K, short vanna · S > K',
-    volga: 'long volga',
-    charm: 'short charm · S < K, long charm · S > K',
-    veta: 'short veta',
-    speed: 'long speed · S < K, short speed · S > K',
+    delta: 'long',
+    gamma: 'long',
+    vega: 'long',
+    theta: 'short',
+    rho: 'long',
+    vanna: 'long OTM, short ITM',
+    volga: 'long',
+    charm: 'short OTM, long ITM',
+    veta: 'short',
+    speed: 'long OTM, short ITM',
   };
   const text = (strategy, k) => exposureTags(strategy, k).map((t) => t.text).join(', ');
   for (const g of GREEKS) check(`Long Call ${g.key}: ${want[g.key]}`, text(LONG_CALL, g.key) === want[g.key], text(LONG_CALL, g.key));
@@ -314,12 +314,19 @@ section('exposure tags: Long Call table, short positions mirror long ones', () =
   }
   // Short put: long delta, short gamma, short vega.
   const shortPut = { legs: [{ type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }] };
-  check('short put delta', text(shortPut, 'delta') === 'long delta', text(shortPut, 'delta'));
-  check('short put gamma', text(shortPut, 'gamma') === 'short gamma', text(shortPut, 'gamma'));
-  check('short put vega', text(shortPut, 'vega') === 'short vega', text(shortPut, 'vega'));
-  // Two strikes: zones are named K1, K2.
+  check('short put delta', text(shortPut, 'delta') === 'long', text(shortPut, 'delta'));
+  check('short put gamma', text(shortPut, 'gamma') === 'short', text(shortPut, 'gamma'));
+  check('short put vega', text(shortPut, 'vega') === 'short', text(shortPut, 'vega'));
+  // Put moneyness is the reverse of the call's: S < K is ITM.
+  check('short put vanna zones', text(shortPut, 'vanna') === 'short ITM, long OTM', text(shortPut, 'vanna'));
+  // Several strikes: zones named relative to the strikes.
   const spread = strategies['bull call spread'];
-  check('spread gamma zones', text(spread, 'gamma') === 'long gamma · S < K₁, short gamma · S > K₂', text(spread, 'gamma'));
+  check('spread gamma zones', text(spread, 'gamma') === 'long below K₁, short above K₂', text(spread, 'gamma'));
+  // Sign column of the exposure table, from the same classifier.
+  const signText = (st, k) => exposureSign(st, k).map((x) => (x.zone ? `${x.sign} ${x.zone}` : x.sign)).join(' / ');
+  check('sign column: delta +', signText(LONG_CALL, 'delta') === '+');
+  check('sign column: theta −', signText(LONG_CALL, 'theta') === '−');
+  check('sign column: vanna + OTM / − ITM', signText(LONG_CALL, 'vanna') === '+ OTM / − ITM', signText(LONG_CALL, 'vanna'));
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

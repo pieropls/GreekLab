@@ -112,6 +112,8 @@ code {
 .doc-main h2 .n { font-size: 13px; color: var(--muted); font-weight: 400; letter-spacing: 0; }
 .doc-main h3 { font-size: 17px; margin: 36px 0 12px; }
 .doc-main h2 + h3 { margin-top: 0; }
+/* 16px between a title and the control row it introduces. */
+.doc-main :is(h2, h3):has(+ .plot-mount, + .greek-chart) { margin-bottom: 16px; }
 .doc-main .lede { color: var(--muted); margin: 0; }
 
 /* Body emphasis is italic; bold is for headings and table headers only. */
@@ -303,6 +305,7 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .sign { font-weight: 700; font-size: 15px; }
 .sign.pos { color: var(--pos); }
 .sign.neg { color: var(--neg); }
+.sign.mixed { color: var(--muted); }
 
 /* Charts */
 
@@ -331,33 +334,40 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 /* Charts sit directly on the page: no background, no outer border. */
 .plot { position: relative; touch-action: pan-y; }
 .plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* Hover readout: header with symbol and unit, then one 3-column row per series.
+   Explicit classes only (no positional selectors), plain text only (no KaTeX). */
 .plot .tip {
   position: absolute;
-  top: 8px;
   z-index: 2;
   pointer-events: none;
+  width: max-content;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 2px;
-  padding: 6px 9px;
+  padding: 6px 10px;
   font-size: 12px;
-  line-height: 1.55;
-  white-space: nowrap;
+  line-height: 1.6;
   opacity: 0;
   transition: opacity 100ms;
 }
 .plot .tip.show { opacity: 1; }
-.plot .tip .x { color: var(--muted); }
-.plot .tip .row { display: flex; justify-content: space-between; gap: 16px; }
-.plot .tip { max-width: calc(100% - 8px); }
-.plot .tip .row span:last-child { white-space: normal; text-align: right; }
-.plot .tip .row span:first-child { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
-.plot .tip .row.hi span { color: var(--ink); }
+.plot .tip .head { color: var(--muted); margin-bottom: 2px; }
+.plot .tip .row { display: grid; grid-template-columns: 24px auto auto; column-gap: 10px; align-items: center; }
+/* Rows share one set of columns, so swatches, labels and values line up exactly. */
+@supports (grid-template-columns: subgrid) {
+  .plot .tip { display: grid; grid-template-columns: 24px auto auto; column-gap: 10px; }
+  .plot .tip .head { grid-column: 1 / -1; }
+  .plot .tip .row { grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
+.plot .tip .sw { display: flex; align-items: center; }
+.plot .tip .lab { color: var(--muted); white-space: nowrap; }
+.plot .tip .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plot .tip .row.hi .lab, .plot .tip .row.hi .val { color: var(--ink); font-weight: 700; }
 
 .axis text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
 .axis path, .axis line { stroke: var(--line); }
 .grid line { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
-.axis-title { position: absolute; pointer-events: none; font-size: 14px; color: var(--muted); line-height: 1; }
+.axis-title { position: absolute; pointer-events: none; font-size: 14px; color: var(--muted); line-height: 1; white-space: nowrap; }
 .axis-title .katex { font-size: 1.05em; }
 .series { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
 .series-label { font-size: 12px; }
@@ -366,12 +376,19 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .crosshair { stroke: var(--ink); stroke-width: 1; opacity: 0.35; }
 .dot { stroke: var(--bg); stroke-width: 1.5; }
 
-/* Control rows: always above the chart they drive. */
+/* Control row: one component for every chart, always above the chart it drives.
+   Chips on their own line, then a grid of sliders (at least 160px each, 32px gap,
+   at most --cols columns). 16px under the title, 28px above the chart. */
 
-.controls { margin: 0 0 12px; }
-.ctl-row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: flex-end; }
-.ctl { flex: 1 1 100px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ctl-chip { flex: 0 0 auto; padding-bottom: 2px; }
+.controls { margin: 0 0 28px; }
+.ctl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.ctl-chips:empty { display: none; }
+.ctl-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(160px, calc((100% - (var(--cols, 3) - 1) * 32px) / var(--cols, 3))), 1fr));
+  gap: 12px 32px;
+}
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ctl .top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 12px; }
 .ctl label { color: var(--muted); white-space: nowrap; }
 .ctl .val { display: flex; align-items: baseline; gap: 3px; }
@@ -400,12 +417,13 @@ input[type='range'] {
   margin: 0;
   cursor: pointer;
 }
-input[type='range']::-webkit-slider-runnable-track { height: 1px; background: var(--line); }
-input[type='range']::-moz-range-track { height: 1px; background: var(--line); }
+/* Track: 2px #D2D2CC, visible on the page background, in WebKit and Firefox. */
+input[type='range']::-webkit-slider-runnable-track { height: 2px; background: #D2D2CC; border-radius: 1px; }
+input[type='range']::-moz-range-track { height: 2px; background: #D2D2CC; border-radius: 1px; }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 11px; height: 11px;
-  margin-top: -5px;
+  margin-top: -4.5px;
   border-radius: 50%;
   background: var(--accent);
   border: 0;
@@ -437,39 +455,47 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .gtile-plot line { stroke: #D6D6D1; stroke-width: 1; }
 .gtile:hover .gtile-plot path { stroke: var(--accent); }
 
-/* Greek page: breadcrumb, title, definition, closed form, paragraph, chart, derivation, nav. */
+/* Greek page: breadcrumb · title · chips · 01 Introduction · 02 Closed form · 03 Plot · nav. */
 
 /* Same column as the strategy page: second grid column, no TOC. */
 @media (min-width: 1100px) { .doc > .greek-page { grid-column: 2; } }
 .formula { border: 1px solid var(--line); border-radius: 2px; padding: 12px 16px; margin: 0 0 1em; }
 
 .greek-page { padding-top: 32px; }
-.crumbs { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-.greek-switch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 13px; margin-bottom: 24px; }
-.greek-switch a { color: var(--muted); padding: 2px 0; }
-.greek-switch a:hover { color: var(--ink); text-decoration: none; }
-.greek-switch a.current { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
-.greek-switch .katex { font-size: 1.1em; }
+.crumbs { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
 .crumbs a { color: var(--muted); }
 .crumbs a:hover { color: var(--accent); }
-.greek-head h1 { font-size: 40px; letter-spacing: -0.03em; margin-bottom: 12px; }
+.greek-head h1 { font-size: 40px; letter-spacing: -0.03em; margin-bottom: 14px; }
 .greek-head h1 .katex { font-size: 0.9em; }
-.def-line { color: var(--muted); margin: 18px 0 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.def-line a { font-size: 13px; }
-.greek-page > p { margin-bottom: 1em; }
-.greek-chart { margin: 24px 0 24px; }
-.greek-chart .controls { margin-bottom: 12px; }
-.greek-nav {
-  display: flex;
-  justify-content: space-between;
+.greek-head .tags { align-items: center; }
+/* Definition chip: outlined pill, transparent, linking to the Basics definition. */
+.def-chip {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 40px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--muted);
 }
-.greek-nav .back { color: var(--muted); font-size: 13px; }
+.def-chip .katex { font-size: 1.15em; color: var(--ink); }
+.def-chip:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.greek-chart { margin: 0 0 24px; }
+
+/* Bottom navigation: previous · ten Greeks · next on one line, then back to the strategy. */
+.greek-nav { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; text-align: center; }
+.greek-nav-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 16px; }
+.greek-nav .prev { justify-self: start; }
+.greek-nav .next { justify-self: end; }
+.greek-list { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 14px; font-size: 13px; }
+.greek-list a { color: var(--muted); }
+.greek-list a:hover { color: var(--ink); text-decoration: none; }
+.greek-list a.current { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.greek-list .katex { font-size: 1.1em; }
+.greek-nav .back { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--muted); }
+.greek-nav .back:hover { color: var(--accent); }
 
 /* Tablet and mobile */
 
@@ -494,14 +520,11 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .doc-main h3 { margin-top: 28px; }
   details.derivation > .body { padding: 16px 14px; }
   details.derivation > summary { padding: 9px 12px; }
-  .ctl-row { gap: 8px 18px; }
-  .ctl { flex-basis: calc(50% - 9px); }
-  .ctl-chip { flex-basis: 100%; }
   .ctl input[type='text'] { font-size: 14px; }
   .gtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .greek-head h1 { font-size: 32px; }
-  .greek-chart .ctl:not(.ctl-chip) { flex-basis: calc(33.3% - 12px); }
-  .greek-chart .ctl-row { gap: 6px 12px; }
+  .greek-nav-row { grid-template-columns: 1fr 1fr; }
+  .greek-list { grid-column: 1 / -1; grid-row: 2; }
   /* Fixed-layout tables keep their proportions and scroll inside their wrapper. */
   .table-wrap table { min-width: 600px; }
 }

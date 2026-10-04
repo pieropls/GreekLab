@@ -27,9 +27,7 @@
 - Strategy page, section 03 Greeks: ten tiles (5×2) in GREEKS order. Tile = name + symbol,
   definition as a derivative, thumbnail plot. Each tile links to explore/greek.html?s=&g=.
 - Greek page: one renderer for every strategy and Greek. It fetches the <article data-greek>
-  slot from explore/<slug>.html. Order: breadcrumb, title + tags, definition + link to Basics,
-  closed form, paragraph, controls above the chart, chart, derivation, prev/next nav.
-  Parameters persist through the URL.
+  slot from explore/<slug>.html (the strategy file stays the single source).
 - Strategy pages never redefine Greeks: each Greek page links to its Basics definition.
 - Maturity curves: 3M #7490E8 dashed, 1M #2F5BEA dotted, 1W #1E3FA8 solid,
   1D #0B1F66 solid 2.5px. Every line at least 3:1 contrast on white. Default 3M + 1W.
@@ -40,5 +38,12 @@
   cells, slider thumbs. Borders are 1px --line.
 - Charts: y-axis label is the Greek symbol (or name), x-axis label is S (S_T for payoffs).
   Units only in the hover readout. No chart background or outer border.
-- Greek pages show exposure tags computed from the legs (fix-04 section 1), never authored.
-- Greek pages: switcher row, prev/next links and arrow keys; parameters persist in the URL.
+- Greek page order: breadcrumb · title · chips (exposure tags + definition chip linking to
+  Basics) · 01 Introduction · 02 Closed form (boxed formula + collapsed derivation) ·
+  03 Plot (controls, chart) · bottom nav (prev · ten-Greek row · next, then Back to strategy).
+  No top switcher. Arrow keys navigate. Parameters persist in the URL.
+- Exposure tags: "long"/"short" only; zone tags use desk moneyness (ITM/OTM for single-option
+  strategies, strike zones for multi-strike). Computed by the classifier (area share > 1%).
+- Exposure table Sign column is computed; Range and Effect are authored.
+- Charts: one control-row component everywhere; tracks 2px #D2D2CC. Readout: symbol and unit
+  once in the header, rows in a 3-column grid, no KaTeX inside. Axis titles never overlap ticks.

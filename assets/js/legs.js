@@ -84,15 +84,20 @@ export function spotGrid(K, w, n = 361) {
   return Array.from({ length: n }, (_, i) => K + (w * Math.sinh(a * (-1 + (2 * i) / (n - 1)))) / Math.sinh(a));
 }
 
-// Exposure tags (fix-04, section 1): the sign of one Greek, zone by zone between the
-// strikes, computed from the legs at the default parameters over the plotted grid
-// (0.6K to 1.4K), for the 3M and 1W maturities.
-// A sign counts in a zone when it holds at least 1% of the zone's area between the
-// curve and zero. Area rather than pointwise values: Greeks such as speed or charm
-// change sign slightly off the strike, and the sliver next to K would otherwise make
-// the zone mixed. A zone with under 1% of the largest zone's area has no sign ('0').
-// Maturities combine as: equal signs stay; a mixed or empty zone at one maturity takes
-// the other's sign; opposite signs give '±'. A zone that is '±' gets no tag.
+// Exposure classifier (fix-04 section 1, wording fix-05 section 3; this rule is the spec).
+// The sign of one Greek, zone by zone between the strikes, computed from the legs at the
+// default parameters (sigma 20%, r 4%) over the plotted grid (0.6K to 1.4K), for the 3M
+// and 1W maturities:
+// - In each zone, a sign counts if its share of the zone's area between the curve and
+//   zero exceeds 1%. Area, not pointwise values: Greeks such as speed or charm change
+//   sign slightly off the strike, and the sliver next to K must not make the zone mixed.
+//   A zone with under 1% of the largest zone's area has no sign ('0').
+// - Maturities combine: equal signs stay; where one maturity is mixed (or empty), the
+//   other maturity's sign is used; opposite signs give '±'. A zone mixed at both
+//   maturities gets no tag.
+// - Adjacent zones with the same sign merge. Zones are named by desk moneyness for
+//   single-option strategies (call: S < K is OTM, S > K is ITM; put: the reverse), and
+//   relative to the strikes otherwise (below K₁, K₁ to K₂, above K₂).
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 const sub = (n) => String(n).split('').map((d) => SUB[d]).join('');
 
@@ -135,12 +140,20 @@ export function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.
     if (last && last.sign === sign) last.hi = z + 1;
     else zones.push({ lo: z, hi: z + 1, sign });
   });
+  const single = strategy.legs.length === 1; // one option leg, with or without stock
   const name = (i) => (strikes.length > 1 ? `K${sub(i + 1)}` : 'K');
-  const label = ({ lo, hi }) =>
-    lo === 0 ? `S < ${name(hi - 1)}` : hi === edges.length - 1 ? `S > ${name(lo - 1)}` : `${name(lo - 1)} < S < ${name(hi - 1)}`;
+  const label = ({ lo, hi }) => {
+    if (single) {
+      const below = lo === 0; // one strike: zone 0 is S < K, zone 1 is S > K
+      return (strategy.legs[0].type === 'call') === below ? 'OTM' : 'ITM';
+    }
+    return lo === 0 ? `below ${name(hi - 1)}` : hi === edges.length - 1 ? `above ${name(lo - 1)}` : `${name(lo - 1)} to ${name(hi - 1)}`;
+  };
   return zones.map((z) => ({ sign: z.sign, label: label(z) }));
 }
 
+// Tags for a Greek page, in increasing spot: [{side: 'long'|'short', zone, text}].
+// One sign everywhere gives a single 'long' or 'short' (the page names the Greek).
 export function exposureTags(strategy, key, opts) {
   const zones = exposureZones(strategy, key, opts);
   const signed = zones.filter((z) => z.sign === '+' || z.sign === '−');
@@ -148,8 +161,16 @@ export function exposureTags(strategy, key, opts) {
   const side = (z) => (z.sign === '+' ? 'long' : 'short');
   const uniform = zones.every((z) => z.sign === signed[0].sign || z.sign === '0');
   return uniform
-    ? [{ side: side(signed[0]), text: `${side(signed[0])} ${key}` }]
-    : signed.map((z) => ({ side: side(z), text: `${side(z)} ${key} · ${z.label}` }));
+    ? [{ side: side(signed[0]), zone: null, text: side(signed[0]) }]
+    : signed.map((z) => ({ side: side(z), zone: z.label, text: `${side(z)} ${z.label}` }));
+}
+
+// Sign column of the exposure table: '+' or '−' when constant, otherwise the zones in
+// the same words as the tags ('+ OTM / − ITM'), or '±' when no zone has a clear sign.
+export function exposureSign(strategy, key, opts) {
+  const tags = exposureTags(strategy, key, opts);
+  if (!tags.length) return [{ sign: '±', zone: null }];
+  return tags.map((t) => ({ sign: t.side === 'long' ? '+' : '−', zone: t.zone }));
 }
 
 // Same structure, legs re-struck and re-dated by a common scale (used by the

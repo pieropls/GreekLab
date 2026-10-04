@@ -34,8 +34,10 @@ function el(tag, cls, html) {
 }
 
 const title = (g) => `${g.name}${g.symbol ? ` <span class="sym">$${g.symbol}$</span>` : ''}`;
-// Switcher label: the symbol, or the name for Greeks without one.
+// Greek list label: the symbol, or the name for Greeks without one.
 const short = (g) => (g.symbol ? `$${g.symbol}$` : g.name.toLowerCase());
+// The definition as an inline slash fraction for the chip: \frac{a}{b} becomes a/b.
+const inlineFraction = (t) => t.replace(/^\\frac\{(.*)\}\{(.*)\}$/, '$1/$2');
 
 async function render() {
   injectHeader();
@@ -86,34 +88,46 @@ async function render() {
   crumbs.setAttribute('aria-label', 'Breadcrumb');
   crumbs.innerHTML = `<a href="./">Explore</a> / <a href="${slug}.html">${entry.name}</a> / <a href="${pageUrl(slug, greek.key, state)}" aria-current="page">${greek.name}</a>`;
 
-  // Exposure tags for this Greek, computed from the legs (fix-04, section 1).
+  // Title, then one line of chips: exposure tags (computed from the legs) and the
+  // definition chip linking to Basics.
   const strategy = { name: entry.name, legs: entry.legs };
-  const tags = exposureTags(strategy, greek.key).map((t) => `<span class="tag exp ${t.side}">${t.text}</span>`).join('');
   const head = el('header', 'greek-head');
-  head.append(el('h1', null, title(greek)), el('div', 'tags', tags));
+  const chips = el('div', 'tags');
+  chips.innerHTML =
+    exposureTags(strategy, greek.key).map((t) => `<span class="tag exp ${t.side}">${t.text}</span>`).join('') +
+    `<a class="def-chip" href="../basics/#greek-${greek.key}" title="Definition in Basics">$${inlineFraction(greek.definition)}$ ↗</a>`;
+  head.append(el('h1', null, title(greek)), chips);
 
-  // Switcher: every Greek, current one highlighted.
-  const switcher = el('nav', 'greek-switch');
-  switcher.setAttribute('aria-label', 'All Greeks');
-
-  const def = el('p', 'def-line', `$\\displaystyle ${greek.definition}$ <a href="../basics/#greek-${greek.key}">Definition in Basics →</a>`);
-
+  // Sections, numbered like the strategy page; empty ones are left out.
+  const sections = [];
+  const section = (id, label, nodes) => {
+    if (!nodes.length) return;
+    const sec = el('section');
+    sec.id = id;
+    sec.append(el('h2', null, `<span class="n">${String(sections.length + 1).padStart(2, '0')}</span>${label}`), ...nodes);
+    sections.push(sec);
+  };
   const chartMount = el('div', 'greek-chart');
+  section('introduction', 'Introduction', text);
+  section('closed-form', 'Closed form', [...(formula ? [formula] : []), ...derivations]);
+  section('plot', 'Plot', [chartMount]);
+
+  // Bottom navigation: previous · the ten Greeks · next, then back to the strategy.
   const nav = el('nav', 'greek-nav');
   nav.setAttribute('aria-label', 'Greeks');
-  switcher.innerHTML = GREEKS.map((g) =>
-    `<a data-g="${g.key}" title="${g.name}"${g.key === greek.key ? ' class="current" aria-current="page"' : ''}>${short(g)}</a>`).join('');
   nav.innerHTML =
-    `<a class="prev" data-g="${prev.key}">← ${prev.name}</a>` +
-    `<a class="back" href="${slug}.html#greeks">Back to ${entry.name}</a>` +
-    `<a class="next" data-g="${next.key}">${next.name} →</a>`;
-  // Every Greek link carries the current parameters (switcher, prev/next, breadcrumb).
+    `<div class="greek-nav-row"><a class="prev" data-g="${prev.key}">← ${prev.name}</a>` +
+    `<span class="greek-list">${GREEKS.map((g) =>
+      `<a data-g="${g.key}" title="${g.name}"${g.key === greek.key ? ' class="current" aria-current="page"' : ''}>${short(g)}</a>`).join('')}</span>` +
+    `<a class="next" data-g="${next.key}">${next.name} →</a></div>` +
+    `<a class="back" href="${slug}.html#greeks">Back to ${entry.name}</a>`;
+  // Every Greek link carries the current parameters (list, prev/next, breadcrumb).
   const setNav = () => {
-    for (const a of [...switcher.querySelectorAll('a'), ...nav.querySelectorAll('a[data-g]')]) a.href = pageUrl(slug, a.dataset.g, state);
+    for (const a of nav.querySelectorAll('a[data-g]')) a.href = pageUrl(slug, a.dataset.g, state);
   };
   setNav();
 
-  main.replaceChildren(crumbs, switcher, head, def, ...(formula ? [formula] : []), ...text, chartMount, ...derivations, nav);
+  main.replaceChildren(crumbs, head, ...sections, nav);
   wrapDerivations(main);
   renderMath(main);
 

@@ -74,7 +74,7 @@ export function slider({ min, max, step, value, label, onInput }) {
   return { input, set: (v) => { input.value = v; } };
 }
 
-// One compact row of sliders with editable numbers, placed under the chart it drives.
+// The control row used by every chart: a grid of sliders with editable numbers.
 // specs: [{key, label, title, min, max, step, unit}]; state holds values in display
 // units and is mutated in place; onChange(key) runs after each edit.
 // Returns {row, set(key, {value, max})} for controls whose range depends on others.
@@ -82,6 +82,8 @@ let rowId = 0;
 export function controlRow(mount, specs, state, onChange) {
   const row = document.createElement('div');
   row.className = 'ctl-row';
+  // Slider grid: at most this many columns (two rows for long rows), each at least 160px.
+  row.style.setProperty('--cols', specs.length > 4 ? Math.ceil(specs.length / 2) : specs.length);
   const ctl = {};
   rowId++;
   for (const sp of specs) {

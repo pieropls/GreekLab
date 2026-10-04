@@ -3,7 +3,7 @@
 //
 //   <main class="strategy" data-slug="...">
 //     <section data-slot="definition | payoff | price | after-plot | when | notes">
-//     <script type="application/json" data-slot="exposure">[{greek, sign, range, effect}]</script>
+//     <script type="application/json" data-slot="exposure">[{greek, range, effect}]</script>
 //     <article data-greek="<key>"> formula, paragraph, derivation </article>  (one per Greek)
 //   </main>
 //
@@ -13,7 +13,7 @@
 // reads its article from this same file.
 
 import { injectHeader, renderMath, toc, tagsHTML, wrapDerivations } from './ui.js';
-import { CATALOGUE, withParams, strategyGreeks } from './legs.js';
+import { CATALOGUE, withParams, strategyGreeks, exposureSign } from './legs.js';
 import { GREEKS } from './greeks.js';
 import { payoffChart, greekTiles } from './charts.js';
 
@@ -41,15 +41,21 @@ const sectionHead = ({ id, n, label }) => {
   return s;
 };
 
-function exposureTable(rows) {
+// Greek exposure table. Sign is computed from the legs by the exposure classifier
+// (fix-05 section 3.3): '+' or '−' when constant, otherwise the zones ('+ OTM / − ITM').
+// Range and Effect are authored in the exposure JSON.
+const SIGN = { '+': '<span class="sign pos">+</span>', '−': '<span class="sign neg">−</span>', '±': '<span class="sign mixed">±</span>' };
+function exposureTable(rows, strategy) {
   const byGreek = new Map(rows.map((r) => [r.greek, r]));
   const body = EXPOSURE.filter((k) => byGreek.has(k)).map((k) => {
     const r = byGreek.get(k);
     const g = GREEKS.find((x) => x.key === k);
-    const sign = r.sign === '+' ? '<span class="sign pos">+</span>' : r.sign ? '<span class="sign neg">−</span>' : '';
+    const sign = strategy ? exposureSign(strategy, k).map((z) => SIGN[z.sign] + (z.zone ? ` ${z.zone}` : '')).join(' / ') : '';
     return `<tr><td>${g.name}</td><td class="m">${sign}</td><td class="m">${r.range || ''}</td><td>${r.effect || ''}</td></tr>`;
   });
-  return el('div', 'table-wrap', `<table><thead><tr><th>Greek</th><th>Sign</th><th>Range</th><th>Effect</th></tr></thead><tbody>${body.join('')}</tbody></table>`);
+  return el('div', 'table-wrap',
+    '<table class="c2 c3"><colgroup><col style="width: 16%"><col style="width: 18%"><col style="width: 22%"><col style="width: 44%"></colgroup>' +
+    `<thead><tr><th>Greek</th><th>Sign</th><th>Range</th><th>Effect</th></tr></thead><tbody>${body.join('')}</tbody></table>`);
 }
 
 function render() {
@@ -101,7 +107,8 @@ function render() {
 
   // 02 Tradability.
   const trad = sectionHead(SECTIONS[1]);
-  trad.append(heading('h3', 'When to use it'), ...slots.when, heading('h3', 'Greek exposure'), exposureTable(exposure));
+  const legs = entry.legs ? { name: entry.name, legs: entry.legs } : null;
+  trad.append(heading('h3', 'When to use it'), ...slots.when, heading('h3', 'Greek exposure'), exposureTable(exposure, legs));
 
   // 03 Greeks: one tile per Greek in GREEKS order, each linking to its Greek page.
   const greeksSec = sectionHead(SECTIONS[2]);
