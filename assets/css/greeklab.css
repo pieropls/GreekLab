@@ -463,12 +463,13 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 
 /* Closed form with an optional derivation in one frame (formulaBox in ui.js). */
 .formula-box { border: 1px solid var(--line); border-radius: 2px; margin: 0 0 1em; }
-.formula-main { padding: 14px 16px 6px; }
+.formula-main { padding: 14px 16px 0; }
 .formula-main .katex-display { margin: 0; }
 .formula-box:not(:has(.formula-toggle)) .formula-main { padding-bottom: 14px; }
+/* Toggle centered under the formula, 12px below it; it stays above the divider when open. */
 .formula-toggle {
   display: block;
-  margin: 0 12px 8px auto;
+  margin: 12px auto 10px;
   padding: 2px 4px;
   font: inherit;
   font-size: 12px;
@@ -517,46 +518,9 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .greek-nav .back { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--muted); }
 .greek-nav .back:hover { color: var(--accent); }
 
-/* Tablet and mobile */
+/* Narrower desktop windows: grids drop columns. GreekLab is desktop-only (1280px and above). */
 
 @media (max-width: 900px) {
   .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-@media (max-width: 720px) {
-  :root { --gutter: 16px; }
-  .landing { padding-top: 64px; padding-bottom: 56px; }
-  .landing h1 { font-size: 52px; }
-  .landing .slogan { margin: 14px 0 40px; font-size: 15px; }
-  .cards { grid-template-columns: 1fr; margin-bottom: 48px; }
-  .card { min-height: 0; }
-  .page-head { padding-top: 40px; padding-bottom: 24px; }
-  .page-head h1, .strat-head h1 { font-size: 34px; }
-  .strat-head { padding-top: 32px; }
-  .site-nav { gap: 11px; font-size: 12px; }
-  .logo { font-size: 13px; }
-  .doc-main h2 { font-size: 20px; margin-top: 48px; }
-  .doc-main h3 { margin-top: 28px; }
-  details.derivation > .body { padding: 16px 14px; }
-  .formula-deriv { padding: 16px 14px; }
-  details.derivation > summary { padding: 9px 12px; }
-  .ctl input[type='text'] { font-size: 14px; }
-  .gtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .greek-head h1 { font-size: 32px; }
-  .greek-nav-row { grid-template-columns: 1fr 1fr; }
-  .greek-list { grid-column: 1 / -1; grid-row: 2; }
-  /* Fixed-layout tables keep their proportions and scroll inside their wrapper. */
-  .table-wrap table { min-width: 600px; }
-}
-
-/* Phones: sliders two per row (min 140px, 16px gap); the payoff plot's six make three rows. */
-@media (max-width: 599.98px) {
-  .ctl-row { grid-template-columns: repeat(2, minmax(140px, 1fr)); column-gap: 16px; }
-}
-
-@media (max-width: 560px) {
-  .cat-grid { grid-template-columns: 1fr; }
-  .cat-card { min-height: 0; grid-template-rows: none; }
-  .cat-card > span:empty { display: none; }
 }

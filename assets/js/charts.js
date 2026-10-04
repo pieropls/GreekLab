@@ -42,7 +42,7 @@ const strikesOf = (strategy) => [...new Set(strategy.legs.map((L) => L.K))].sort
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Hovering brings the nearest series forward
 // (others fade, never below 60% opacity). Optional labels at the right end of each curve. opts.height is a
-// fixed height in px, or omitted for 320px (260px on narrow screens).
+// fixed height in px, or omitted for 320px.
 
 class Plot {
   constructor(mount, opts = {}) {
@@ -90,7 +90,7 @@ class Plot {
     const w = Math.round(this.box.clientWidth);
     if (!w || w === this.width) return;
     this.width = w;
-    this.height = this.o.height || (w < 600 ? 260 : 320);
+    this.height = this.o.height || 320;
     if (this.data) this.draw(false);
   }
 
@@ -104,10 +104,9 @@ class Plot {
     const d = this.data;
     const W = this.width;
     const H = this.height;
-    const narrow = W < 600;
     // Room for the axis titles: y title above the top tick label, x title under the
     // tick labels, each with a 10px gap, so a title never overlaps a tick label.
-    const m = { top: 40, right: this.o.right, bottom: 56, left: narrow ? 50 : 60 };
+    const m = { top: 40, right: this.o.right, bottom: 56, left: 60 };
     const iw = W - m.left - m.right;
     const ih = H - m.top - m.bottom;
     this.m = m;
@@ -135,7 +134,7 @@ class Plot {
     const yAxis = d3.axisLeft(y).ticks(yTicks).tickSize(-iw).tickPadding(8).tickFormat(yFormat);
     tr(this.gY).call(yAxis);
     this.gY.select('.domain').remove();
-    const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(narrow ? 4 : W < 800 ? 5 : 7);
+    const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(W < 800 ? 5 : 7);
     this.gX.attr('transform', `translate(0,${ih})`);
     tr(this.gX).call(xAxis);
     tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0));
@@ -275,11 +274,10 @@ class Plot {
       `<div class="head">${d.tip.head(xv)}</div>` +
         order.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span class="sw">${swatch(r.s)}</span><span class="lab">${r.s.label}</span><span class="val">${fmtY(r.v)}</span></div>`).join(''),
     );
-    // Fits its content, at most 40% of the plot (on phones, the plot width, so the header
-    // stays on one line); 12px right of the cursor, flipped to its left in the right half
-    // of the plot, kept inside the plot; 8px below the top of the plot area.
-    const maxW = this.width < 600 ? this.width : Math.round(0.4 * this.width);
-    this.tip.style('max-width', `${maxW}px`).style('top', `${this.m.top + 8}px`);
+    // Fits its content, at most 40% of the plot; 12px right of the cursor, flipped to its
+    // left in the right half of the plot, kept inside the plot; 8px below the top of the
+    // plot area.
+    this.tip.style('max-width', `${Math.round(0.4 * this.width)}px`).style('top', `${this.m.top + 8}px`);
     const tipW = this.tip.node().offsetWidth;
     const left = px < this.iw / 2 ? this.m.left + px + 12 : this.m.left + px - 12 - tipW;
     this.tip.style('left', `${Math.max(0, Math.min(left, this.width - tipW))}px`).classed('show', true);
