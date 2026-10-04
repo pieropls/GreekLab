@@ -2,6 +2,8 @@
 // Pure functions, no DOM. Raw units throughout: per unit of spot, per unit of
 // sigma, per year, per unit of r. Use toDesk() for quoting units.
 
+import { GREEKS } from './greeks.js';
+
 const SQRT_2PI = Math.sqrt(2 * Math.PI);
 
 export function normPdf(x) {
@@ -69,7 +71,7 @@ export function greeks(type, S, K, tau, sigma, r) {
     const callDelta = S > K ? 1 : S < K ? 0 : 0.5;
     return {
       delta: type === 'call' ? callDelta : callDelta - 1,
-      gamma: 0, vega: 0, theta: 0, rho: 0, vanna: 0, volga: 0, charm: 0,
+      gamma: 0, vega: 0, theta: 0, rho: 0, vanna: 0, volga: 0, charm: 0, veta: 0, speed: 0,
     };
   }
   const sqt = Math.sqrt(tau);
@@ -85,6 +87,9 @@ export function greeks(type, S, K, tau, sigma, r) {
   const volga = (vega * d1 * d2) / sigma;
   // Put delta = call delta - 1, so charm is the same for both.
   const charm = -pdf1 * (2 * r * tau - d2 * sigma * sqt) / (2 * tau * sigma * sqt);
+  // Vega and gamma are the same for calls and puts, so are veta and speed.
+  const veta = S * pdf1 * ((r * d1) / sigma - (1 + d1 * d2) / (2 * sqt));
+  const speed = -(gamma / S) * (1 + d1 / (sigma * sqt));
 
   return {
     delta: call ? normCdf(d1) : normCdf(d1) - 1,
@@ -95,20 +100,17 @@ export function greeks(type, S, K, tau, sigma, r) {
     vanna,
     volga,
     charm,
+    veta,
+    speed,
   };
 }
 
-// Desk units: vega per vol point, theta per calendar day, rho per 1% rate,
-// vanna as change in delta per vol point, volga as change in vega (per vol point)
-// per vol point, charm as change in delta per calendar day.
+// Desk units, scales from GREEKS: vega per vol point, theta per calendar day,
+// rho per 1% rate, vanna as change in delta per vol point, volga as change in vega
+// (per vol point) per vol point, charm as change in delta per day, veta as change
+// in vega (per vol point) per day, speed per 1 of spot.
 export function toDesk(g) {
-  return {
-    ...g,
-    vega: g.vega / 100,
-    theta: g.theta / 365,
-    rho: g.rho / 100,
-    vanna: g.vanna / 100,
-    volga: g.volga / 1e4,
-    charm: g.charm / 365,
-  };
+  const out = { ...g };
+  for (const { key, deskScale } of GREEKS) if (key in g) out[key] = g[key] * deskScale;
+  return out;
 }

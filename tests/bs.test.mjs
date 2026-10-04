@@ -2,7 +2,8 @@
 // Plain Node, no dependencies. Exits with code 1 on any failure.
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
-import { LONG_CALL, CATALOGUE, strategyPrice, strategyGreeks, payoffAtExpiry, withParams } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, breakevens, maxLoss, maxGain } from '../assets/js/legs.js';
+import { GREEKS } from '../assets/js/greeks.js';
 
 let passed = 0;
 const failures = [];
@@ -77,6 +78,9 @@ section('reference values, S=K=100, tau=0.25, sigma=0.2, r=0.04', () => {
     delta: 0.5596, gamma: 0.039448, vega: 19.724, theta: -9.9486, rho: 12.8691,
     vanna: -0.09862, volga: 0.739649, charm: -0.118344,
   };
+  // veta raw: per unit of sigma per year; speed: per 1 of spot (fix-02, section 4).
+  near('veta', g.veta, -38.560355, 1e-6);
+  near('speed', g.speed, -0.0009862, 1e-8);
   for (const k in want) near(k, g[k], want[k], 1e-4);
   const desk = toDesk(g);
   near('vega per vol point', desk.vega, 0.1972, 1e-4);
@@ -85,6 +89,9 @@ section('reference values, S=K=100, tau=0.25, sigma=0.2, r=0.04', () => {
   near('charm per day', desk.charm, -0.0003, 1e-4);
   near('vanna, delta per vol point', desk.vanna, -0.00098620, 1e-8);
   near('volga, vega per vol point per vol point', desk.volga, 0.0000739649, 1e-10);
+  near('veta, vega per vol point per day', desk.veta, -38.560355 / 36500, 1e-10);
+  near('speed per 1 of spot', desk.speed, -0.0009862, 1e-8);
+  check('toDesk covers every Greek in GREEKS', GREEKS.every((x) => Number.isFinite(desk[x.key])));
 });
 
 // 1b. Desk units mean what they say: the scale of each conversion matches the change
@@ -101,6 +108,13 @@ section('desk units: scale matches a one vol point move (rel 1e-2)', () => {
     closeRel(`vega per vol point ${tag}`, price('call', S, K, tau, sigma + 0.005, r) - price('call', S, K, tau, sigma - 0.005, r), g.vega, 1e-2, 1e-8);
     closeRel(`vanna per vol point ${tag}`, up.delta - dn.delta, g.vanna, 1e-2, 1e-8);
     closeRel(`volga per vol point ${tag}`, up.vega - dn.vega, g.volga, 1e-2, 1e-8);
+    // veta per day: change in vega (per vol point) over one calendar day.
+    const day = 1 / 365;
+    if (tau > 2 * day) {
+      const vUp = toDesk(greeks('call', S, K, tau - day / 2, sigma, r)).vega;
+      const vDn = toDesk(greeks('call', S, K, tau + day / 2, sigma, r)).vega;
+      closeRel(`veta per day ${tag}`, vUp - vDn, g.veta, 1e-2, 1e-8);
+    }
   }
 });
 
@@ -135,6 +149,9 @@ section('closed form vs central finite differences (rel 1e-5)', () => {
       closeRel(`vanna = dVega/dS ${tag}`, dS('vega'), g.vanna, 1e-5, noise(vScale, hS));
       closeRel(`volga ${tag}`, dV('vega'), g.volga, 1e-5, noise(vScale, hV));
       closeRel(`charm ${tag}`, dT('delta'), g.charm, 1e-5, noise(1, hT));
+      // veta = d(vega)/dt = -d(vega)/dtau; speed = d(gamma)/dS.
+      closeRel(`veta ${tag}`, dT('vega'), g.veta, 1e-5, noise(vScale, hT));
+      closeRel(`speed ${tag}`, dS('gamma'), g.speed, 1e-5, noise(1 / (S * sigma * Math.sqrt(tau)), hS));
     }
   }
 });
@@ -222,6 +239,32 @@ section('legs: Long Call aggregates to the single-option values', () => {
   const covered = { name: 'cc', stock: 1, legs: [{ type: 'call', side: -1, K: 100, T: 0.5, qty: 1 }] };
   near('stock leg delta', strategyGreeks(covered, S, sigma, r).delta, 1 - greeks('call', S, 100, 0.5, sigma, r).delta, 1e-14);
   near('stock leg payoff', payoffAtExpiry(covered, 120), 100, 0);
+});
+
+// 8b. Breakevens, max loss and max gain from the piecewise-linear expiry P&L.
+section('expiry markers: breakevens, max loss, max gain', () => {
+  const C0 = strategyPrice(LONG_CALL, 100, 0.2, 0.04, 0);
+  const be = breakevens(LONG_CALL, C0);
+  check('long call: one breakeven', be.length === 1, JSON.stringify(be));
+  near('long call breakeven K + C0', be[0], 100 + C0, 1e-12);
+  near('long call max loss C0', maxLoss(LONG_CALL, C0), C0, 1e-12);
+  check('long call max gain unlimited', maxGain(LONG_CALL, C0) === Infinity);
+  const shortCall = { legs: [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }] };
+  check('short call max loss unlimited', maxLoss(shortCall, -C0) === Infinity);
+  near('short call max gain C0', maxGain(shortCall, -C0), C0, 1e-12);
+  const put = { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }] };
+  const P0 = strategyPrice(put, 100, 0.2, 0.04, 0);
+  near('long put breakeven K - P0', breakevens(put, P0)[0], 100 - P0, 1e-12);
+  near('long put max gain K - P0', maxGain(put, P0), 100 - P0, 1e-12);
+  const spread = { legs: [{ type: 'call', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }] };
+  const D = strategyPrice(spread, 100, 0.2, 0.04, 0);
+  near('call spread breakeven 95 + D', breakevens(spread, D)[0], 95 + D, 1e-12);
+  near('call spread max loss D', maxLoss(spread, D), D, 1e-12);
+  near('call spread max gain 10 - D', maxGain(spread, D), 10 - D, 1e-12);
+  const straddle = { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }] };
+  const X = strategyPrice(straddle, 100, 0.2, 0.04, 0);
+  const sb = breakevens(straddle, X);
+  check('straddle: two breakevens', sb.length === 2 && Math.abs(sb[0] - (100 - X)) < 1e-12 && Math.abs(sb[1] - (100 + X)) < 1e-12, JSON.stringify(sb));
 });
 
 // 9. Catalogue data.

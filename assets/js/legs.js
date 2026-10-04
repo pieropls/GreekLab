@@ -4,8 +4,7 @@
 // Greeks are additive across legs; a stock leg has delta = qty and nothing else.
 
 import { price, greeks } from './bs.js';
-
-const GREEKS = ['delta', 'gamma', 'vega', 'theta', 'rho', 'vanna', 'volga', 'charm'];
+import { GREEK_KEYS } from './greeks.js';
 
 export function strategyPrice(strategy, S, sigma, r, t = 0) {
   let v = (strategy.stock || 0) * S;
@@ -16,11 +15,11 @@ export function strategyPrice(strategy, S, sigma, r, t = 0) {
 }
 
 export function strategyGreeks(strategy, S, sigma, r, t = 0) {
-  const out = Object.fromEntries(GREEKS.map((k) => [k, 0]));
+  const out = Object.fromEntries(GREEK_KEYS.map((k) => [k, 0]));
   out.delta = strategy.stock || 0;
   for (const L of strategy.legs) {
     const g = greeks(L.type, S, L.K, Math.max(L.T - t, 0), sigma, r);
-    for (const k of GREEKS) out[k] += L.side * L.qty * g[k];
+    for (const k of GREEK_KEYS) out[k] += L.side * L.qty * g[k];
   }
   return out;
 }
@@ -32,6 +31,49 @@ export function payoffAtExpiry(strategy, ST) {
     v += L.side * L.qty * x;
   }
   return v;
+}
+
+// P&L at expiry is piecewise linear in S_T, with kinks at the strikes. Breakevens,
+// max loss and max gain follow exactly from its values at 0 and at each strike and
+// from its slope beyond the last strike. premium = net amount paid at inception.
+function expiryShape(strategy) {
+  const kinks = [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
+  // Slope for S_T above every strike: calls contribute side * qty, stock its quantity.
+  const slope = (strategy.stock || 0) + strategy.legs.reduce((s, L) => s + (L.type === 'call' ? L.side * L.qty : 0), 0);
+  return { points: [0, ...kinks], slope };
+}
+
+export function breakevens(strategy, premium) {
+  const { points, slope } = expiryShape(strategy);
+  const f = (S) => payoffAtExpiry(strategy, S) - premium;
+  const out = [];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const fa = f(a);
+    if (fa === 0 && a > 0) out.push(a);
+    if (i + 1 < points.length) {
+      const b = points[i + 1];
+      const fb = f(b);
+      if (fa * fb < 0) out.push(a + ((b - a) * fa) / (fa - fb));
+    } else if (slope !== 0 && fa * slope < 0) {
+      out.push(a - fa / slope); // root beyond the last strike
+    }
+  }
+  return out;
+}
+
+// Largest possible loss (positive number), or Infinity when the loss is unbounded.
+export function maxLoss(strategy, premium) {
+  const { points, slope } = expiryShape(strategy);
+  if (slope < 0) return Infinity;
+  return -Math.min(...points.map((S) => payoffAtExpiry(strategy, S) - premium));
+}
+
+// Largest possible gain, or Infinity when the gain is unbounded.
+export function maxGain(strategy, premium) {
+  const { points, slope } = expiryShape(strategy);
+  if (slope > 0) return Infinity;
+  return Math.max(...points.map((S) => payoffAtExpiry(strategy, S) - premium));
 }
 
 // Same structure, legs re-struck and re-dated by a common scale (used by the

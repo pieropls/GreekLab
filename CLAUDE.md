@@ -14,11 +14,16 @@
 - Units on every number: vega per vol point, theta per calendar day, rho per 1% rate.
 - Definitions (Greeks, notation, conventions, Black-Scholes, parity, identity) live once,
   in basics/index.html. Strategy pages never redefine them; they link to Basics.
-- Strategy page order: Introduction (what it is, payoff + chart, price) · Tradability
-  (when to use it, Greek exposure table) · Greeks (tiles, one panel open at a time) ·
-  Practical notes. Nothing else.
-- Controls sit directly under the chart they drive. No global parameter panels.
-- Greek charts: vs spot only. Maturity colors (Okabe-Ito): 3M #0072B2, 1M #009E73,
-  1W #E69F00, 1D #D55E00. Chips are the legend; no end-of-line labels. Default 3M + 1W.
 - Tags: direction filled (bullish green, bearish red, neutral gray); vol outlined.
 - Catalogue groups pair each long position with its short counterpart.
+- Scalability first: every strategy page is rendered by assets/js/strategy.js from content
+  slots in explore/<slug>.html (contract in docs/fix-02.md, section 3.2). No per-strategy
+  layout or chart code. New strategy = CATALOGUE entry with legs + copy of _template.html.
+- Strategy page order: Introduction (Definition, Payoff, Black-Scholes price, Plot) ·
+  Tradability (When to use it, Greek exposure table) · Greeks (10 cards, 2-column grid,
+  shared sticky controls) · Practical notes.
+- The ten Greeks and their order come from GREEKS in assets/js/greeks.js.
+- Text, equations, tables and charts share one 1000px column and one left edge.
+- Headings never end with a dot. Body emphasis in italic, never bold.
+- Tables: borders on every cell, bold header, no background fills.
+- Maturity curves: blue ramp with dash patterns (fix-02 section 1). Default 3M + 1W.

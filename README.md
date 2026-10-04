@@ -30,7 +30,7 @@ then open <http://localhost:8000>. (ES modules do not load from `file://`, so a 
 node tests/bs.test.mjs
 ```
 
-Plain Node, no dependencies. The suite checks the normal cdf to 1e-14, reference values, desk-unit conversions, every closed-form Greek (calls and puts) against central finite differences on a grid of spot, maturity and volatility, put-call parity, the put formula, the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$, the Black-Scholes PDE, no-arbitrage bounds, expiry limits, strategy aggregation and the catalogue data.
+Plain Node, no dependencies. The suite checks the normal cdf to 1e-14, reference values, desk-unit conversions, all ten closed-form Greeks (delta to speed, calls and puts) against central finite differences on a grid of spot, maturity and volatility, put-call parity, the put formula, the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$, the Black-Scholes PDE, no-arbitrage bounds, expiry limits, strategy aggregation, breakevens and max loss/gain, and the catalogue data.
 
 ## Layout
 
@@ -38,18 +38,23 @@ Plain Node, no dependencies. The suite checks the normal cdf to 1e-14, reference
 index.html                 landing page
 basics/index.html          conventions, notation, Black-Scholes, the Greeks (defined once)
 explore/index.html         strategy catalogue, rendered from CATALOGUE in legs.js
-explore/long-call.html     reference strategy page (template for all others)
+explore/long-call.html     Long Call: content slots only, rendered by strategy.js
+explore/_template.html     empty strategy page: copy it to add a strategy
 price/ trade/ volatility/  placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
-assets/js/legs.js          strategies as lists of legs; aggregate price, Greeks, payoff; CATALOGUE
-assets/js/charts.js        D3 charts: payoff and P&L, Greek chart, Greek tiles, sparkline
+assets/js/greeks.js        the ten Greeks shown on strategy pages: order, symbols, desk units
+assets/js/legs.js          strategies as legs; price, Greeks, payoff, breakevens, max loss; CATALOGUE
+assets/js/strategy.js      renders every strategy page from its content slots
+assets/js/charts.js        D3 charts: payoff and P&L, Greeks grid, sparkline
 assets/js/ui.js            header, control rows, table of contents, tags, KaTeX rendering
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 tests/bs.test.mjs          math test suite
 docs/build-brief.md        Phase 1 specification
 docs/fix-01.md             fix 01: Basics, catalogue, Long Call restructure, layout
+docs/fix-02.md             fix 02: scalable strategy template, Greeks grid, complete Basics
+docs/strategy-template.md  how to add a strategy page
 CLAUDE.md                  standing rules for contributors and coding agents
 ```
 
@@ -57,6 +62,6 @@ CLAUDE.md                  standing rules for contributors and coding agents
 
 - Conventions and notation are defined once, on the Basics page.
 - Time in years, 365 days per year: a `T` in days is divided by 365.
-- Desk units in charts: vega per vol point, theta per calendar day, rho per 1% rate, vanna as change in delta per vol point, volga as change in vega (per vol point) per vol point, charm as change in delta per day.
-- Strategy pages: Introduction, Tradability, Greeks, Practical notes. Controls sit under the chart they drive.
+- Desk units in charts (from `GREEKS`): vega per vol point, theta per calendar day, rho per 1% rate, vanna as change in delta per vol point, volga as change in vega (per vol point) per vol point, charm as change in delta per day, veta as change in vega (per vol point) per day, speed per 1 of spot.
+- Strategy pages: Introduction, Tradability, Greeks (ten cards), Practical notes, all rendered by `strategy.js`. To add one, see `docs/strategy-template.md`.
 - Educational content is authored by the team. See `CLAUDE.md` before editing any explanation, formula or derivation.
