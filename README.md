@@ -6,7 +6,8 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 
 | # | Section | What it covers | Status |
 |---|---|---|---|
-| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue + Long Call live |
+| 00 | Basics | Conventions, notation and the Greeks, in one place. Start here. | live |
+| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue (45 strategies) + Long Call live |
 | 02 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
 | 03 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
 | 04 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
@@ -29,30 +30,33 @@ then open <http://localhost:8000>. (ES modules do not load from `file://`, so a 
 node tests/bs.test.mjs
 ```
 
-Plain Node, no dependencies. The suite checks the normal cdf to 1e-14, the worked-example reference values, every closed-form Greek (calls and puts) against central finite differences on a grid of spot, maturity and volatility, put-call parity, the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$, the Black-Scholes PDE, no-arbitrage bounds, expiry limits, and strategy aggregation.
+Plain Node, no dependencies. The suite checks the normal cdf to 1e-14, reference values, desk-unit conversions, every closed-form Greek (calls and puts) against central finite differences on a grid of spot, maturity and volatility, put-call parity, the put formula, the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$, the Black-Scholes PDE, no-arbitrage bounds, expiry limits, strategy aggregation and the catalogue data.
 
 ## Layout
 
 ```
 index.html                 landing page
-explore/index.html         strategy catalogue
+basics/index.html          conventions, notation, Black-Scholes, the Greeks (defined once)
+explore/index.html         strategy catalogue, rendered from CATALOGUE in legs.js
 explore/long-call.html     reference strategy page (template for all others)
 price/ trade/ volatility/  placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
-assets/js/legs.js          strategies as lists of legs; aggregate price, Greeks, payoff
-assets/js/charts.js        D3 charts: payoff and P&L, Greek chart, sparkline
-assets/js/ui.js            header, parameter panel, sliders, KaTeX rendering
+assets/js/legs.js          strategies as lists of legs; aggregate price, Greeks, payoff; CATALOGUE
+assets/js/charts.js        D3 charts: payoff and P&L, Greek chart, Greek tiles, sparkline
+assets/js/ui.js            header, control rows, table of contents, tags, KaTeX rendering
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 tests/bs.test.mjs          math test suite
 docs/build-brief.md        Phase 1 specification
+docs/fix-01.md             fix 01: Basics, catalogue, Long Call restructure, layout
 CLAUDE.md                  standing rules for contributors and coding agents
 ```
 
 ## Conventions
 
-- Black-Scholes, European options, non-dividend-paying stock.
-- Time in years, ACT/365: the panel's `T` in days is divided by 365. The default `T = 91.25` days is exactly 0.25 years.
-- Desk units in readouts: vega per vol point, theta and charm per calendar day, rho per 1% rate. Raw units are shown alongside.
+- Conventions and notation are defined once, on the Basics page.
+- Time in years, 365 days per year: a `T` in days is divided by 365.
+- Desk units in charts: vega per vol point, theta per calendar day, rho per 1% rate, vanna as change in delta per vol point, volga as change in vega (per vol point) per vol point, charm as change in delta per day.
+- Strategy pages: Introduction, Tradability, Greeks, Practical notes. Controls sit under the chart they drive.
 - Educational content is authored by the team. See `CLAUDE.md` before editing any explanation, formula or derivation.

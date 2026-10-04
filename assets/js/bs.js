@@ -98,7 +98,17 @@ export function greeks(type, S, K, tau, sigma, r) {
   };
 }
 
-// Desk units: vega per vol point, theta and charm per calendar day, rho per 1% rate.
+// Desk units: vega per vol point, theta per calendar day, rho per 1% rate,
+// vanna as change in delta per vol point, volga as change in vega (per vol point)
+// per vol point, charm as change in delta per calendar day.
 export function toDesk(g) {
-  return { ...g, vega: g.vega / 100, theta: g.theta / 365, rho: g.rho / 100, charm: g.charm / 365 };
+  return {
+    ...g,
+    vega: g.vega / 100,
+    theta: g.theta / 365,
+    rho: g.rho / 100,
+    vanna: g.vanna / 100,
+    volga: g.volga / 1e4,
+    charm: g.charm / 365,
+  };
 }

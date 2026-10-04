@@ -1,22 +1,27 @@
-// D3 chart components: payoff and P&L chart, Greek chart, catalogue sparkline.
+// D3 chart components: payoff and P&L chart, Greek chart, Greek tiles, sparkline.
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
 import { strategyPrice, payoffAtExpiry } from './legs.js';
-import { slider, fmt, fmtSigned, fmtDays, DAYS_PER_YEAR } from './ui.js';
+import { controlRow, renderMath, fmt, fmtSigned, fmtDays, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
 const DUR = 250;
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const C = {
   ink: token('--ink') || '#111111',
-  muted: token('--muted') || '#6B6B6B',
   accent: token('--accent') || '#2F5BEA',
   pos: token('--pos') || '#1F8A4C',
   neg: token('--neg') || '#C2362F',
 };
-// Sequential gray ramp for maturities: longest lightest, shortest darkest.
-const RAMP = ['#B3B3AE', '#85857F', '#50504C', '#111111'];
+
+// Maturities and their colors (Okabe-Ito, colorblind-safe). The chips are the legend.
+export const MATURITIES = [
+  { id: '3M', tau: 0.25, color: '#0072B2' },
+  { id: '1M', tau: 1 / 12, color: '#009E73' },
+  { id: '1W', tau: 7 / DAYS_PER_YEAR, color: '#E69F00' },
+  { id: '1D', tau: 1 / DAYS_PER_YEAR, color: '#D55E00' },
+];
 
 let uid = 0;
 const linspace = (a, b, n) => d3.range(n).map((i) => a + ((b - a) * i) / (n - 1));
@@ -29,12 +34,12 @@ function strikeGrid(K, w, n = 361) {
 }
 
 // ---------------------------------------------------------------------------
-// Plot: one responsive SVG line chart. Series carry their own colors; the
-// hovered series switches to the accent. Labels sit at the end of each curve.
+// Plot: one responsive SVG line chart. Hovering brings the nearest series forward
+// (others dim). Optional labels at the right end of each curve.
 
 class Plot {
   constructor(mount, opts = {}) {
-    this.o = { right: 44, highlight: true, ...opts };
+    this.o = { right: 16, highlight: true, endLabels: false, ...opts };
     this.box = document.createElement('div');
     this.box.className = 'plot';
     mount.appendChild(this.box);
@@ -77,7 +82,7 @@ class Plot {
     const w = Math.round(this.box.clientWidth);
     if (!w || w === this.width) return;
     this.width = w;
-    this.height = Math.round(Math.max(240, Math.min(380, w * 0.46)));
+    this.height = w < 600 ? 260 : 320;
     if (this.data) this.draw(false);
   }
 
@@ -87,16 +92,12 @@ class Plot {
     if (this.width) this.draw(animate);
   }
 
-  colorOf(s) {
-    return s.id === this.hi ? C.accent : s.color;
-  }
-
   draw(animate) {
     const d = this.data;
     const W = this.width;
     const H = this.height;
-    const narrow = W < 560;
-    const m = { top: 30, right: this.o.right, bottom: 42, left: narrow ? 46 : 58 };
+    const narrow = W < 600;
+    const m = { top: 28, right: this.o.right, bottom: 40, left: narrow ? 46 : 58 };
     const iw = W - m.left - m.right;
     const ih = H - m.top - m.bottom;
     this.m = m;
@@ -109,8 +110,8 @@ class Plot {
 
     const x = (this.x = d3.scaleLinear().domain(d.x.domain).range([0, iw]));
     let [lo, hi] = d.y.domain || d3.extent(d.series.flatMap((s) => s.points.map((p) => p[1])).filter(Number.isFinite));
-    lo = Math.min(lo, 0);
-    hi = Math.max(hi, 0);
+    lo = Math.min(lo ?? 0, 0);
+    hi = Math.max(hi ?? 0, 0);
     if (hi - lo < 1e-12) hi = lo + 1;
     const y = (this.y = d3.scaleLinear().domain([lo, hi]).nice(5).range([ih, 0]));
 
@@ -119,18 +120,14 @@ class Plot {
 
     // Axes and horizontal gridlines.
     const yAxis = d3.axisLeft(y).ticks(narrow ? 4 : 5).tickSize(-iw).tickPadding(8);
-    if (d.y.tickFormat) yAxis.tickFormat(d.y.tickFormat);
     tr(this.gY).call(yAxis);
     this.gY.select('.domain').remove();
-    const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6);
-    if (d.x.tickValues) xAxis.tickValues(d.x.tickValues);
-    else xAxis.ticks(narrow ? 4 : 7);
-    if (d.x.tickFormat) xAxis.tickFormat(d.x.tickFormat);
+    const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(narrow ? 4 : 7);
     this.gX.attr('transform', `translate(0,${ih})`);
     tr(this.gX).call(xAxis);
     tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0));
-    this.yLabel.attr('x', -m.left + 4).attr('y', -14).text(d.y.label);
-    this.xLabel.attr('x', iw).attr('y', ih + 36).text(d.x.label);
+    this.yLabel.attr('x', -m.left + 4).attr('y', -12).text(d.y.label);
+    this.xLabel.attr('x', iw).attr('y', ih + 34).text(d.x.label);
 
     const line = d3.line().defined((p) => Number.isFinite(p[1])).x((p) => x(p[0])).y((p) => y(p[1]));
 
@@ -149,59 +146,44 @@ class Plot {
     paths.exit().remove();
     const entered = paths.enter().append('path').attr('class', 'series').attr('d', (s) => line(s.points)).attr('opacity', 0);
     const all = entered.merge(paths);
-    all.attr('stroke', (s) => this.colorOf(s)).attr('stroke-width', (s) => s.width || 1.75);
-    tr(all).attr('d', (s) => line(s.points)).attr('opacity', 1);
+    all.attr('stroke', (s) => s.color).attr('stroke-width', (s) => s.width || 2);
+    tr(all).attr('d', (s) => line(s.points)).attr('opacity', (s) => this.opacityOf(s));
 
-    // Direct labels at the right end of each curve, nudged apart to avoid overlap.
-    const ends = d.series
-      .filter((s) => s.label)
+    // Optional direct labels at the right end of each curve, nudged apart.
+    const ends = !this.o.endLabels ? [] : d.series
       .map((s) => {
-        const pts = s.points.filter((p) => Number.isFinite(p[1]));
-        const p = x(pts[0][0]) > x(pts.at(-1)[0]) ? pts[0] : pts.at(-1);
+        const p = s.asc.filter((q) => Number.isFinite(q[1])).at(-1);
         return { s, x: x(p[0]), y: Math.max(0, Math.min(ih, y(p[1]))) };
       })
       .sort((a, b) => a.y - b.y);
-    const gap = 13;
-    for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + gap);
-    for (let i = ends.length - 1; i >= 0; i--) {
-      const max = i === ends.length - 1 ? ih + 4 : ends[i + 1].y - gap;
-      ends[i].y = Math.min(ends[i].y, max);
-    }
+    for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13);
     const labels = this.gLabels.selectAll('text').data(ends, (e) => e.s.id);
     labels.exit().remove();
-    const lab = labels
-      .enter()
-      .append('text')
-      .attr('class', 'series-label')
-      .attr('x', (e) => e.x + 6)
-      .attr('y', (e) => e.y)
-      .attr('dy', '0.32em')
-      .merge(labels)
-      .text((e) => e.s.label)
-      .attr('fill', (e) => this.colorOf(e.s));
+    const lab = labels.enter().append('text').attr('class', 'series-label').attr('dy', '0.32em')
+      .attr('x', (e) => e.x + 6).attr('y', (e) => e.y).merge(labels)
+      .text((e) => e.s.label).attr('fill', (e) => e.s.color);
     tr(lab).attr('x', (e) => e.x + 6).attr('y', (e) => e.y);
 
     // Markers: vertical (x) and horizontal (y) reference lines.
-    const markers = (d.markers || []).map((mk) => ({ ...mk, inside: mk.axis === 'x' ? mk.value >= Math.min(...x.domain()) && mk.value <= Math.max(...x.domain()) : true }));
+    const [x0, x1] = x.domain();
+    const markers = (d.markers || []).map((mk) => ({ ...mk, inside: mk.axis !== 'x' || (mk.value >= x0 && mk.value <= x1) }));
     const mg = this.gMarkers.selectAll('g.mk').data(markers, (mk) => mk.id);
     mg.exit().remove();
     const mEnter = mg.enter().append('g').attr('class', 'mk');
     mEnter.append('line').attr('class', 'marker');
     mEnter.append('text').attr('class', 'marker-label');
-    const mAll = mEnter.merge(mg).style('display', (mk) => (mk.inside ? null : 'none'));
-    mAll.select('text').text((mk) => mk.label).attr('text-anchor', (mk) => (mk.anchor === 'end' ? 'end' : 'start'));
-    mAll.each(function (mk) {
+    const fresh = new Set(mEnter.nodes());
+    mEnter.merge(mg).style('display', (mk) => (mk.inside ? null : 'none')).each(function (mk) {
       const sel = d3.select(this);
       const isX = mk.axis === 'x';
-      const fresh = mEnter.nodes().includes(this);
-      const ln = sel.select('line');
-      const tx = sel.select('text');
       const L = isX ? { x1: x(mk.value), x2: x(mk.value), y1: 0, y2: ih } : { x1: 0, x2: iw, y1: y(mk.value), y2: y(mk.value) };
       const T = isX
         ? { x: x(mk.value) + (mk.anchor === 'end' ? -5 : 5), y: mk.pos === 'bottom' ? ih - 6 : 10 }
-        : { x: mk.anchor === 'end' ? iw - 4 : 4, y: y(mk.value) - 6 };
+        : { x: 4, y: y(mk.value) - 6 };
+      const ln = sel.select('line');
+      const tx = sel.select('text').text(mk.label).attr('text-anchor', mk.anchor === 'end' ? 'end' : 'start');
       const set = (s, o) => { for (const k in o) s.attr(k, o[k]); };
-      if (fresh) { set(ln, L); set(tx, T); }
+      if (fresh.has(this)) { set(ln, L); set(tx, T); }
       set(tr(ln), L);
       set(tr(tx), T);
     });
@@ -209,7 +191,8 @@ class Plot {
     // Dots (current position).
     const dots = this.gDots.selectAll('circle').data(d.dots || [], (p) => p.id);
     dots.exit().remove();
-    const dAll = dots.enter().append('circle').attr('class', 'dot').attr('r', 4).attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y)).merge(dots);
+    const dAll = dots.enter().append('circle').attr('class', 'dot').attr('r', 4)
+      .attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y)).merge(dots);
     dAll.attr('fill', (p) => p.color);
     tr(dAll).attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y));
 
@@ -217,14 +200,18 @@ class Plot {
     if (this.px != null) this.showAt(this.px, this.py);
   }
 
+  opacityOf(s) {
+    return this.hi == null || s.id === this.hi ? 1 : 0.28;
+  }
+
   valueAt(s, xv) {
     const pts = s.asc;
     const i = d3.bisector((p) => p[0]).left(pts, xv);
     if (i <= 0) return pts[0][1];
     if (i >= pts.length) return pts.at(-1)[1];
-    const [x0, y0] = pts[i - 1];
-    const [x1, y1] = pts[i];
-    return y0 + ((y1 - y0) * (xv - x0)) / (x1 - x0);
+    const [xa, ya] = pts[i - 1];
+    const [xb, yb] = pts[i];
+    return ya + ((yb - ya) * (xv - xa)) / (xb - xa);
   }
 
   hover(e) {
@@ -240,7 +227,7 @@ class Plot {
     const d = this.data;
     const xv = this.x.invert(px);
     const rows = d.series.map((s) => ({ s, v: this.valueAt(s, xv) }));
-    if (this.o.highlight) {
+    if (this.o.highlight && rows.length > 1) {
       let best = null;
       for (const r of rows) if (Number.isFinite(r.v) && (!best || Math.abs(this.y(r.v) - py) < Math.abs(this.y(best.v) - py))) best = r;
       this.setHi(best ? best.s.id : null);
@@ -249,21 +236,14 @@ class Plot {
     this.cross.attr('x1', px).attr('x2', px);
     const hd = this.gHover.selectAll('circle').data(rows, (r) => r.s.id);
     hd.exit().remove();
-    hd.enter()
-      .append('circle')
-      .attr('r', 3)
-      .merge(hd)
-      .attr('cx', px)
-      .attr('cy', (r) => this.y(r.v))
-      .attr('fill', (r) => this.colorOf(r.s))
+    hd.enter().append('circle').attr('r', 3.5).merge(hd)
+      .attr('cx', px).attr('cy', (r) => this.y(r.v)).attr('fill', (r) => r.s.color)
       .style('display', (r) => (Number.isFinite(r.v) ? null : 'none'));
 
     const fmtY = d.y.fmt || ((v) => fmt(v));
     this.tip.html(
-      `<div class="x">${d.x.fmt(xv)}</div>` +
-        rows
-          .map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span>${r.s.name || r.s.label}</span><span>${fmtY(r.v)}</span></div>`)
-          .join(''),
+      `<div class="x">${d.x.fmt(xv)}${d.y.unit ? ` · ${d.y.unit}` : ''}</div>` +
+        rows.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span><i style="background:${r.s.color}"></i>${r.s.name || r.s.label}</span><span>${fmtY(r.v)}</span></div>`).join(''),
     );
     const tipW = this.tip.node().offsetWidth;
     let left = this.m.left + px + 14;
@@ -281,13 +261,12 @@ class Plot {
   setHi(id) {
     if (id === this.hi) return;
     this.hi = id;
-    this.gSeries.selectAll('path.series').attr('stroke', (s) => this.colorOf(s)).filter((s) => s.id === id).raise();
-    this.gLabels.selectAll('text').attr('fill', (e) => this.colorOf(e.s));
+    this.gSeries.selectAll('path.series').attr('opacity', (s) => this.opacityOf(s)).filter((s) => s.id === id).raise();
   }
 }
 
 // ---------------------------------------------------------------------------
-// Small DOM helpers for chart controls.
+// Small DOM helpers.
 
 function el(tag, cls, html) {
   const n = document.createElement(tag);
@@ -296,9 +275,10 @@ function el(tag, cls, html) {
   return n;
 }
 
-function chip(label, on, onClick) {
-  const b = el('button', `chip${on ? ' on' : ''}`, label);
+function chip(html, on, onClick, color) {
+  const b = el('button', `chip${on ? ' on' : ''}`, color ? `<i class="sw"></i>${html}` : html);
   b.type = 'button';
+  if (color) b.style.setProperty('--c', color);
   b.setAttribute('aria-pressed', on);
   b.addEventListener('click', onClick);
   return b;
@@ -310,210 +290,198 @@ const setOn = (b, on) => {
 };
 
 // ---------------------------------------------------------------------------
-// Chart A: payoff and P&L. A time slider moves tau from T to 0.
-// build(p) returns the strategy struck at the panel's K and dated at its T.
+// Payoff and P&L chart with its own control row. build(p) returns the strategy
+// struck at p.K and dated at p.T (years).
 
 export function payoffChart(mount, { build }) {
-  const fig = el('figure', 'chart bleed');
+  const fig = el('figure', 'chart');
   mount.appendChild(fig);
-  const plot = new Plot(fig, { right: 64, highlight: false, ariaLabel: 'Payoff and P&L chart' });
+  const plot = new Plot(fig, { right: 62, highlight: false, endLabels: true, ariaLabel: 'Payoff and P&L chart' });
   const controls = el('div', 'controls');
-  const readout = el('div', 'readout');
-  fig.append(controls, readout);
+  fig.appendChild(controls);
 
-  let frac = 0; // fraction of T elapsed: 0 = today (tau = T), 1 = expiry
-  let p;
-  const tLabel = el('span', '', 'time to expiry');
-  const tVal = el('span', 'v');
-  const sl = slider({
-    min: 0, max: 1000, step: 1, value: 0, label: 'time to expiry',
-    onInput: (v) => { frac = v / 1000; render(); },
-  });
-  controls.append(tLabel, sl.input, tVal);
+  const state = { S0: 100, K: 100, sigma: 20, r: 4, T: 91, days: 0 };
+  let theo = true;
+  const ctl = controlRow(
+    controls,
+    [
+      { key: 'S0', label: 'S₀', title: 'spot at purchase', min: 40, max: 200, step: 0.5 },
+      { key: 'K', label: 'K', title: 'strike', min: 40, max: 200, step: 1 },
+      { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
+      { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
+      { key: 'T', label: 'T', title: 'days to expiry at purchase', min: 1, max: 730, step: 1, unit: 'd' },
+      { key: 'days', label: 'days passed', title: 'days since purchase', min: 0, max: 91, step: 1, unit: 'd' },
+    ],
+    state,
+    (key) => {
+      if (key === 'T') ctl.set('days', { max: state.T, value: Math.min(state.days, state.T) });
+      render();
+    },
+  );
+  const tog = chip('theoretical P&amp;L', true, () => {
+    theo = !theo;
+    setOn(tog, theo);
+    render();
+  }, C.accent);
+  tog.title = 'show the value today, C(S, τ) − C₀';
+  const togBox = el('div', 'ctl ctl-chip');
+  togBox.appendChild(tog);
+  ctl.row.appendChild(togBox);
 
   function render(animate = true) {
+    const p = { S0: state.S0, K: state.K, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
     const strat = build(p);
     const K = p.K;
     const C0 = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
-    const t = frac * p.T;
-    const tauDays = (p.T - t) * DAYS_PER_YEAR;
+    const t = state.days / DAYS_PER_YEAR;
+    const tauDays = state.T - state.days;
     const xs = strikeGrid(K, 0.5 * K);
     const expiry = xs.map((S) => [S, payoffAtExpiry(strat, S) - C0]);
-    const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - C0]);
-    // Fixed y-range for a given panel, so the convergence reads clearly.
+    // Fixed y-range for given parameters, so the convergence reads clearly.
     const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - C0);
     const ys = [...expiry.map((q) => q[1]), ...start];
+    const series = [{ id: 'expiry', label: 'expiry', name: 'at expiry', color: C.ink, width: 2, points: expiry }];
+    const dots = [];
+    if (theo) {
+      const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - C0]);
+      series.push({ id: 'today', label: 'today', name: `today, τ = ${fmtDays(tauDays)}`, color: C.accent, width: 2, points: today });
+      dots.push({ id: 's0', x: p.S0, y: strategyPrice(strat, p.S0, p.sigma, p.r, t) - C0, color: C.accent });
+    }
     const be = K + C0;
-    const nowS0 = strategyPrice(strat, p.S0, p.sigma, p.r, t);
-
     plot.render(
       {
         x: { domain: [xs[0], xs.at(-1)], label: 'spot at expiry, S_T', fmt: (v) => `S = ${v.toFixed(2)}` },
         y: { domain: [d3.min(ys), d3.max(ys)], label: 'P&L', fmt: (v) => fmtSigned(v, 2) },
-        series: [
-          { id: 'expiry', label: 'expiry', name: 'at expiry', color: C.ink, width: 2, points: expiry },
-          { id: 'today', label: 'today', name: `today, τ = ${fmtDays(round2(tauDays))}`, color: C.accent, width: 1.75, points: today },
-        ],
+        series,
         fill: 'expiry',
         markers: [
           { id: 'K', axis: 'x', value: K, label: `K ${K}`, pos: 'bottom', anchor: 'end' },
           { id: 'be', axis: 'x', value: be, label: `breakeven ${be.toFixed(2)}`, pos: 'top' },
           { id: 'ml', axis: 'y', value: -C0, label: `max loss ${fmt(-C0, 2)}` },
         ],
-        dots: [{ id: 's0', x: p.S0, y: nowS0 - C0, color: C.accent }],
+        dots,
       },
       animate,
     );
-    tVal.textContent = `τ = ${fmtDays(round2(tauDays))}`;
-    readout.innerHTML = `Premium <b>C₀ = ${fmt(C0)}</b>. At S₀ = ${p.S0} with τ = ${fmtDays(round2(tauDays))}: value ${fmt(nowS0)}, P&amp;L ${fmtSigned(nowS0 - C0, 4)}.`;
+  }
+
+  render(false);
+}
+
+// ---------------------------------------------------------------------------
+// Greek chart, vs spot. One instance per page: show(meta) switches the Greek and
+// keeps the controls (maturities, K, sigma, r). greeksAt(p, S, tau, sigma) returns
+// raw Greeks; meta = {key, axis, unit}.
+
+export function greekChart({ greeksAt }) {
+  const fig = el('figure', 'chart');
+  const plot = new Plot(fig, { ariaLabel: 'Greek chart' });
+  const controls = el('div', 'controls');
+  fig.appendChild(controls);
+
+  const state = { on: new Set(['3M', '1W']), K: 100, sigma: 20, r: 4 };
+  let meta = null;
+
+  const chips = el('div', 'chips');
+  for (const mt of MATURITIES) {
+    const b = chip(mt.id, state.on.has(mt.id), () => {
+      if (state.on.has(mt.id) && state.on.size === 1) return;
+      state.on.has(mt.id) ? state.on.delete(mt.id) : state.on.add(mt.id);
+      setOn(b, state.on.has(mt.id));
+      render();
+    }, mt.color);
+    b.title = `time to expiry ${mt.id}`;
+    chips.appendChild(b);
+  }
+  const ctl = controlRow(
+    controls,
+    [
+      { key: 'K', label: 'K', title: 'strike', min: 40, max: 200, step: 1 },
+      { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
+      { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
+    ],
+    state,
+    () => render(),
+  );
+  const chipBox = el('div', 'ctl ctl-chip');
+  chipBox.appendChild(chips);
+  ctl.row.prepend(chipBox);
+
+  function render(animate = true) {
+    if (!meta) return;
+    const p = { K: state.K, r: state.r / 100 };
+    const sigma = state.sigma / 100;
+    const xs = strikeGrid(p.K, 0.4 * p.K);
+    plot.render(
+      {
+        x: { domain: [xs[0], xs.at(-1)], label: 'spot, S', fmt: (v) => `S = ${v.toFixed(2)}` },
+        y: { label: meta.axis, unit: meta.unit },
+        series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => ({
+          id: mt.id,
+          label: mt.id,
+          color: mt.color,
+          points: xs.map((S) => [S, toDesk(greeksAt(p, S, mt.tau, sigma))[meta.key]]),
+        })),
+        markers: [{ id: 'K', axis: 'x', value: p.K, label: 'K', pos: 'top' }],
+      },
+      animate,
+    );
   }
 
   return {
-    update(next, animate = true) {
-      p = next;
-      render(animate);
+    el: fig,
+    show(m) {
+      meta = m;
+      plot.unhover();
+      render();
     },
   };
 }
 
-const round2 = (v) => Math.round(v * 100) / 100;
-
 // ---------------------------------------------------------------------------
-// Greek chart. View 1: vs spot, one series per time to expiry. View 2: vs time
-// to expiry, one series per moneyness. Own vol slider, linked to the panel
-// until moved. greeksAt(p, S, tau, sigma) returns raw Greeks.
+// Greek tiles: name, symbol and a thumbnail of the Greek vs spot. items:
+// [{key, name, sym, def, thumb: S => value}]; onOpen(key) on click.
 
-const MATURITIES = [
-  { id: '3M', tau: 0.25 },
-  { id: '1M', tau: 1 / 12 },
-  { id: '1W', tau: 7 / DAYS_PER_YEAR },
-  { id: '1D', tau: 1 / DAYS_PER_YEAR },
-];
-const MONEYNESS = [
-  { id: 'ITM', m: 1.1, color: '#85857F' },
-  { id: 'ATM', m: 1.0, color: C.ink },
-  { id: 'OTM', m: 0.9, color: '#B3B3AE' },
-];
-// Days to expiry from 1Y down to 1 day, denser near expiry where Greeks move fast.
-const DAYS = [...linspace(365, 14, 160), ...linspace(13.5, 1, 80)];
-const TIME_TICKS = new Map([[365, '1Y'], [273.75, '9M'], [182.5, '6M'], [91.25, '3M'], [0, '0']]);
-
-export function greekChart(mount, { key, name, axis, unit, rawUnit, greeksAt }) {
-  const fig = el('figure', 'chart bleed');
-  fig.id = `chart-${key}`;
-  mount.appendChild(fig);
-
-  const state = { view: 'spot', on: new Set(['3M', '1M', '1W']), sigma: null };
-  let p;
-
-  const bar = el('div', 'bar');
-  const seg = el('div', 'chips seg');
-  const views = {
-    spot: chip('vs spot', true, () => setView('spot')),
-    time: chip('vs time to expiry', false, () => setView('time')),
-  };
-  seg.append(views.spot, views.time);
-  const mats = el('div', 'chips');
-  const matChips = {};
-  for (const mt of MATURITIES) {
-    matChips[mt.id] = chip(mt.id, state.on.has(mt.id), () => {
-      if (state.on.has(mt.id) && state.on.size === 1) return;
-      state.on.has(mt.id) ? state.on.delete(mt.id) : state.on.add(mt.id);
-      setOn(matChips[mt.id], state.on.has(mt.id));
-      render();
-    });
-    matChips[mt.id].title = `time to expiry ${mt.id}`;
-    mats.appendChild(matChips[mt.id]);
+export function greekTiles(mount, items, onOpen) {
+  const xs = strikeGrid(100, 40, 121);
+  const tiles = new Map();
+  for (const it of items) {
+    const tile = el('div', 'tile');
+    const btn = el('button', 'tile-btn',
+      `<span class="tile-name">${it.name}${it.sym ? ` <span class="sym">$${it.sym}$</span>` : ''}</span>${thumbnail(xs, xs.map(it.thumb))}`);
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', `panel-${it.key}`);
+    btn.addEventListener('click', () => onOpen(it.key));
+    const def = el('a', 'def', 'def');
+    def.href = it.def;
+    def.title = `${it.name}: definition in Basics`;
+    tile.append(btn, def);
+    mount.appendChild(tile);
+    tiles.set(it.key, tile);
   }
-  bar.append(seg, mats);
-  fig.appendChild(bar);
-
-  const plot = new Plot(fig, { right: 40, ariaLabel: `${name} chart` });
-
-  const controls = el('div', 'controls');
-  const vVal = el('span', 'v');
-  const vol = slider({
-    min: 5, max: 80, step: 0.5, value: 20, label: `${name} chart volatility`,
-    onInput: (v) => { state.sigma = v / 100; render(); },
-  });
-  const reset = el('button', 'link', 'reset');
-  reset.type = 'button';
-  reset.addEventListener('click', () => {
-    state.sigma = null;
-    render();
-  });
-  controls.append(el('span', '', 'σ'), vol.input, vVal, reset);
-  const readout = el('div', 'readout');
-  fig.append(controls, readout);
-
-  function setView(v) {
-    state.view = v;
-    setOn(views.spot, v === 'spot');
-    setOn(views.time, v === 'time');
-    mats.style.visibility = v === 'spot' ? 'visible' : 'hidden';
-    plot.unhover();
-    render();
-  }
-
-  const desk = (S, tau, sigma) => toDesk(greeksAt(p, S, tau, sigma))[key];
-
-  function render(animate = true) {
-    const sigma = state.sigma ?? p.sigma;
-    vol.set(sigma * 100);
-    vVal.textContent = `${+(sigma * 100).toFixed(1)}%`;
-    reset.disabled = state.sigma == null;
-
-    let data;
-    if (state.view === 'spot') {
-      const xs = strikeGrid(p.K, 0.4 * p.K);
-      data = {
-        x: { domain: [xs[0], xs.at(-1)], label: 'spot, S', fmt: (v) => `S = ${v.toFixed(2)}` },
-        series: MATURITIES.map((mt, i) => ({ ...mt, color: RAMP[i] }))
-          .filter((mt) => state.on.has(mt.id))
-          .map((mt) => ({ id: mt.id, label: mt.id, color: mt.color, points: xs.map((S) => [S, desk(S, mt.tau, sigma)]) })),
-        markers: [{ id: 's0', axis: 'x', value: p.S0, label: 'S₀', pos: 'top' }],
-      };
-    } else {
-      data = {
-        x: {
-          domain: [365, 0],
-          label: 'time to expiry',
-          tickValues: [...TIME_TICKS.keys()],
-          tickFormat: (v) => TIME_TICKS.get(v),
-          fmt: (v) => `τ = ${v.toFixed(1)} d`,
-        },
-        series: MONEYNESS.map((mo) => ({
-          id: mo.id,
-          label: mo.id,
-          name: `${mo.id}, S = ${+(mo.m * p.K).toFixed(2)}`,
-          color: mo.color,
-          points: DAYS.map((dd) => [dd, desk(mo.m * p.K, dd / DAYS_PER_YEAR, sigma)]),
-        })),
-        markers: [{ id: 'T', axis: 'x', value: p.Tdays, label: 'T', pos: 'top' }],
-      };
-    }
-    data.y = { label: axis };
-    plot.render(data, animate);
-
-    const raw = greeksAt(p, p.S0, p.T, sigma)[key];
-    const dv = toDesk({ [key]: raw })[key];
-    readout.innerHTML =
-      `${name} at S₀ = ${p.S0}, τ = ${fmtDays(p.Tdays)}, σ = ${+(sigma * 100).toFixed(1)}%: <b>${fmt(dv)}</b>${unit ? ' ' + unit : ''}` +
-      (rawUnit ? ` <span class="muted">(${fmt(raw)} ${rawUnit})</span>` : '');
-  }
-
+  renderMath(mount);
   return {
-    update(next, animate = true) {
-      p = next;
-      render(animate);
+    setOpen(key) {
+      for (const [k, tile] of tiles) {
+        tile.classList.toggle('open', k === key);
+        tile.querySelector('.tile-btn').setAttribute('aria-expanded', k === key);
+      }
     },
   };
+}
+
+function thumbnail(xs, ys, w = 120, h = 36) {
+  const x = d3.scaleLinear().domain(d3.extent(xs)).range([1, w - 1]);
+  const y = d3.scaleLinear().domain(d3.extent(ys)).range([h - 3, 3]);
+  const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);
+  return `<svg class="thumb" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 // ---------------------------------------------------------------------------
 // Catalogue sparkline: P&L at expiry, net of the Black-Scholes premium.
 
-export function sparkline(strategy, { w = 56, h = 20, sigma = 0.2, r = 0.04 } = {}) {
+export function sparkline(strategy, { w = 64, h = 24, sigma = 0.2, r = 0.04 } = {}) {
   const K = strategy.legs[0].K;
   const C0 = strategyPrice(strategy, K, sigma, r, 0);
   const xs = linspace(0.5 * K, 1.5 * K, 41);

@@ -1,13 +1,16 @@
-// Shared UI: header injection, parameter panel, sliders, KaTeX rendering, number formats.
+// Shared UI: header, control rows, sliders, table of contents, tags, KaTeX, number formats.
 
 const ROOT = new URL('../../', import.meta.url);
 
 const SECTIONS = [
+  ['basics', 'Basics'],
   ['explore', 'Explore'],
   ['price', 'Price'],
   ['trade', 'Trade'],
   ['volatility', 'Volatility'],
 ];
+
+export const DAYS_PER_YEAR = 365;
 
 export function injectHeader() {
   const rel = location.pathname.startsWith(ROOT.pathname) ? location.pathname.slice(ROOT.pathname.length) : '';
@@ -29,11 +32,10 @@ export function renderMath(el = document.body) {
       { left: '$$', right: '$$', display: true },
       { left: '$', right: '$', display: false },
     ],
-    ignoredClasses: ['nomath'],
   });
 }
 
-// Numbers. Desk readouts use 4 decimals; signs use a true minus.
+// Numbers. Signs use a true minus.
 export function fmt(x, dp = 4) {
   if (!Number.isFinite(x)) return '–';
   const s = Math.abs(x).toFixed(dp);
@@ -47,7 +49,11 @@ export function fmtDays(d) {
   return `${Number.isInteger(d) ? d : +d.toFixed(2)} d`;
 }
 
-// A range input bound to a value; returns {el, input, set(v)}.
+// Direction tag filled, volatility tag outlined.
+export function tagsHTML(entry) {
+  return `<span class="tag dir ${entry.dir}">${entry.dir}</span>` + (entry.vol ? `<span class="tag vol">${entry.vol}</span>` : '');
+}
+
 export function slider({ min, max, step, value, label, onInput }) {
   const input = document.createElement('input');
   input.type = 'range';
@@ -57,58 +63,99 @@ export function slider({ min, max, step, value, label, onInput }) {
   return { input, set: (v) => { input.value = v; } };
 }
 
-// Parameter panel. Model units out: sigma and r as decimals, T in years (ACT/365).
-export const DAYS_PER_YEAR = 365;
-
-const PARAMS = [
-  { key: 'S0', label: 'S₀', min: 40, max: 200, step: 0.5, value: 100, unit: '', name: 'spot' },
-  { key: 'K', label: 'K', min: 40, max: 200, step: 1, value: 100, unit: '', name: 'strike' },
-  { key: 'sigma', label: 'σ', min: 5, max: 80, step: 0.5, value: 20, unit: '%', name: 'volatility' },
-  { key: 'r', label: 'r', min: 0, max: 10, step: 0.25, value: 4, unit: '%', name: 'risk-free rate' },
-  // 91.25 days = 0.25 years exactly, so default readouts match the worked example.
-  { key: 'T', label: 'T', min: 1, max: 730, step: 0.25, value: 91.25, unit: 'd', name: 'time to expiry' },
-];
-
-export function createPanel(mount, onChange) {
-  const raw = Object.fromEntries(PARAMS.map((p) => [p.key, p.value]));
-  const state = () => ({
-    S0: raw.S0,
-    K: raw.K,
-    sigma: raw.sigma / 100,
-    r: raw.r / 100,
-    T: raw.T / DAYS_PER_YEAR,
-    Tdays: raw.T,
-  });
-
-  const inner = document.createElement('div');
-  inner.className = 'inner';
-  for (const p of PARAMS) {
+// One compact row of sliders with editable numbers, placed under the chart it drives.
+// specs: [{key, label, title, min, max, step, unit}]; state holds values in display
+// units and is mutated in place; onChange(key) runs after each edit.
+// Returns {row, set(key, {value, max})} for controls whose range depends on others.
+let rowId = 0;
+export function controlRow(mount, specs, state, onChange) {
+  const row = document.createElement('div');
+  row.className = 'ctl-row';
+  const ctl = {};
+  rowId++;
+  for (const sp of specs) {
     const box = document.createElement('div');
-    box.className = 'param';
-    const id = `param-${p.key}`;
-    box.innerHTML = `<div class="top"><label for="${id}" title="${p.name}">${p.label}</label>
-      <span class="val"><input type="text" id="${id}" value="${p.value}" inputmode="decimal" autocomplete="off" spellcheck="false"><span class="unit">${p.unit}</span></span></div>`;
+    box.className = 'ctl';
+    const id = `ctl${rowId}-${sp.key}`;
+    box.innerHTML = `<div class="top"><label for="${id}"${sp.title ? ` title="${sp.title}"` : ''}>${sp.label}</label>
+      <span class="val"><input type="text" id="${id}" value="${state[sp.key]}" inputmode="decimal" autocomplete="off" spellcheck="false"><span class="unit">${sp.unit || ''}</span></span></div>`;
     const num = box.querySelector('input');
+    const lim = { min: sp.min, max: sp.max };
     const sl = slider({
-      ...p,
-      label: p.name,
+      min: sp.min, max: sp.max, step: sp.step, value: state[sp.key], label: sp.title || sp.label,
       onInput: (v) => {
-        raw[p.key] = v;
+        state[sp.key] = v;
         num.value = v;
-        onChange(state());
+        onChange(sp.key);
       },
     });
     num.addEventListener('input', () => {
       const v = parseFloat(num.value.replace(',', '.'));
       if (!Number.isFinite(v)) return;
-      raw[p.key] = Math.min(p.max, Math.max(p.min, v));
-      sl.set(raw[p.key]);
-      onChange(state());
+      state[sp.key] = Math.min(lim.max, Math.max(lim.min, v));
+      sl.set(state[sp.key]);
+      onChange(sp.key);
     });
-    num.addEventListener('change', () => { num.value = raw[p.key]; });
+    num.addEventListener('change', () => { num.value = state[sp.key]; });
     box.appendChild(sl.input);
-    inner.appendChild(box);
+    row.appendChild(box);
+    ctl[sp.key] = { num, sl, lim };
   }
-  mount.appendChild(inner);
-  return state;
+  mount.appendChild(row);
+  return {
+    row,
+    set(key, { value, max }) {
+      const c = ctl[key];
+      if (max != null) {
+        c.lim.max = max;
+        c.sl.input.max = max;
+      }
+      if (value != null) {
+        state[key] = value;
+        c.num.value = value;
+        c.sl.set(value);
+      }
+    },
+  };
+}
+
+// Sticky table of contents. sections: [{id, n, label}]. The current section is the
+// one crossing a line just under the header, tracked with an IntersectionObserver.
+export function toc(mount, sections) {
+  mount.innerHTML = `<ol>${sections
+    .map((s) => `<li><a href="#${s.id}"><span class="n">${s.n}</span>${s.label}</a></li>`)
+    .join('')}</ol>`;
+  const links = new Map(sections.map((s) => [s.id, mount.querySelector(`a[href="#${s.id}"]`)]));
+  const targets = sections.map((s) => document.getElementById(s.id)).filter(Boolean);
+  let current = null;
+  const mark = (id) => {
+    if (id === current) return;
+    current = id;
+    for (const [k, a] of links) a.classList.toggle('current', k === id);
+  };
+  mark(targets[0]?.id);
+
+  const LINE = 96; // px from the top of the viewport
+  let io;
+  const observe = () => {
+    io?.disconnect();
+    io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) mark(e.target.id);
+      },
+      { rootMargin: `-${LINE}px 0px -${Math.max(0, innerHeight - LINE - 1)}px 0px` },
+    );
+    targets.forEach((t) => io.observe(t));
+  };
+  observe();
+  addEventListener('resize', observe);
+  // A short last section may never reach the line: select it at the bottom of the
+  // page, and hand back to the section under the line when leaving the bottom.
+  let atBottom = false;
+  addEventListener('scroll', () => {
+    const bottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    if (bottom) mark(targets.at(-1).id);
+    else if (atBottom) mark((targets.filter((t) => t.getBoundingClientRect().top <= LINE).at(-1) || targets[0]).id);
+    atBottom = bottom;
+  }, { passive: true });
 }

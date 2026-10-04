@@ -47,5 +47,49 @@ export function withParams(strategy, K, T) {
 
 export const LONG_CALL = { name: 'Long Call', legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }] };
 
-// Catalogue entries with legs defined (sparklines). Phase 1: Long Call only.
-export const STRATEGIES = { 'Long Call': LONG_CALL };
+// The Explore catalogue: [{group, name, slug, dir, vol, live, legs}]. Groups pair
+// each long position with its short counterpart. dir: bullish | bearish | neutral;
+// vol: 'long vol' | 'short vol' | null. Legs are defined for live pages only.
+const LIVE = { 'long-call': LONG_CALL.legs };
+
+const GROUPS = [
+  ['Single options', [
+    ['Long Call', 'bullish', 'long vol'], ['Short Call', 'bearish', 'short vol'],
+    ['Long Put', 'bearish', 'long vol'], ['Short Put', 'bullish', 'short vol']]],
+  ['Options with stock', [
+    ['Covered Call', 'bullish', 'short vol'], ['Protective Put', 'bullish', 'long vol'], ['Collar', 'bullish']]],
+  ['Vertical spreads', [
+    ['Long Call Spread', 'bullish'], ['Short Call Spread', 'bearish'],
+    ['Long Put Spread', 'bearish'], ['Short Put Spread', 'bullish']]],
+  ['Ratio spreads and backspreads', [
+    ['Call Ratio Spread', 'neutral', 'short vol'], ['Call Backspread', 'bullish', 'long vol'],
+    ['Put Ratio Spread', 'neutral', 'short vol'], ['Put Backspread', 'bearish', 'long vol']]],
+  ['Straddles and strangles', [
+    ['Long Straddle', 'neutral', 'long vol'], ['Short Straddle', 'neutral', 'short vol'],
+    ['Long Strangle', 'neutral', 'long vol'], ['Short Strangle', 'neutral', 'short vol'],
+    ['Long Guts', 'neutral', 'long vol'], ['Short Guts', 'neutral', 'short vol']]],
+  ['Butterflies and condors', [
+    ['Long Call Butterfly', 'neutral', 'short vol'], ['Short Call Butterfly', 'neutral', 'long vol'],
+    ['Long Put Butterfly', 'neutral', 'short vol'], ['Short Put Butterfly', 'neutral', 'long vol'],
+    ['Long Iron Butterfly', 'neutral', 'long vol'], ['Short Iron Butterfly', 'neutral', 'short vol'],
+    ['Long Iron Condor', 'neutral', 'long vol'], ['Short Iron Condor', 'neutral', 'short vol']]],
+  ['Calendars and diagonals', [
+    ['Long Call Calendar', 'neutral', 'long vol'], ['Short Call Calendar', 'neutral', 'short vol'],
+    ['Long Put Calendar', 'neutral', 'long vol'], ['Short Put Calendar', 'neutral', 'short vol'],
+    ['Double Calendar', 'neutral', 'long vol'], ['Diagonal', 'neutral']]],
+  ['Synthetics and skew', [
+    ['Long Synthetic', 'bullish'], ['Short Synthetic', 'bearish'], ['Risk Reversal', 'bullish'],
+    ['Seagull', 'bullish'], ['Put Spread Collar', 'bullish']]],
+  ['Light exotics', [
+    ['Digital Call', 'bullish'], ['Digital Put', 'bearish'], ['Barrier Call', 'bullish'],
+    ['Barrier Put', 'bearish'], ['Asian Call', 'bullish']]],
+];
+
+const slugify = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+export const CATALOGUE = GROUPS.flatMap(([group, items]) =>
+  items.map(([name, dir, vol = null]) => {
+    const slug = slugify(name);
+    return { group, name, slug, dir, vol, live: slug in LIVE, legs: LIVE[slug] || null };
+  }),
+);

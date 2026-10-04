@@ -11,87 +11,32 @@
 <script defer src="../vendor/d3/d3.min.js"></script>
 </head>
 <body>
-<main class="wrap">
+<main class="container">
   <div class="page-head">
     <div class="num">01</div>
     <h1>Explore</h1>
     <p>Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations.</p>
     <span class="tag live">live</span>
   </div>
-<section class="cat-group">
-<h2>Bullish</h2>
-<ul class="cat-list">
-<li><a class="row" href="long-call.html"><span class="spark-slot" data-strategy="Long Call"></span><span>Long Call</span><span class="tag live">live</span></a></li>
-<li><div class="row"><span></span><span>Short Put</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Bull Call Spread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Bull Put Spread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Call Backspread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Covered Call</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Protective Put</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Collar</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Long Synthetic</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Risk Reversal</span><span class="tag">in progress</span></div></li>
-</ul>
-</section>
-<section class="cat-group">
-<h2>Bearish</h2>
-<ul class="cat-list">
-<li><div class="row"><span></span><span>Long Put</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Short Call</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Bear Put Spread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Bear Call Spread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Put Backspread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Short Synthetic</span><span class="tag">in progress</span></div></li>
-</ul>
-</section>
-<section class="cat-group">
-<h2>Neutral and volatility</h2>
-<ul class="cat-list">
-<li><div class="row"><span></span><span>Long Straddle</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Short Straddle</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Long Strangle</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Short Strangle</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Long Guts</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Short Guts</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Long Call Butterfly</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Short Call Butterfly</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Long Put Butterfly</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Short Put Butterfly</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Iron Butterfly</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Iron Condor</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Call Ratio Spread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Put Ratio Spread</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Call Calendar</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Put Calendar</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Double Calendar</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Diagonal</span><span class="tag">in progress</span></div></li>
-</ul>
-</section>
-<section class="cat-group">
-<h2>Flow desk structures</h2>
-<ul class="cat-list">
-<li><div class="row"><span></span><span>Put Spread Collar</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Seagull</span><span class="tag">in progress</span></div></li>
-</ul>
-</section>
-<section class="cat-group">
-<h2>Light exotics</h2>
-<ul class="cat-list">
-<li><div class="row"><span></span><span>Digital (cash-or-nothing)</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Barrier (knock-in, knock-out)</span><span class="tag">in progress</span></div></li>
-<li><div class="row"><span></span><span>Asian</span><span class="tag">in progress</span></div></li>
-</ul>
-</section>
+  <div class="catalogue"></div>
 </main>
 <script type="module">
-  import { injectHeader } from '../assets/js/ui.js';
-  import { STRATEGIES } from '../assets/js/legs.js';
+  import { injectHeader, tagsHTML } from '../assets/js/ui.js';
+  import { CATALOGUE } from '../assets/js/legs.js';
   import { sparkline } from '../assets/js/charts.js';
   injectHeader();
-  for (const slot of document.querySelectorAll('[data-strategy]')) {
-    const s = STRATEGIES[slot.dataset.strategy];
-    if (s) slot.outerHTML = sparkline(s);
-  }
+
+  const groups = [...new Set(CATALOGUE.map((e) => e.group))];
+  const card = (e) => {
+    const spark = e.legs ? sparkline({ legs: e.legs }) : '<span></span>';
+    const foot = `<span class="tags">${tagsHTML(e)}</span>` + (e.live ? '<span class="arrow">→</span>' : '<span class="tag">in progress</span>');
+    return e.live
+      ? `<a class="cat-card" href="${e.slug}.html">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></a>`
+      : `<div class="cat-card off">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></div>`;
+  };
+  document.querySelector('.catalogue').innerHTML = groups
+    .map((g) => `<section class="cat-group"><h2>${g}</h2><div class="cat-grid">${CATALOGUE.filter((e) => e.group === g).map(card).join('')}</div></section>`)
+    .join('');
 </script>
 </body>
 </html>

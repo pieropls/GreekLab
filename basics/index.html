@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basics · GreekLab</title>
+<meta name="description" content="Conventions, notation and the Greeks, in one place.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+</head>
+<body>
+<div class="container doc">
+  <nav class="toc" aria-label="On this page"></nav>
+  <main class="doc-main">
+    <header class="strat-head">
+      <h1>Basics</h1>
+      <p class="lede">Read this once. Every other page assumes it.</p>
+    </header>
+<section id="how">
+<h2><span class="n">01</span>How to use GreekLab</h2>
+<ul>
+<li><strong>Basics</strong> (this page) defines the conventions, the notation and every Greek, once.</li>
+<li><strong>Explore</strong> has one page per strategy. Every page follows the same order: <em>Introduction</em> (what it is, payoff, price), <em>Tradability</em> (when to use it, Greek exposure), <em>Greeks</em> (interactive charts), <em>Practical notes</em>.</li>
+<li><strong>Price</strong> shows how an option price is actually computed. <strong>Trade</strong> backtests strategies on real market data. <strong>Volatility</strong> builds and trades volatility surfaces.</li>
+<li>Charts are interactive: change the parameters directly under each chart, hover to read values, click the maturity chips to add or remove curves.</li>
+<li>Derivations are collapsed. Click <strong>Derivation</strong> to open the complete step-by-step proof.</li>
+<li>Tags: <span class="tag dir bullish">bullish</span>, <span class="tag dir bearish">bearish</span>, <span class="tag dir neutral">neutral</span> give the directional view; <span class="tag vol">long vol</span>, <span class="tag vol">short vol</span> give the volatility view.</li>
+</ul>
+</section>
+<section id="conventions">
+<h2><span class="n">02</span>Conventions</h2>
+<p>Unless a page says otherwise:</p>
+<ul>
+<li>European options on a non-dividend-paying underlying, priced in the Black-Scholes model: the underlying follows a geometric Brownian motion with constant volatility $\sigma$, and the risk-free rate $r$ is constant.</li>
+<li>Rates are continuously compounded. Time is measured in years, with 365 days per year.</li>
+<li>Positions are one option on one unit of the underlying. <em>Long</em> means bought, <em>short</em> means sold.</li>
+<li>P&amp;L charts ignore the financing of the premium.</li>
+<li>Desk units: <strong>vega per vol point</strong> ($\sigma$ moves by 1%), <strong>theta per calendar day</strong>, <strong>rho per 1% move in $r$</strong>.</li>
+</ul>
+<p><strong>Notation</strong></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>$S$</td><td>spot price of the underlying today</td></tr>
+<tr><td>$S_T$</td><td>spot price at expiry</td></tr>
+<tr><td>$K$</td><td>strike</td></tr>
+<tr><td>$T$, $t$</td><td>expiry date, today</td></tr>
+<tr><td>$\tau = T - t$</td><td>time to expiry, in years</td></tr>
+<tr><td>$\sigma$</td><td>volatility, annualized</td></tr>
+<tr><td>$r$</td><td>risk-free rate, continuously compounded</td></tr>
+<tr><td>$C$, $P$</td><td>call and put prices</td></tr>
+<tr><td>$C_0$</td><td>premium paid at inception</td></tr>
+<tr><td>$N(x)$</td><td>standard normal cumulative distribution function</td></tr>
+<tr><td>$N'(x) = \frac{1}{\sqrt{2\pi}}e^{-x^2/2}$</td><td>standard normal density</td></tr>
+<tr><td>$(x)^+ = \max(x, 0)$</td><td>positive part</td></tr>
+</tbody></table></div>
+</section>
+<section id="black-scholes">
+<h2><span class="n">03</span>Black-Scholes in one place</h2>
+<div class="eq">$$C = S\,N(d_1) - Ke^{-r\tau}N(d_2), \qquad P = Ke^{-r\tau}N(-d_2) - S\,N(-d_1),$$</div>
+<div class="eq">$$d_1 = \frac{\ln(S/K) + \left(r + \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad d_2 = d_1 - \sigma\sqrt{\tau}.$$</div>
+<p><strong>How to read it.</strong> $N(d_2)$ is the risk-neutral probability that the call finishes in the money, so $Ke^{-r\tau}N(d_2)$ is the present value of the strike you expect to pay. $S\,N(d_1)$ is the present value of the stock you expect to receive; $N(d_1)$ is also a probability of finishing in the money, but measured with the stock as numéraire, which is why it is larger than $N(d_2)$.</p>
+<p><strong>Put-call parity.</strong></p>
+<div class="eq">$$C - P = S - Ke^{-r\tau}.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Compare two portfolios with the same strike $K$ and expiry $T$:</p>
+<ul>
+<li><strong>A:</strong> long one call, short one put.</li>
+<li><strong>B:</strong> long one share, borrow $Ke^{-r\tau}$ at the risk-free rate.</li>
+</ul>
+<p>At expiry, A pays $(S_T-K)^+ - (K-S_T)^+ = S_T - K$ in every state. B pays $S_T - K$ as well (the share minus the repaid loan). Identical payoffs imply identical prices today, otherwise there is an arbitrage:</p>
+<div class="eq">$$C - P = S - Ke^{-r\tau}. \qquad\blacksquare$$</div>
+</div>
+</details>
+<p><strong>A useful identity.</strong> Every Greek derivation uses</p>
+<div class="eq">$$S\,N'(d_1) = Ke^{-r\tau}\,N'(d_2), \qquad \frac{\partial d_1}{\partial S} = \frac{\partial d_2}{\partial S} = \frac{1}{S\sigma\sqrt{\tau}}, \qquad d_1 - d_2 = \sigma\sqrt{\tau}.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<div class="body">
+<p>Start from the density at $d_2 = d_1 - \sigma\sqrt{\tau}$:</p>
+<div class="eq">$$N'(d_2) = \frac{1}{\sqrt{2\pi}}e^{-(d_1-\sigma\sqrt{\tau})^2/2} = \frac{1}{\sqrt{2\pi}}e^{-d_1^2/2}\,e^{d_1\sigma\sqrt{\tau}}\,e^{-\frac12\sigma^2\tau} = N'(d_1)\,e^{d_1\sigma\sqrt{\tau} - \frac12\sigma^2\tau}.$$</div>
+<p>By definition of $d_1$, $\;d_1\sigma\sqrt{\tau} = \ln(S/K) + \left(r+\tfrac12\sigma^2\right)\tau$, so</p>
+<div class="eq">$$d_1\sigma\sqrt{\tau} - \tfrac12\sigma^2\tau = \ln(S/K) + r\tau .$$</div>
+<p>Hence</p>
+<div class="eq">$$N'(d_2) = N'(d_1)\,\frac{S}{K}\,e^{r\tau} \quad\Longrightarrow\quad Ke^{-r\tau}N'(d_2) = S\,N'(d_1). \qquad\blacksquare$$</div>
+<p>For the derivatives in $S$: $d_1$ and $d_2$ depend on $S$ only through $\ln(S/K)/(\sigma\sqrt{\tau})$, whose derivative is $1/(S\sigma\sqrt{\tau})$.</p>
+</div>
+</details>
+</section>
+<section id="greeks">
+<h2><span class="n">04</span>The Greeks</h2>
+<p>A Greek is a partial derivative of the value $V$ of a position with respect to one input, all others held fixed. It tells you how the value changes when that input moves. The Greeks of a strategy are the sum of the Greeks of its legs.</p>
+<p><strong>First order</strong></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Greek</th><th>Definition</th><th>What it measures</th></tr></thead>
+<tbody>
+<tr id="greek-delta"><td class="nw">Delta $\Delta$</td><td>$\dfrac{\partial V}{\partial S}$</td><td>Change in value for a one-unit move in the spot. Also the hedge ratio: the number of shares that offsets the position locally.</td></tr>
+<tr id="greek-gamma"><td class="nw">Gamma $\Gamma$</td><td>$\dfrac{\partial^2 V}{\partial S^2} = \dfrac{\partial \Delta}{\partial S}$</td><td>How fast delta changes with the spot: the convexity of the position.</td></tr>
+<tr id="greek-vega"><td class="nw">Vega $\nu$</td><td>$\dfrac{\partial V}{\partial \sigma}$</td><td>Change in value when implied volatility moves.</td></tr>
+<tr id="greek-theta"><td class="nw">Theta $\Theta$</td><td>$\dfrac{\partial V}{\partial t}$</td><td>Change in value as time passes, all else equal: time decay.</td></tr>
+<tr id="greek-rho"><td class="nw">Rho $\rho$</td><td>$\dfrac{\partial V}{\partial r}$</td><td>Change in value when the risk-free rate moves.</td></tr>
+</tbody></table></div>
+<p><strong>Second order</strong></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Greek</th><th>Definition</th><th>What it measures</th></tr></thead>
+<tbody>
+<tr id="greek-vanna"><td class="nw">Vanna</td><td>$\dfrac{\partial^2 V}{\partial S\,\partial\sigma} = \dfrac{\partial \Delta}{\partial \sigma}$</td><td>How delta changes when volatility moves (equivalently, how vega changes with the spot).</td></tr>
+<tr id="greek-volga"><td class="nw">Volga (vomma)</td><td>$\dfrac{\partial^2 V}{\partial \sigma^2} = \dfrac{\partial \nu}{\partial \sigma}$</td><td>Convexity of the value in volatility.</td></tr>
+<tr id="greek-charm"><td class="nw">Charm</td><td>$\dfrac{\partial^2 V}{\partial S\,\partial t} = \dfrac{\partial \Delta}{\partial t}$</td><td>How delta drifts as time passes, with no move in the spot.</td></tr>
+</tbody></table></div>
+<p><strong>Exposure language.</strong> "Long gamma" means $\Gamma &gt; 0$, "short vega" means $\nu &lt; 0$, and so on.</p>
+<p><strong>Theta pays for gamma.</strong> In the Black-Scholes model every position satisfies</p>
+<div class="eq">$$\Theta + \tfrac12\sigma^2S^2\,\Gamma + rS\,\Delta - rV = 0.$$</div>
+<p>For a delta-hedged position, financing aside, the P&amp;L over a short period is approximately $\tfrac12\Gamma\,(\delta S)^2 + \Theta\,\delta t$: gamma earns from moves, theta charges for time. This trade-off is the core of option trading.</p>
+</section>
+  </main>
+</div>
+<script type="module">
+  import { injectHeader, renderMath, toc } from '../assets/js/ui.js';
+  injectHeader();
+  renderMath();
+  toc(document.querySelector('.toc'), [{ id: 'how', n: '01', label: 'How to use GreekLab' }, { id: 'conventions', n: '02', label: 'Conventions' }, { id: 'black-scholes', n: '03', label: 'Black-Scholes in one place' }, { id: 'greeks', n: '04', label: 'The Greeks' }]);
+</script>
+</body>
+</html>

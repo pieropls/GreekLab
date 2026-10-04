@@ -2,7 +2,7 @@
 // Plain Node, no dependencies. Exits with code 1 on any failure.
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
-import { LONG_CALL, strategyPrice, strategyGreeks, payoffAtExpiry, withParams } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, strategyPrice, strategyGreeks, payoffAtExpiry, withParams } from '../assets/js/legs.js';
 
 let passed = 0;
 const failures = [];
@@ -83,6 +83,25 @@ section('reference values, S=K=100, tau=0.25, sigma=0.2, r=0.04', () => {
   near('theta per day', desk.theta, -0.0273, 1e-4);
   near('rho per 1%', desk.rho, 0.1287, 1e-4);
   near('charm per day', desk.charm, -0.0003, 1e-4);
+  near('vanna, delta per vol point', desk.vanna, -0.00098620, 1e-8);
+  near('volga, vega per vol point per vol point', desk.volga, 0.0000739649, 1e-10);
+});
+
+// 1b. Desk units mean what they say: the scale of each conversion matches the change
+// over a one vol point move in sigma. A finite one-point move carries curvature of
+// up to about 0.5% at sigma = 10%, so this checks scale (1%), not closed-form accuracy
+// (covered to 1e-5 by the finite differences below).
+section('desk units: scale matches a one vol point move (rel 1e-2)', () => {
+  for (const { S, tau, sigma } of grid()) {
+    if (S === 70 || S === 130) continue; // far wings: values below 1e-6, nothing to compare
+    const up = toDesk(greeks('call', S, K, tau, sigma + 0.005, r));
+    const dn = toDesk(greeks('call', S, K, tau, sigma - 0.005, r));
+    const g = toDesk(greeks('call', S, K, tau, sigma, r));
+    const tag = `S=${S} tau=${tau} sigma=${sigma}`;
+    closeRel(`vega per vol point ${tag}`, price('call', S, K, tau, sigma + 0.005, r) - price('call', S, K, tau, sigma - 0.005, r), g.vega, 1e-2, 1e-8);
+    closeRel(`vanna per vol point ${tag}`, up.delta - dn.delta, g.vanna, 1e-2, 1e-8);
+    closeRel(`volga per vol point ${tag}`, up.vega - dn.vega, g.volga, 1e-2, 1e-8);
+  }
 });
 
 // 2. Finite differences on the grid, calls and puts.
@@ -125,6 +144,15 @@ section('put-call parity C - P = S - K exp(-r tau) (1e-10)', () => {
   for (const { S, tau, sigma } of grid()) {
     const lhs = price('call', S, K, tau, sigma, r) - price('put', S, K, tau, sigma, r);
     near(`parity S=${S} tau=${tau} sigma=${sigma}`, lhs, S - K * Math.exp(-r * tau), 1e-10);
+  }
+});
+
+// 3b. Put price formula used in Basics: P = K exp(-r tau) N(-d2) - S N(-d1).
+section('put price = K exp(-r tau) N(-d2) - S N(-d1) (1e-12)', () => {
+  for (const { S, tau, sigma } of grid()) {
+    const { d1, d2 } = d1d2(S, K, tau, sigma, r);
+    const want = K * Math.exp(-r * tau) * normCdf(-d2) - S * normCdf(-d1);
+    near(`put S=${S} tau=${tau} sigma=${sigma}`, price('put', S, K, tau, sigma, r), want, 1e-12);
   }
 });
 
@@ -194,6 +222,18 @@ section('legs: Long Call aggregates to the single-option values', () => {
   const covered = { name: 'cc', stock: 1, legs: [{ type: 'call', side: -1, K: 100, T: 0.5, qty: 1 }] };
   near('stock leg delta', strategyGreeks(covered, S, sigma, r).delta, 1 - greeks('call', S, 100, 0.5, sigma, r).delta, 1e-14);
   near('stock leg payoff', payoffAtExpiry(covered, 120), 100, 0);
+});
+
+// 9. Catalogue data.
+section('catalogue: 9 groups, unique slugs, valid tags, Long Call live with legs', () => {
+  const groups = [...new Set(CATALOGUE.map((e) => e.group))];
+  check('9 groups', groups.length === 9, groups.join(', '));
+  check('unique slugs', new Set(CATALOGUE.map((e) => e.slug)).size === CATALOGUE.length);
+  check('valid dir', CATALOGUE.every((e) => ['bullish', 'bearish', 'neutral'].includes(e.dir)));
+  check('valid vol', CATALOGUE.every((e) => [null, 'long vol', 'short vol'].includes(e.vol)));
+  const lc = CATALOGUE.find((e) => e.slug === 'long-call');
+  check('Long Call live', lc && lc.live && lc.legs === LONG_CALL.legs && lc.dir === 'bullish' && lc.vol === 'long vol');
+  check('only live entries have legs', CATALOGUE.every((e) => !!e.legs === e.live));
 });
 
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);
