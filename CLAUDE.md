@@ -13,17 +13,26 @@
 - Keep the codebase small: few files, no unnecessary abstraction.
 - Units on every number: vega per vol point, theta per calendar day, rho per 1% rate.
 - Definitions (Greeks, notation, conventions, Black-Scholes, parity, identity) live once,
-  in basics/index.html. Strategy pages never redefine them; they link to Basics.
+  in basics/index.html.
 - Tags: direction filled (bullish green, bearish red, neutral gray); vol outlined.
 - Catalogue groups pair each long position with its short counterpart.
 - Scalability first: every strategy page is rendered by assets/js/strategy.js from content
   slots in explore/<slug>.html (contract in docs/fix-02.md, section 3.2). No per-strategy
   layout or chart code. New strategy = CATALOGUE entry with legs + copy of _template.html.
 - Strategy page order: Introduction (Definition, Payoff, Black-Scholes price, Plot) ·
-  Tradability (When to use it, Greek exposure table) · Greeks (10 cards, 2-column grid,
-  shared sticky controls) · Practical notes.
+  Tradability (When to use it, Greek exposure table) · Greeks (ten tiles) · Practical notes.
 - The ten Greeks and their order come from GREEKS in assets/js/greeks.js.
 - Text, equations, tables and charts share one 1000px column and one left edge.
 - Headings never end with a dot. Body emphasis in italic, never bold.
-- Tables: borders on every cell, bold header, no background fills.
-- Maturity curves: blue ramp with dash patterns (fix-02 section 1). Default 3M + 1W.
+- Strategy page, section 03 Greeks: ten tiles (5×2) in GREEKS order. Tile = name + symbol,
+  definition as a derivative, thumbnail plot. Each tile links to explore/greek.html?s=&g=.
+- Greek page: one renderer for every strategy and Greek. It fetches the <article data-greek>
+  slot from explore/<slug>.html. Order: breadcrumb, title + tags, definition + link to Basics,
+  closed form, paragraph, controls above the chart, chart, derivation, prev/next nav.
+  Parameters persist through the URL.
+- Strategy pages never redefine Greeks: each Greek page links to its Basics definition.
+- Maturity curves: 3M #7490E8 dashed, 1M #2F5BEA dotted, 1W #1E3FA8 solid,
+  1D #0B1F66 solid 2.5px. Every line at least 3:1 contrast on white. Default 3M + 1W.
+- Tables: table-layout fixed with explicit column widths; tables of the same kind share
+  widths; math-only cells centered, text cells left-aligned. No fills, except the Map of
+  the Greeks, whose fills encode the order of the Greek.

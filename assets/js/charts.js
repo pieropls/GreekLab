@@ -1,10 +1,10 @@
-// D3 chart components: payoff and P&L chart, Greeks grid, catalogue sparkline.
+// D3 chart components: payoff and P&L chart, Greek tiles, Greek chart, catalogue sparkline.
 // Everything here is strategy-agnostic: it works from a strategy's legs only.
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
 import { strategyPrice, payoffAtExpiry, breakevens, maxLoss } from './legs.js';
-import { controlRow, fmt, fmtSigned, fmtDays, DAYS_PER_YEAR } from './ui.js';
+import { controlRow, renderMath, fmt, fmtSigned, fmtDays, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
 const DUR = 250;
@@ -16,15 +16,18 @@ const C = {
   neg: token('--neg') || '#C2362F',
 };
 
-// Maturities: monochrome blue ramp, with a dash pattern as a second cue.
-// The chips are the legend.
+// Maturities: blue ramp, every line at least 3:1 contrast on white, with a dash
+// pattern as a second cue. The chips are the legend.
 export const MATURITIES = [
-  { id: '3M', tau: 0.25, color: '#A8BCF0', dash: '6 4', width: 2 },
-  { id: '1M', tau: 1 / 12, color: '#6E8EEB', dash: '2 3', width: 2 },
-  { id: '1W', tau: 7 / DAYS_PER_YEAR, color: '#2F5BEA', dash: null, width: 2 },
+  { id: '3M', tau: 0.25, color: '#7490E8', dash: '6 4', width: 2 },
+  { id: '1M', tau: 1 / 12, color: '#2F5BEA', dash: '2 3', width: 2 },
+  { id: '1W', tau: 7 / DAYS_PER_YEAR, color: '#1E3FA8', dash: null, width: 2 },
   { id: '1D', tau: 1 / DAYS_PER_YEAR, color: '#0B1F66', dash: null, width: 2.5 },
 ];
-const DEFAULT_ON = ['3M', '1W'];
+export const DEFAULT_MATURITIES = ['3M', '1W'];
+
+// Reference parameters for thumbnails: K = 100, sigma = 20%, r = 4%, 3M.
+const REF = { K: 100, sigma: 0.2, r: 0.04, tau: 0.25 };
 
 let uid = 0;
 const linspace = (a, b, n) => d3.range(n).map((i) => a + ((b - a) * i) / (n - 1));
@@ -40,7 +43,7 @@ const strikesOf = (strategy) => [...new Set(strategy.legs.map((L) => L.K))].sort
 
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Hovering brings the nearest series forward
-// (others dim). Optional labels at the right end of each curve. opts.height is a
+// (others fade, never below 60% opacity). Optional labels at the right end of each curve. opts.height is a
 // fixed height in px, or omitted for 320px (260px on narrow screens).
 
 class Plot {
@@ -212,7 +215,7 @@ class Plot {
   }
 
   opacityOf(s) {
-    return this.hi == null || s.id === this.hi ? 1 : 0.3;
+    return this.hi == null || s.id === this.hi ? 1 : 0.6;
   }
 
   valueAt(s, xv) {
@@ -394,68 +397,91 @@ export function payoffChart(mount, { build }) {
 }
 
 // ---------------------------------------------------------------------------
-// Greeks grid: one shared control row (maturity chips, K, sigma, r) drives one
-// chart per card. cards: [{greek, mount}] with greek from GREEKS. Each Greek is
-// computed once per update for all cards. greeksAt(p, S, tau, sigma) returns raw
-// Greeks for the strategy; strikes(p) returns its strikes for the markers.
+// Greek tiles (strategy page): one link per Greek with its name, its definition as a
+// derivative and a thumbnail of the Greek vs spot at the reference parameters.
+// greeksAt(p, S, tau, sigma) returns raw Greeks; href(greek) gives the link.
 
-export function greekGrid(controlsMount, cards, { greeksAt, strikes }) {
-  const state = { on: new Set(DEFAULT_ON), K: 100, sigma: 20, r: 4 };
+export function greekTiles(mount, greeks, { greeksAt, href }) {
+  const xs = strikeGrid(REF.K, 0.4 * REF.K, 121);
+  const values = xs.map((S) => toDesk(greeksAt({ K: REF.K, r: REF.r }, S, REF.tau, REF.sigma)));
+  mount.innerHTML = greeks
+    .map((g) => {
+      const ys = values.map((v) => v[g.key]);
+      return `<a class="gtile" href="${href(g)}">
+        <span class="gtile-name">${g.name}${g.symbol ? ` <span class="sym">$${g.symbol}$</span>` : ''}</span>
+        <span class="gtile-def">$\\displaystyle ${g.definition}$</span>
+        ${thumbnail(xs, ys)}
+      </a>`;
+    })
+    .join('');
+  renderMath(mount);
+}
 
+// One curve, no axes or labels; a faint zero line when the curve goes below zero.
+function thumbnail(xs, ys, w = 160, h = 90) {
+  const lo = Math.min(0, d3.min(ys));
+  const hi = Math.max(0, d3.max(ys));
+  const x = d3.scaleLinear().domain(d3.extent(xs)).range([0, w]);
+  const y = d3.scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([h - 4, 4]);
+  const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);
+  const zero = lo < 0 ? `<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" vector-effect="non-scaling-stroke"/>` : '';
+  return `<svg class="gtile-plot" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${zero}<path d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// ---------------------------------------------------------------------------
+// Greek chart (Greek page): control row above a 400px chart of one Greek vs spot.
+// state = {on: Set of maturity ids, K, sigma (%), r (%)} is read and updated in
+// place; onChange(state) runs after every edit (the page writes it to the URL).
+
+export function greekChart(mount, greek, { greeksAt, strikes, state, onChange }) {
+  const controls = el('div', 'controls');
+  mount.appendChild(controls);
   const chips = el('div', 'chips');
   for (const mt of MATURITIES) {
     const b = chip(mt.id, state.on.has(mt.id), () => {
       if (state.on.has(mt.id) && state.on.size === 1) return;
       state.on.has(mt.id) ? state.on.delete(mt.id) : state.on.add(mt.id);
       setOn(b, state.on.has(mt.id));
-      render();
+      update();
     }, mt);
     b.title = `time to expiry ${mt.id}`;
     chips.appendChild(b);
   }
   const ctl = controlRow(
-    controlsMount,
+    controls,
     [
       { key: 'K', label: 'K', title: 'strike', min: 40, max: 200, step: 1 },
       { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
       { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
     ],
     state,
-    () => render(),
+    () => update(),
   );
   const chipBox = el('div', 'ctl ctl-chip');
   chipBox.appendChild(chips);
   ctl.row.prepend(chipBox);
+  const plot = new Plot(mount, { height: 400, ariaLabel: `${greek.name} chart` });
 
-  const plots = cards.map(({ greek, mount }) => ({
-    greek,
-    plot: new Plot(mount, { height: 240, ariaLabel: `${greek.name} chart` }),
-  }));
-
-  function render(animate = true) {
+  function update(animate = true) {
     const p = { K: state.K, r: state.r / 100 };
     const sigma = state.sigma / 100;
-    const xs = strikeGrid(p.K, 0.4 * p.K, 241);
-    const mats = MATURITIES.filter((mt) => state.on.has(mt.id));
-    const values = mats.map((mt) => xs.map((S) => toDesk(greeksAt(p, S, mt.tau, sigma))));
-    const marks = strikes(p).map((k, i, all) => ({ id: `K${i}`, axis: 'x', value: k, label: `K${all.length > 1 ? i + 1 : ''}`, pos: 'top' }));
-    for (const { greek, plot } of plots) {
-      plot.render(
-        {
-          x: { domain: [xs[0], xs.at(-1)], label: 'spot, S', fmt: (v) => `S = ${v.toFixed(2)}` },
-          y: { label: `${greek.name.toLowerCase()}, ${greek.deskUnit}`, unit: greek.deskUnit },
-          series: mats.map((mt, j) => ({
-            id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
-            points: xs.map((S, i) => [S, values[j][i][greek.key]]),
-          })),
-          markers: marks,
-        },
-        animate,
-      );
-    }
+    const xs = strikeGrid(p.K, 0.4 * p.K);
+    plot.render(
+      {
+        x: { domain: [xs[0], xs.at(-1)], label: 'spot, S', fmt: (v) => `S = ${v.toFixed(2)}` },
+        y: { label: `${greek.name.toLowerCase()}, ${greek.deskUnit}`, unit: greek.deskUnit },
+        series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => ({
+          id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
+          points: xs.map((S) => [S, toDesk(greeksAt(p, S, mt.tau, sigma))[greek.key]]),
+        })),
+        markers: strikes(p).map((k, i, all) => ({ id: `K${i}`, axis: 'x', value: k, label: `K${all.length > 1 ? i + 1 : ''}`, pos: 'top' })),
+      },
+      animate,
+    );
+    onChange?.(state);
   }
 
-  render(false);
+  update(false);
 }
 
 // ---------------------------------------------------------------------------

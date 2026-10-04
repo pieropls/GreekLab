@@ -24,9 +24,9 @@
 <h2><span class="n">01</span>How to use GreekLab</h2>
 <ul>
 <li><em>Basics</em> (this page) defines the conventions, the notation and every Greek, once.</li>
-<li><em>Explore</em> has one page per strategy. Every page follows the same order: <em>Introduction</em> (what it is, payoff, price), <em>Tradability</em> (when to use it, Greek exposure), <em>Greeks</em> (interactive charts), <em>Practical notes</em>.</li>
+<li><em>Explore</em> has one page per strategy. Every page follows the same order: <em>Introduction</em> (definition, payoff, price, plot), <em>Tradability</em> (when to use it, Greek exposure), <em>Greeks</em> (one tile per Greek, each opening its own page), <em>Practical notes</em>.</li>
 <li><em>Price</em> shows how an option price is actually computed. <em>Trade</em> backtests strategies on real market data. <em>Volatility</em> builds and trades volatility surfaces.</li>
-<li>Charts are interactive: change the parameters directly under each chart, hover to read values, click the maturity chips to add or remove curves.</li>
+<li>Charts are interactive: set the parameters in the control row above each chart, hover to read values, and click the maturity chips to add or remove curves.</li>
 <li>Derivations are collapsed. Click <em>Derivation</em> to open the complete step-by-step proof.</li>
 <li>Tags: <span class="tag dir bullish">bullish</span>, <span class="tag dir bearish">bearish</span>, <span class="tag dir neutral">neutral</span> give the directional view; <span class="tag vol">long vol</span>, <span class="tag vol">short vol</span> give the volatility view.</li>
 </ul>
@@ -43,21 +43,22 @@
 <li>Time derivatives are taken with respect to calendar time $t$, the passage of time. Since $\tau = T - t$, they equal minus the derivative with respect to $\tau$.</li>
 </ul>
 <h3>Notation</h3>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="c1">
+<colgroup><col style="width: 25%"><col style="width: 75%"></colgroup>
 <thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td class="m">$S$</td><td>spot price of the underlying today</td></tr>
-<tr><td class="m">$S_T$</td><td>spot price at expiry</td></tr>
-<tr><td class="m">$K$</td><td>strike</td></tr>
+<tr><td>$S$</td><td>spot price of the underlying today</td></tr>
+<tr><td>$S_T$</td><td>spot price at expiry</td></tr>
+<tr><td>$K$</td><td>strike</td></tr>
 <tr><td>$T$, $t$</td><td>expiry date, today</td></tr>
-<tr><td class="m">$\tau = T - t$</td><td>time to expiry, in years</td></tr>
-<tr><td class="m">$\sigma$</td><td>volatility, annualized</td></tr>
-<tr><td class="m">$r$</td><td>risk-free rate, continuously compounded</td></tr>
+<tr><td>$\tau = T - t$</td><td>time to expiry, in years</td></tr>
+<tr><td>$\sigma$</td><td>volatility, annualized</td></tr>
+<tr><td>$r$</td><td>risk-free rate, continuously compounded</td></tr>
 <tr><td>$C$, $P$</td><td>call and put prices</td></tr>
-<tr><td class="m">$C_0$</td><td>premium paid at inception</td></tr>
-<tr><td class="m">$N(x)$</td><td>standard normal cumulative distribution function</td></tr>
-<tr><td class="m">$N'(x) = \frac{1}{\sqrt{2\pi}}e^{-x^2/2}$</td><td>standard normal density</td></tr>
-<tr><td class="m">$(x)^+ = \max(x, 0)$</td><td>positive part</td></tr>
+<tr><td>$C_0$</td><td>premium paid at inception</td></tr>
+<tr><td>$N(x)$</td><td>standard normal cumulative distribution function</td></tr>
+<tr><td>$N'(x) = \frac{1}{\sqrt{2\pi}}e^{-x^2/2}$</td><td>standard normal density</td></tr>
+<tr><td>$(x)^+ = \max(x, 0)$</td><td>positive part</td></tr>
 </tbody></table></div>
 </section>
 <section id="black-scholes">
@@ -98,50 +99,55 @@
 <h2><span class="n">04</span>The Greeks</h2>
 <p>A Greek is a partial derivative of the value $V$ of a position with respect to one input, all others held fixed. It tells you how the value changes when that input moves. The Greeks of a strategy are the sum of the Greeks of its legs.</p>
 <h3>Map of the Greeks</h3>
-<p>Each cell is the derivative of the row quantity with respect to the column variable.</p>
-<div class="table-wrap"><table>
+<p>Each cell is the derivative of the row quantity with respect to the column variable. Darker cells are lower-order Greeks.</p>
+<div class="table-wrap"><table class="map">
+<colgroup><col style="width: 22%"><col style="width: 26%"><col style="width: 26%"><col style="width: 26%"></colgroup>
 <thead><tr><th></th><th>Spot $S$</th><th>Volatility $\sigma$</th><th>Time $t$</th></tr></thead>
 <tbody>
-<tr><th>Value $V$</th><td>Delta $\Delta$</td><td>Vega $\nu$</td><td>Theta $\Theta$</td></tr>
-<tr><th>Delta $\Delta$</th><td>Gamma $\Gamma$</td><td>Vanna</td><td>Charm</td></tr>
-<tr><th>Vega $\nu$</th><td>Vanna</td><td>Volga</td><td>Veta</td></tr>
-<tr><th>Theta $\Theta$</th><td>Charm</td><td>Veta</td><td></td></tr>
-<tr><th>Gamma $\Gamma$</th><td>Speed</td><td>Zomma</td><td>Color</td></tr>
-<tr><th>Volga</th><td></td><td>Ultima</td><td></td></tr>
-<tr><th>Charm</th><td></td><td></td><td>Parmicharma</td></tr>
+<tr><th>Value $V$</th><td class="o1"><span class="map-n">Delta $\Delta$<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial V/\partial S$</span></td><td class="o1"><span class="map-n">Vega $\nu$<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial V/\partial \sigma$</span></td><td class="o1"><span class="map-n">Theta $\Theta$<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial V/\partial t$</span></td></tr>
+<tr><th>Delta $\Delta$</th><td class="o2"><span class="map-n">Gamma $\Gamma$<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \Delta/\partial S$</span></td><td class="o2"><span class="map-n">Vanna<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \Delta/\partial \sigma$</span></td><td class="o2"><span class="map-n">Charm<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \Delta/\partial t$</span></td></tr>
+<tr><th>Vega $\nu$</th><td class="o2"><span class="map-n">Vanna<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \nu/\partial S$</span></td><td class="o2"><span class="map-n">Volga<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \nu/\partial \sigma$</span></td><td class="o2"><span class="map-n">Veta<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \nu/\partial t$</span></td></tr>
+<tr><th>Theta $\Theta$</th><td class="o2"><span class="map-n">Charm<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \Theta/\partial S$</span></td><td class="o2"><span class="map-n">Veta<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \Theta/\partial \sigma$</span></td><td><span class="map-d">$\partial \Theta/\partial t$</span></td></tr>
+<tr><th>Gamma $\Gamma$</th><td class="o3"><span class="map-n">Speed<span class="shown" title="shown on strategy pages"></span></span><span class="map-d">$\partial \Gamma/\partial S$</span></td><td class="o3"><span class="map-n">Zomma</span><span class="map-d">$\partial \Gamma/\partial \sigma$</span></td><td class="o3"><span class="map-n">Color</span><span class="map-d">$\partial \Gamma/\partial t$</span></td></tr>
+<tr><th>Volga</th><td><span class="map-d">$\partial\,\text{volga}/\partial S$</span></td><td class="o3"><span class="map-n">Ultima</span><span class="map-d">$\partial\,\text{volga}/\partial \sigma$</span></td><td><span class="map-d">$\partial\,\text{volga}/\partial t$</span></td></tr>
+<tr><th>Charm</th><td class="o3"><span class="map-n">Color</span><span class="map-d">$\partial\,\text{charm}/\partial S$</span></td><td><span class="map-d">$\partial\,\text{charm}/\partial \sigma$</span></td><td class="o3"><span class="map-n">Parmicharma</span><span class="map-d">$\partial\,\text{charm}/\partial t$</span></td></tr>
 </tbody></table></div>
-<p>Cross derivatives commute, which is why vanna, charm and veta each appear twice.</p>
+<p class="map-legend"><span class="sw o1"></span>first order · <span class="sw o2"></span>second order · <span class="sw o3"></span>third order · <span class="shown"></span>shown on strategy pages</p>
+<p>Cross derivatives commute, so vanna, charm, veta and color each appear twice.</p>
 <h3>First order</h3>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="c2">
+<colgroup><col style="width: 20%"><col style="width: 25%"><col style="width: 55%"></colgroup>
 <thead><tr><th>Greek</th><th>Definition</th><th>What it measures</th></tr></thead>
 <tbody>
-<tr id="greek-delta"><td>Delta $\Delta$</td><td class="m">$\dfrac{\partial V}{\partial S}$</td><td>Change in value for a one-unit move in the spot. Also the hedge ratio: the number of shares that offsets the position locally.</td></tr>
-<tr id="greek-vega"><td>Vega $\nu$</td><td class="m">$\dfrac{\partial V}{\partial \sigma}$</td><td>Change in value when implied volatility moves.</td></tr>
-<tr id="greek-theta"><td>Theta $\Theta$</td><td class="m">$\dfrac{\partial V}{\partial t}$</td><td>Change in value as time passes, all else equal: time decay.</td></tr>
-<tr id="greek-rho"><td>Rho $\rho$</td><td class="m">$\dfrac{\partial V}{\partial r}$</td><td>Change in value when the risk-free rate moves.</td></tr>
-<tr id="greek-lambda"><td>Lambda $\lambda$</td><td class="m">$\dfrac{\partial V}{\partial S}\,\dfrac{S}{V}$</td><td>Percentage change in value for a 1% move in the spot: the leverage of the position.</td></tr>
-<tr id="greek-epsilon"><td>Epsilon $\varepsilon$</td><td class="m">$\dfrac{\partial V}{\partial q}$</td><td>Change in value when the dividend yield moves.</td></tr>
+<tr id="greek-delta"><td>Delta $\Delta$</td><td>$\dfrac{\partial V}{\partial S}$</td><td>Change in value for a one-unit move in the spot. Also the hedge ratio: the number of shares that offsets the position locally.</td></tr>
+<tr id="greek-vega"><td>Vega $\nu$</td><td>$\dfrac{\partial V}{\partial \sigma}$</td><td>Change in value when implied volatility moves.</td></tr>
+<tr id="greek-theta"><td>Theta $\Theta$</td><td>$\dfrac{\partial V}{\partial t}$</td><td>Change in value as time passes, all else equal: time decay.</td></tr>
+<tr id="greek-rho"><td>Rho $\rho$</td><td>$\dfrac{\partial V}{\partial r}$</td><td>Change in value when the risk-free rate moves.</td></tr>
+<tr id="greek-lambda"><td>Lambda $\lambda$</td><td>$\dfrac{\partial V}{\partial S}\,\dfrac{S}{V}$</td><td>Percentage change in value for a 1% move in the spot: the leverage of the position.</td></tr>
+<tr id="greek-epsilon"><td>Epsilon $\varepsilon$</td><td>$\dfrac{\partial V}{\partial q}$</td><td>Change in value when the dividend yield moves.</td></tr>
 </tbody></table></div>
 <h3>Second order</h3>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="c2">
+<colgroup><col style="width: 20%"><col style="width: 25%"><col style="width: 55%"></colgroup>
 <thead><tr><th>Greek</th><th>Definition</th><th>What it measures</th></tr></thead>
 <tbody>
-<tr id="greek-gamma"><td>Gamma $\Gamma$</td><td class="m">$\dfrac{\partial^2 V}{\partial S^2} = \dfrac{\partial \Delta}{\partial S}$</td><td>How fast delta changes with the spot: the convexity of the position.</td></tr>
-<tr id="greek-vanna"><td>Vanna</td><td class="m">$\dfrac{\partial^2 V}{\partial S\,\partial \sigma} = \dfrac{\partial \Delta}{\partial \sigma}$</td><td>How delta changes when volatility moves, or equivalently how vega changes with the spot.</td></tr>
-<tr id="greek-charm"><td>Charm</td><td class="m">$\dfrac{\partial^2 V}{\partial S\,\partial t} = \dfrac{\partial \Delta}{\partial t}$</td><td>How delta drifts as time passes, with no move in the spot.</td></tr>
-<tr id="greek-volga"><td>Volga (vomma)</td><td class="m">$\dfrac{\partial^2 V}{\partial \sigma^2} = \dfrac{\partial \nu}{\partial \sigma}$</td><td>Convexity of the value in volatility.</td></tr>
-<tr id="greek-veta"><td>Veta</td><td class="m">$\dfrac{\partial^2 V}{\partial \sigma\,\partial t} = \dfrac{\partial \nu}{\partial t}$</td><td>How vega changes as time passes.</td></tr>
-<tr id="greek-vera"><td>Vera</td><td class="m">$\dfrac{\partial^2 V}{\partial \sigma\,\partial r} = \dfrac{\partial \rho}{\partial \sigma}$</td><td>How rho changes when volatility moves. Rarely used.</td></tr>
+<tr id="greek-gamma"><td>Gamma $\Gamma$</td><td>$\dfrac{\partial^2 V}{\partial S^2} = \dfrac{\partial \Delta}{\partial S}$</td><td>How fast delta changes with the spot: the convexity of the position.</td></tr>
+<tr id="greek-vanna"><td>Vanna</td><td>$\dfrac{\partial^2 V}{\partial S\,\partial \sigma} = \dfrac{\partial \Delta}{\partial \sigma}$</td><td>How delta changes when volatility moves, or equivalently how vega changes with the spot.</td></tr>
+<tr id="greek-charm"><td>Charm</td><td>$\dfrac{\partial^2 V}{\partial S\,\partial t} = \dfrac{\partial \Delta}{\partial t}$</td><td>How delta drifts as time passes, with no move in the spot.</td></tr>
+<tr id="greek-volga"><td>Volga (vomma)</td><td>$\dfrac{\partial^2 V}{\partial \sigma^2} = \dfrac{\partial \nu}{\partial \sigma}$</td><td>Convexity of the value in volatility.</td></tr>
+<tr id="greek-veta"><td>Veta</td><td>$\dfrac{\partial^2 V}{\partial \sigma\,\partial t} = \dfrac{\partial \nu}{\partial t}$</td><td>How vega changes as time passes.</td></tr>
+<tr id="greek-vera"><td>Vera</td><td>$\dfrac{\partial^2 V}{\partial \sigma\,\partial r} = \dfrac{\partial \rho}{\partial \sigma}$</td><td>How rho changes when volatility moves. Rarely used.</td></tr>
 </tbody></table></div>
 <h3>Third order</h3>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="c2">
+<colgroup><col style="width: 20%"><col style="width: 25%"><col style="width: 55%"></colgroup>
 <thead><tr><th>Greek</th><th>Definition</th><th>What it measures</th></tr></thead>
 <tbody>
-<tr id="greek-speed"><td>Speed</td><td class="m">$\dfrac{\partial^3 V}{\partial S^3} = \dfrac{\partial \Gamma}{\partial S}$</td><td>How gamma changes with the spot.</td></tr>
-<tr id="greek-zomma"><td>Zomma</td><td class="m">$\dfrac{\partial^3 V}{\partial S^2\,\partial \sigma} = \dfrac{\partial \Gamma}{\partial \sigma}$</td><td>How gamma changes when volatility moves.</td></tr>
-<tr id="greek-color"><td>Color</td><td class="m">$\dfrac{\partial^3 V}{\partial S^2\,\partial t} = \dfrac{\partial \Gamma}{\partial t}$</td><td>How gamma changes as time passes.</td></tr>
-<tr id="greek-ultima"><td>Ultima</td><td class="m">$\dfrac{\partial^3 V}{\partial \sigma^3} = \dfrac{\partial\,\text{volga}}{\partial \sigma}$</td><td>How volga changes when volatility moves.</td></tr>
-<tr id="greek-parmicharma"><td>Parmicharma</td><td class="m">$\dfrac{\partial^3 V}{\partial S\,\partial t^2} = \dfrac{\partial\,\text{charm}}{\partial t}$</td><td>How charm changes as time passes.</td></tr>
+<tr id="greek-speed"><td>Speed</td><td>$\dfrac{\partial^3 V}{\partial S^3} = \dfrac{\partial \Gamma}{\partial S}$</td><td>How gamma changes with the spot.</td></tr>
+<tr id="greek-zomma"><td>Zomma</td><td>$\dfrac{\partial^3 V}{\partial S^2\,\partial \sigma} = \dfrac{\partial \Gamma}{\partial \sigma}$</td><td>How gamma changes when volatility moves.</td></tr>
+<tr id="greek-color"><td>Color</td><td>$\dfrac{\partial^3 V}{\partial S^2\,\partial t} = \dfrac{\partial \Gamma}{\partial t}$</td><td>How gamma changes as time passes.</td></tr>
+<tr id="greek-ultima"><td>Ultima</td><td>$\dfrac{\partial^3 V}{\partial \sigma^3} = \dfrac{\partial\,\text{volga}}{\partial \sigma}$</td><td>How volga changes when volatility moves.</td></tr>
+<tr id="greek-parmicharma"><td>Parmicharma</td><td>$\dfrac{\partial^3 V}{\partial S\,\partial t^2} = \dfrac{\partial\,\text{charm}}{\partial t}$</td><td>How charm changes as time passes.</td></tr>
 </tbody></table></div>
 <h3>What strategy pages show</h3>
 <p>Each strategy page shows ten Greeks, in order of importance for trading and hedging: <em>delta, gamma, vega, theta and rho</em>, then <em>vanna, volga, charm, veta and speed</em>. The others are defined here for completeness.</p>

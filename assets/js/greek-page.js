@@ -1,0 +1,122 @@
+// Renders one Greek of one strategy: explore/greek.html?s=<slug>&g=<greek>.
+// One renderer for every strategy and every Greek. The content (closed form,
+// paragraph, derivation) is the <article data-greek> slot of explore/<slug>.html,
+// fetched at load: the strategy file stays the single source. Chart parameters
+// live in the URL (&K=&sigma=&r=&m=), so they persist from one Greek to the next.
+
+import { injectHeader, renderMath, tagsHTML, wrapDerivations } from './ui.js';
+import { CATALOGUE, withParams, strategyGreeks } from './legs.js';
+import { GREEKS } from './greeks.js';
+import { greekChart, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
+
+const DEFAULTS = { K: 100, sigma: 20, r: 4 };
+const LIMITS = { K: [40, 200], sigma: [5, 80], r: [0, 10] };
+
+function readState(q) {
+  const num = (k) => {
+    const v = parseFloat(q.get(k));
+    const [lo, hi] = LIMITS[k];
+    return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : DEFAULTS[k];
+  };
+  const ids = (q.get('m') || '').split(',').filter((id) => MATURITIES.some((m) => m.id === id));
+  return { K: num('K'), sigma: num('sigma'), r: num('r'), on: new Set(ids.length ? ids : DEFAULT_MATURITIES) };
+}
+
+const params = (st) =>
+  `K=${st.K}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
+const pageUrl = (slug, key, st) => `greek.html?s=${slug}&g=${key}&${params(st)}`;
+
+function el(tag, cls, html) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html != null) n.innerHTML = html;
+  return n;
+}
+
+const title = (g) => `${g.name}${g.symbol ? ` <span class="sym">$${g.symbol}$</span>` : ''}`;
+
+async function render() {
+  injectHeader();
+  const main = document.querySelector('main.greek-page');
+  const q = new URLSearchParams(location.search);
+  const slug = q.get('s') || '';
+  const key = q.get('g') || '';
+  const entry = /^[a-z0-9-]+$/.test(slug) ? CATALOGUE.find((e) => e.slug === slug && e.live) : null;
+  const i = GREEKS.findIndex((g) => g.key === key);
+
+  const fail = (msg) => {
+    const p = el('p', 'missing');
+    p.textContent = msg; // never inject URL text as HTML
+    main.replaceChildren(p);
+    main.classList.add('ready');
+  };
+  if (!entry) return fail(`No live strategy "${slug}" in CATALOGUE.`);
+  if (i < 0) return fail(`No Greek "${key}". Expected one of: ${GREEKS.map((g) => g.key).join(', ')}.`);
+  const greek = GREEKS[i];
+  const prev = GREEKS[(i - 1 + GREEKS.length) % GREEKS.length];
+  const next = GREEKS[(i + 1) % GREEKS.length];
+  document.title = `${greek.name} · ${entry.name} · GreekLab`;
+
+  // The content slot, from the strategy file.
+  let article = null;
+  try {
+    const res = await fetch(`${slug}.html`);
+    if (res.ok) {
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      article = doc.querySelector(`main.strategy article[data-greek="${greek.key}"]`);
+    }
+  } catch {
+    article = null;
+  }
+  // Empty parts (an unfilled template, a strategy without a derivation) are skipped.
+  const filled = (n) =>
+    n.nodeType === 1 && (n.nodeName === 'DETAILS'
+      ? [...n.childNodes].some((c) => c.nodeName !== 'SUMMARY' && c.textContent.trim())
+      : n.textContent.trim());
+  const parts = article ? [...document.importNode(article, true).childNodes].filter(filled) : [];
+  const formula = parts.find((n) => n.nodeType === 1 && n.classList.contains('formula'));
+  const derivations = parts.filter((n) => n.nodeName === 'DETAILS');
+  const text = parts.filter((n) => n !== formula && !derivations.includes(n));
+
+  const state = readState(q);
+
+  const crumbs = el('nav', 'crumbs');
+  crumbs.setAttribute('aria-label', 'Breadcrumb');
+  crumbs.innerHTML = `<a href="./">Explore</a> / <a href="${slug}.html">${entry.name}</a> / <a href="${pageUrl(slug, greek.key, state)}" aria-current="page">${greek.name}</a>`;
+
+  const head = el('header', 'greek-head');
+  head.append(el('h1', null, title(greek)), el('div', 'tags', tagsHTML(entry)));
+
+  const def = el('p', 'def-line', `$\\displaystyle ${greek.definition}$ <a href="../basics/#greek-${greek.key}">Definition in Basics →</a>`);
+
+  const chartMount = el('div', 'greek-chart');
+  const nav = el('nav', 'greek-nav');
+  nav.setAttribute('aria-label', 'Greeks');
+  const setNav = () => {
+    nav.innerHTML =
+      `<a class="prev" href="${pageUrl(slug, prev.key, state)}">← ${prev.name}</a>` +
+      `<a class="back" href="${slug}.html#greeks">Back to ${entry.name}</a>` +
+      `<a class="next" href="${pageUrl(slug, next.key, state)}">${next.name} →</a>`;
+  };
+  setNav();
+
+  main.replaceChildren(crumbs, head, def, ...(formula ? [formula] : []), ...text, chartMount, ...derivations, nav);
+  wrapDerivations(main);
+  renderMath(main);
+
+  const strategy = { name: entry.name, legs: entry.legs };
+  const build = (p, T) => withParams(strategy, p.K, T);
+  greekChart(chartMount, greek, {
+    greeksAt: (p, S, tau, sigma) => strategyGreeks(build(p, tau), S, sigma, p.r),
+    strikes: (p) => [...new Set(build(p, 1).legs.map((L) => L.K))].sort((a, b) => a - b),
+    state,
+    onChange: (st) => {
+      history.replaceState(null, '', pageUrl(slug, greek.key, st));
+      crumbs.lastElementChild.href = pageUrl(slug, greek.key, st);
+      setNav();
+    },
+  });
+  main.classList.add('ready');
+}
+
+render();

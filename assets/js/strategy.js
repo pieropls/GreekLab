@@ -7,13 +7,15 @@
 //     <article data-greek="<key>"> formula, paragraph, derivation </article>  (one per Greek)
 //   </main>
 //
-// Everything else (header, tags, TOC, numbering, plot, exposure table, Greeks grid,
-// charts) is built here, identically for every strategy, from CATALOGUE and GREEKS.
+// Everything else (header, tags, TOC, numbering, plot, exposure table, Greek tiles)
+// is built here, identically for every strategy, from CATALOGUE and GREEKS. The
+// <article> slots are not shown here: each tile links to explore/greek.html, which
+// reads its article from this same file.
 
-import { injectHeader, renderMath, toc, tagsHTML } from './ui.js';
+import { injectHeader, renderMath, toc, tagsHTML, wrapDerivations } from './ui.js';
 import { CATALOGUE, withParams, strategyGreeks } from './legs.js';
 import { GREEKS } from './greeks.js';
-import { payoffChart, greekGrid } from './charts.js';
+import { payoffChart, greekTiles } from './charts.js';
 
 const SECTIONS = [
   { id: 'introduction', n: '01', label: 'Introduction' },
@@ -38,16 +40,6 @@ const sectionHead = ({ id, n, label }) => {
   s.appendChild(el('h2', null, `<span class="n">${n}</span>${label}`));
   return s;
 };
-
-// Derivation bodies get a .body wrapper, so authors can write plain content after <summary>.
-function wrapDerivations(root) {
-  for (const d of root.querySelectorAll('details.derivation')) {
-    if (d.querySelector(':scope > .body')) continue;
-    const body = el('div', 'body');
-    for (const n of [...d.childNodes]) if (n.nodeName !== 'SUMMARY') body.appendChild(n);
-    d.appendChild(body);
-  }
-}
 
 function exposureTable(rows) {
   const byGreek = new Map(rows.map((r) => [r.greek, r]));
@@ -91,7 +83,6 @@ function render() {
   const exposureJSON = main.querySelector('script[data-slot="exposure"]');
   const exposure = exposureJSON ? JSON.parse(exposureJSON.textContent || '[]') : [];
   exposureJSON?.remove();
-  const articles = new Map([...main.querySelectorAll('article[data-greek]')].map((a) => [a.dataset.greek, a]));
   main.replaceChildren();
 
   // Header: name and tags only.
@@ -112,27 +103,10 @@ function render() {
   const trad = sectionHead(SECTIONS[1]);
   trad.append(heading('h3', 'When to use it'), ...slots.when, heading('h3', 'Greek exposure'), exposureTable(exposure));
 
-  // 03 Greeks: shared sticky controls, then one card per Greek in GREEKS order.
+  // 03 Greeks: one tile per Greek in GREEKS order, each linking to its Greek page.
   const greeksSec = sectionHead(SECTIONS[2]);
-  const controls = el('div', 'controls greek-controls');
-  const grid = el('div', 'greek-grid');
-  // Every card has the same five parts (heading, formula, text, chart, derivations),
-  // so cards side by side line up row by row whatever the length of their text.
-  const cards = GREEKS.map((g) => {
-    const src = articles.get(g.key) || el('article');
-    const formula = src.querySelector(':scope > .formula') || el('div', 'formula');
-    const derivs = el('div', 'card-derivations');
-    derivs.append(...src.querySelectorAll(':scope > details'));
-    const text = el('div', 'card-text');
-    text.append(...[...src.childNodes].filter((n) => n !== formula));
-    const mount = el('div', 'card-chart');
-    const card = el('article', 'greek-card');
-    card.id = `greek-${g.key}`;
-    card.append(el('h3', null, `${g.name}${g.symbol ? ` <span class="sym">$${g.symbol}$</span>` : ''}`), formula, text, mount, derivs);
-    grid.appendChild(card);
-    return { greek: g, mount };
-  });
-  greeksSec.append(controls, grid);
+  const tiles = el('div', 'gtiles');
+  greeksSec.append(tiles);
 
   // 04 Practical notes.
   const notes = sectionHead(SECTIONS[3]);
@@ -148,9 +122,9 @@ function render() {
     const strategy = { name: entry.name, legs: entry.legs };
     const build = (p, T = p.T) => withParams(strategy, p.K, T);
     payoffChart(plotMount, { build });
-    greekGrid(controls, cards, {
+    greekTiles(tiles, GREEKS, {
       greeksAt: (p, S, tau, sigma) => strategyGreeks(build(p, tau), S, sigma, p.r),
-      strikes: (p) => [...new Set(build(p, 1).legs.map((L) => L.K))].sort((a, b) => a - b),
+      href: (g) => `greek.html?s=${entry.slug}&g=${g.key}`,
     });
   }
   main.classList.add('ready');

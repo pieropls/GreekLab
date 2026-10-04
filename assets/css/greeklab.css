@@ -1,4 +1,4 @@
-/* GreekLab design system. Tokens per docs/build-brief.md, Section 4; layout per docs/fix-02.md, Section 1. */
+/* GreekLab design system. Tokens per docs/build-brief.md, Section 4; layout per docs/fix-02.md and docs/fix-03.md. */
 
 @font-face {
   font-family: 'JetBrains Mono';
@@ -121,7 +121,8 @@ code {
 
 .eq { margin: 0 0 1em; }
 .katex { font-size: 1.08em; }
-.katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; margin: 0 0 1em; }
+/* position: relative keeps KaTeX's hidden MathML inside the scroll box on narrow screens. */
+.katex-display { position: relative; overflow-x: auto; overflow-y: hidden; padding: 2px 0; margin: 0 0 1em; }
 .eq .katex-display, .formula .katex-display { margin: 0; }
 
 /* Header (injected by ui.js) */
@@ -243,7 +244,7 @@ a.cat-card:hover .arrow { color: var(--accent); }
 
 /* Strategy pages: content stays hidden until strategy.js has laid it out. */
 
-main.strategy:not(.ready) { visibility: hidden; }
+main.strategy:not(.ready), main.greek-page:not(.ready) { visibility: hidden; }
 .strat-head { padding-top: 48px; }
 .strat-head h1 { font-size: 44px; letter-spacing: -0.03em; margin-bottom: 12px; }
 .missing { padding-top: 48px; color: var(--neg); }
@@ -275,16 +276,32 @@ details.derivation[open] > summary { border-bottom: 1px solid var(--line); }
 details.derivation > .body { padding: 20px; }
 details.derivation > .body > :last-child { margin-bottom: 0; }
 
-/* Tables: one style for the whole site. Borders on every cell, bold header,
-   no background fills, left-aligned text, math centered in its cell. */
+/* Tables: one style for the whole site. Fixed layout with explicit column widths
+   (<colgroup>), borders on every cell, bold header, no fills (except the Map of the
+   Greeks). Math-only columns are centered through the column: class cN centers column N. */
 
-.table-wrap { overflow-x: auto; margin: 0 0 1em; }
-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: middle; }
-th { font-weight: 700; color: var(--ink); white-space: nowrap; }
-td:first-child, td.nw { white-space: nowrap; }
-td.m, th.m { text-align: center; white-space: nowrap; }
+.table-wrap { position: relative; overflow-x: auto; margin: 0 0 1em; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: middle; overflow-wrap: break-word; }
+th { font-weight: 700; color: var(--ink); }
 td .katex { white-space: nowrap; }
+table.c1 :is(td, th):nth-child(1), table.c2 :is(td, th):nth-child(2),
+table.c3 :is(td, th):nth-child(3), table.c4 :is(td, th):nth-child(4) { text-align: center; }
+/* Landing on a Basics row from a Greek page: an accent edge, not a fill. */
+tr:target > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Map of the Greeks: fills encode the order of the Greek. */
+table.map th, table.map td { vertical-align: top; }
+table.map td.o1, .map-legend .o1 { background: #C9D6F8; }
+table.map td.o2, .map-legend .o2 { background: #E4EBFC; }
+table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
+.map-n { display: block; }
+.map-d { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.map-d .katex { font-size: 1em; }
+.shown { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+.map-legend { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.map-legend .sw { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--line); }
+.map-legend .shown { margin-left: 0; }
 .sign { font-weight: 700; font-size: 15px; }
 .sign.pos { color: var(--pos); }
 .sign.neg { color: var(--neg); }
@@ -347,19 +364,9 @@ td .katex { white-space: nowrap; }
 .crosshair { stroke: var(--ink); stroke-width: 1; opacity: 0.35; }
 .dot { stroke: var(--surface); stroke-width: 1.5; }
 
-/* Control rows. On the plot they sit above the chart; in the Greeks section one
-   shared row is sticky under the header while the section is in view. */
+/* Control rows: always above the chart they drive. */
 
 .controls { margin: 0 0 12px; }
-.greek-controls {
-  position: sticky;
-  top: var(--header-h);
-  z-index: 10;
-  background: var(--bg);
-  padding: 10px 0 8px;
-  margin: 0 0 20px;
-  border-bottom: 1px solid var(--line);
-}
 .ctl-row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: flex-end; }
 .ctl { flex: 1 1 100px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ctl-chip { flex: 0 0 auto; padding-bottom: 2px; }
@@ -405,37 +412,63 @@ input[type='range']::-moz-range-thumb { width: 11px; height: 11px; border-radius
 input[type='range']:focus { outline: none; }
 input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(47, 91, 234, 0.25); }
 
-/* Greeks grid: ten cards, two columns. */
+/* Greek tiles (strategy page): ten links, 5 x 2. */
 
-.greek-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-.greek-card {
-  min-width: 0;
-  padding: 18px 18px 6px;
-  margin-bottom: 20px;
-  background: var(--surface);
+.gtiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+.gtile {
+  display: flex;
+  flex-direction: column;
+  min-height: 190px;
+  padding: 12px 12px 10px;
   border: 1px solid var(--line);
   border-radius: 2px;
+  color: var(--ink);
+  transition: border-color 150ms;
 }
-/* Cards side by side share row tracks: headings, formulas, charts and derivations line up. */
-@supports (grid-template-rows: subgrid) {
-  .greek-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.gtile:hover { border-color: var(--accent); text-decoration: none; }
+.gtile-name { font-weight: 700; font-size: 14px; }
+.gtile-name .katex { font-size: 1em; }
+.gtile-def { margin-top: 6px; }
+.gtile-def .katex { font-size: 0.82em; }
+.gtile-plot { display: block; width: 100%; height: 90px; margin-top: auto; overflow: visible; }
+.gtile-plot path { fill: none; stroke: var(--ink); stroke-width: 1.5; transition: stroke 150ms; }
+.gtile-plot line { stroke: #D6D6D1; stroke-width: 1; }
+.gtile:hover .gtile-plot path { stroke: var(--accent); }
+
+/* Greek page: breadcrumb, title, definition, closed form, paragraph, chart, derivation, nav. */
+
+/* Same column as the strategy page: second grid column, no TOC. */
+@media (min-width: 1100px) { .doc > .greek-page { grid-column: 2; } }
+.formula { border: 1px solid var(--line); border-radius: 2px; padding: 12px 16px; margin: 0 0 1em; }
+
+.greek-page { padding-top: 32px; }
+.crumbs { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--accent); }
+.greek-head h1 { font-size: 40px; letter-spacing: -0.03em; margin-bottom: 12px; }
+.greek-head h1 .katex { font-size: 0.9em; }
+.def-line { color: var(--muted); margin: 18px 0 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.def-line a { font-size: 13px; }
+.greek-page > p { margin-bottom: 1em; }
+.greek-chart { margin: 24px 0 24px; }
+.greek-chart .controls { margin-bottom: 12px; }
+.greek-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
 }
-.card-text > :last-child { margin-bottom: 1em; }
-.doc-main .greek-card h3 { margin: 0 0 12px; font-size: 16px; }
-.greek-card .sym .katex { font-size: 1em; }
-.formula { border: 1px solid var(--line); border-radius: 2px; padding: 10px 12px; margin: 0 0 12px; }
-.greek-card p { font-size: 14px; }
-.card-text > p:empty { display: none; }
-.card-chart { margin: 0 0 16px; }
-.greek-card .plot { border-color: var(--line); }
-.greek-card details.derivation { margin-bottom: 12px; }
-.card-derivations { align-self: end; }
+.greek-nav .back { color: var(--muted); font-size: 13px; }
 
 /* Tablet and mobile */
 
 @media (max-width: 900px) {
   .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .greek-grid { grid-template-columns: minmax(0, 1fr); }
+  .gtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 720px) {
@@ -458,10 +491,12 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .ctl { flex-basis: calc(50% - 9px); }
   .ctl-chip { flex-basis: 100%; }
   .ctl input[type='text'] { font-size: 14px; }
-  .greek-card { padding: 14px 12px 4px; }
-  .greek-controls { padding: 8px 0 6px; }
-  .greek-controls .ctl:not(.ctl-chip) { flex-basis: calc(33.3% - 12px); }
-  .greek-controls .ctl-row { gap: 6px 12px; }
+  .gtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .greek-head h1 { font-size: 32px; }
+  .greek-chart .ctl:not(.ctl-chip) { flex-basis: calc(33.3% - 12px); }
+  .greek-chart .ctl-row { gap: 6px 12px; }
+  /* Fixed-layout tables keep their proportions and scroll inside their wrapper. */
+  .table-wrap table { min-width: 600px; }
 }
 
 @media (max-width: 560px) {

@@ -1,6 +1,8 @@
 // Run with: node tests/bs.test.mjs
 // Plain Node, no dependencies. Exits with code 1 on any failure.
 
+import { readFileSync } from 'node:fs';
+
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
 import { LONG_CALL, CATALOGUE, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, breakevens, maxLoss, maxGain } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
@@ -277,6 +279,27 @@ section('catalogue: 9 groups, unique slugs, valid tags, Long Call live with legs
   const lc = CATALOGUE.find((e) => e.slug === 'long-call');
   check('Long Call live', lc && lc.live && lc.legs === LONG_CALL.legs && lc.dir === 'bullish' && lc.vol === 'long vol');
   check('only live entries have legs', CATALOGUE.every((e) => !!e.legs === e.live));
+});
+
+// 10. Content contract: one source for each Greek's definition and content.
+section('content contract: GREEKS definitions, Basics rows, one article per Greek', () => {
+  const root = new URL('../', import.meta.url);
+  const read = (path) => readFileSync(new URL(path, root), 'utf8');
+  check('every Greek has a definition', GREEKS.every((g) => /^\\frac\{\\partial/.test(g.definition || '')));
+  // Basics: the row for each Greek opens with the same derivative as GREEKS.definition.
+  const basics = read('basics/index.html');
+  for (const g of GREEKS) {
+    const row = basics.match(new RegExp(`<tr id="greek-${g.key}">(.*?)</tr>`, 's'));
+    const cell = row && [...row[1].matchAll(/<td[^>]*>(.*?)<\/td>/gs)][1];
+    const tex = cell ? cell[1].replace(/^\$|\$$/g, '').replaceAll('\\dfrac', '\\frac') : '';
+    check(`Basics row for ${g.key} matches GREEKS.definition`, tex.startsWith(g.definition), tex);
+  }
+  // Every live strategy file, and the template, has exactly one article per Greek.
+  const files = [...CATALOGUE.filter((e) => e.live).map((e) => `explore/${e.slug}.html`), 'explore/_template.html'];
+  for (const f of files) {
+    const keys = [...read(f).matchAll(/<article data-greek="([a-z]+)">/g)].map((m) => m[1]);
+    check(`${f}: one article per Greek, in GREEKS order`, keys.join() === GREEKS.map((g) => g.key).join(), keys.join());
+  }
 });
 
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);

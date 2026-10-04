@@ -35,6 +35,17 @@ export function renderMath(el = document.body) {
   });
 }
 
+// Derivation bodies get a .body wrapper, so authors can write plain content after <summary>.
+export function wrapDerivations(root) {
+  for (const d of root.querySelectorAll('details.derivation')) {
+    if (d.querySelector(':scope > .body')) continue;
+    const body = document.createElement('div');
+    body.className = 'body';
+    for (const n of [...d.childNodes]) if (n.nodeName !== 'SUMMARY') body.appendChild(n);
+    d.appendChild(body);
+  }
+}
+
 // Numbers. Signs use a true minus.
 export function fmt(x, dp = 4) {
   if (!Number.isFinite(x)) return '–';
