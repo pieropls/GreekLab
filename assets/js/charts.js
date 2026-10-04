@@ -21,6 +21,13 @@ const RAMP = ['#B3B3AE', '#85857F', '#50504C', '#111111'];
 let uid = 0;
 const linspace = (a, b, n) => d3.range(n).map((i) => a + ((b - a) * i) / (n - 1));
 
+// Spot grid on [K - w, K + w], denser near the strike where short-dated Greeks are
+// sharpest (spacing about 0.4x uniform at K, 2.5x at the edges). Includes K itself.
+function strikeGrid(K, w, n = 361) {
+  const a = 2.5;
+  return linspace(-1, 1, n).map((u) => K + (w * Math.sinh(a * u)) / Math.sinh(a));
+}
+
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Series carry their own colors; the
 // hovered series switches to the accent. Labels sit at the end of each curve.
@@ -330,7 +337,7 @@ export function payoffChart(mount, { build }) {
     const C0 = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
     const t = frac * p.T;
     const tauDays = (p.T - t) * DAYS_PER_YEAR;
-    const xs = linspace(0.5 * K, 1.5 * K, 241);
+    const xs = strikeGrid(K, 0.5 * K);
     const expiry = xs.map((S) => [S, payoffAtExpiry(strat, S) - C0]);
     const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - C0]);
     // Fixed y-range for a given panel, so the convergence reads clearly.
@@ -458,7 +465,7 @@ export function greekChart(mount, { key, name, axis, unit, rawUnit, greeksAt }) 
 
     let data;
     if (state.view === 'spot') {
-      const xs = linspace(0.6 * p.K, 1.4 * p.K, 241);
+      const xs = strikeGrid(p.K, 0.4 * p.K);
       data = {
         x: { domain: [xs[0], xs.at(-1)], label: 'spot, S', fmt: (v) => `S = ${v.toFixed(2)}` },
         series: MATURITIES.map((mt, i) => ({ ...mt, color: RAMP[i] }))
