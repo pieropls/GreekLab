@@ -14,7 +14,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 
 Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), under the supervision of Prof. Dmitry Livdan.
 
-GreekLab is a **desktop-only** product: target width 1280px and above. There is no mobile layout and no phone testing; narrower windows only wrap naturally.
+GreekLab is a **desktop-only** product: reference width 1280px and up, with a sanity check at 1440px. There is no phone-specific work.
 
 ## Run locally
 
@@ -62,9 +62,9 @@ docs/fix-03.md             fix 03: Greek tiles and Greek pages, Basics tables, r
 docs/fix-04.md             fix 04: exposure tags, cleaner charts, no background fills
 docs/fix-05.md             fix 05: chart repair, Greek page structure, moneyness tags
 docs/fix-06.md             fix 06: Greek page subtitles, closed form box, readout headers
-docs/fix-07.md             fix 07: centered derivation toggle, desktop-only
+docs/fix-07.md             fix 07: closed-form box, desktop only, unused GREEKS fields removed
 docs/strategy-template.md  how to add a strategy page, and the exposure classifier
-docs/screenshots/          visual checks per fix, at 1440px (fixes 05 and 06 also include 375px)
+docs/screenshots/          visual checks per fix, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents
 ```
 

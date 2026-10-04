@@ -631,5 +631,5 @@ $S=100$, $K=100$, $\tau=0.25$ (3 months), $\sigma=20\%$, $r=4\%$.
 - [ ] Each Greek chart has both views (vs spot, vs time), maturity toggles, vol slider, readout in desk units.
 - [ ] Readouts with default parameters match the worked example table.
 - [ ] `node tests/bs.test.mjs` passes.
-- [ ] Layout works at 375px width with no horizontal scroll.
+- [ ] Layout works at 1280px and up (sanity check at 1440px) with no horizontal scroll.
 - [ ] `CLAUDE.md` and `README.md` exist.

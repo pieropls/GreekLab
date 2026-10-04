@@ -1,12 +1,17 @@
-# GreekLab fix 07: centered derivation toggle, desktop-only
+# GreekLab fix 07: closed-form box, desktop only, unused fields
 
-> Authored by the team (received as a message; saved here for the record).
+> Authored by the team (received as a message; saved here for the record). This revision replaces the first version of fix 07.
 
-1. **Derivation toggle centered:** inside the closed-form frame, center the "Derivation ↓" toggle horizontally under the formula (same muted style, 12px below the formula). When opened, the derivation appears below a 1px `--line` divider and the toggle stays centered, now reading "Derivation ↑". Same component everywhere it is used.
+1. **Closed-form box on Greek pages:** the formula must be centered in its box, both horizontally and vertically. Right now the "Derivation ↓" toggle takes vertical space at the bottom, so the formula sits too high.
+   - Give the formula area symmetric padding (24px top and bottom) and center the formula in it.
+   - Take the toggle out of the layout flow: position it absolutely in the bottom-right corner of the box (12px from the right and bottom edges), small and muted, so it never shifts the formula.
+   - When expanded, the derivation appears below a 1px `--line` divider, left-aligned as usual. Only the closed-form formula is centered, never the derivation text. The formula stays centered in its own area when the derivation is open.
 
-2. **GreekLab is a desktop-only product.** Update `CLAUDE.md` and `README.md` to say so: target width 1280px and above; no mobile layout work and no 375px checks from now on.
-   - Remove the phone-specific readout rule (full-width readout below 600px); the readout keeps its 40% cap.
-   - Remove the two-sliders-per-row rule below 600px and any other phone-only CSS added for GreekLab. Keep layouts that simply wrap naturally.
-   - Remove the unused fields `deskUnit` and `glyph` from `greeks.js` (keep the codebase minimal; they can be re-added when a page needs them). Update any test that references them.
+2. **Desktop only:** GreekLab targets desktop. Drop all phone-specific work and requirements.
+   - Remove the below-600px readout exception: the readout keeps its 40% width cap at all widths.
+   - Remove the 375px checks from `CLAUDE.md`, `README` and the acceptance criteria. The new reference width is 1280px and up, with a sanity check at 1440px.
+   - Keep existing responsive CSS only if it costs nothing; do not add any more.
 
-Verify with screenshots of the Delta and Volga pages at 1440px (closed form collapsed and expanded), save them to `docs/screenshots/fix-07/`, run `node tests/bs.test.mjs`, and report files changed and test results.
+3. **Remove the unused fields `deskUnit` and `glyph` from `GREEKS`** (and anything that only served them). Keep `readoutUnit`.
+
+Update `CLAUDE.md` for items 1 to 3. Screenshot the Delta and Charm Greek pages at 1440px with the derivation closed and open, save to `docs/screenshots/fix-07/`, run `node tests/bs.test.mjs`, and report.

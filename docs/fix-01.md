@@ -304,4 +304,4 @@ Existing four bullets, unchanged.
 - [ ] Greek charts use the four distinct colors, default 3M + 1W, chips as legend, no overlapping labels.
 - [ ] At 1440×900, Introduction plus Tradability fit in about two screens; the Greeks section with one panel open fits in about one screen.
 - [ ] `node tests/bs.test.mjs` passes.
-- [ ] No horizontal scroll at 375px.
+- [ ] No horizontal scroll at 1440px.

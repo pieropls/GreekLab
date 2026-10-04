@@ -187,4 +187,4 @@ Replace the Greeks-related rules with:
 - [ ] Basics: the three Greek tables have identical column widths; every notation symbol is centered; the map has two-line cells, order fills, accent dots, legend, Color in the Charm row, and the corrected sentence; "How to use" bullets replaced.
 - [ ] New maturity colors; the 3M line is clearly visible; hover never fades lines below 60%.
 - [ ] Short Put check repeated: make it live temporarily with legs only, confirm tiles and all ten Greek pages render, then revert.
-- [ ] `node tests/bs.test.mjs` passes. No console errors at 1440px and 375px, no horizontal scroll.
+- [ ] `node tests/bs.test.mjs` passes. No console errors at 1440px, no horizontal scroll.

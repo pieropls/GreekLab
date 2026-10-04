@@ -1,7 +1,8 @@
 # GreekLab: standing rules
 
-- Desktop-only product: target width 1280px and above. No mobile layout work and no 375px
-  checks. Layouts may wrap naturally on narrower windows; no phone-specific CSS or JS.
+- Desktop only: reference width 1280px and up, with a sanity check at 1440px. No
+  phone-specific work or requirements. Keep existing responsive CSS only where it costs
+  nothing; add none.
 - Static site: HTML + CSS + vanilla JS ES modules. No frameworks, no build step, no Streamlit.
 - Charts: D3 (vendored). Math: KaTeX (vendored). Font: JetBrains Mono (self-hosted).
 - Educational content (explanations, formulas, derivations) is authored by the team.
@@ -23,7 +24,8 @@
   layout or chart code. New strategy = CATALOGUE entry with legs + copy of _template.html.
 - Strategy page order: Introduction (Definition, Payoff, Black-Scholes price, Plot) ·
   Tradability (When to use it, Greek exposure table) · Greeks (ten tiles) · Practical notes.
-- The ten Greeks and their order come from GREEKS in assets/js/greeks.js.
+- The ten Greeks and their order come from GREEKS in assets/js/greeks.js. Fields: key,
+  name, symbol, definition, readoutUnit, deskScale. No unused fields.
 - Text, equations, tables and charts share one 1000px column and one left edge.
 - Headings never end with a dot. Body emphasis in italic, never bold.
 - Strategy page, section 03 Greeks: ten tiles (5×2) in GREEKS order. Tile = name + symbol,
@@ -46,9 +48,12 @@
   Parameters persist in the URL.
 - Greek page subtitles are unnumbered h3, the same style as the strategy page subsections.
   The strategy page keeps its numbered h2 sections.
-- Closed form and derivation share one frame with an inline toggle ("Derivation ↓/↑",
-  centered 12px under the formula, collapsed by default; the derivation opens below a 1px
-  --line divider): formulaBox in assets/js/ui.js. No derivation: framed formula only.
+- Closed form and derivation share one frame (formulaBox in assets/js/ui.js). The formula
+  is centered horizontally and vertically in its own area (24px padding top and bottom).
+  The toggle ("Derivation ↓/↑", small, muted, collapsed by default) is out of the layout
+  flow, 12px from the right and bottom edges, so it never shifts the formula. The
+  derivation opens below a 1px --line divider, left-aligned; only the formula is centered.
+  No derivation: framed formula only.
 - Exposure tags: "long"/"short" only; zone tags use desk moneyness (ITM/OTM for single-option
   strategies, strike zones for multi-strike). Computed by the classifier (area share > 1%).
 - Exposure table Sign column is computed; Range and Effect are authored.

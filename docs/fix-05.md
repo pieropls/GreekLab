@@ -42,7 +42,7 @@ Three defects are visible on Greek pages. Fix the shared chart code, so the fixe
 **Fix:**
 - x title: below the tick labels, right-aligned with the plot area, 10px gap under the tick labels. Increase the bottom margin of every chart accordingly.
 - y title: above the top tick label, left-aligned with the tick labels, 10px gap above.
-- Never let a title overlap a tick label, at any width (check 1440px and 375px).
+- Never let a title overlap a tick label, at any width (check 1440px).
 
 ### 1.4 Spacing around controls (payoff plot and Greek pages)
 
@@ -168,15 +168,15 @@ Replace the Greek-page and tag rules with:
 
 ## 7. Acceptance checklist
 
-Verify visually. If a headless browser is available (e.g. Playwright), take screenshots of the Delta, Theta and Volga pages and of the Long Call plot at 1440px and 375px, check them, and save them to `docs/screenshots/fix-05/`.
+Verify visually. If a headless browser is available (e.g. Playwright), take screenshots of the Delta, Theta and Volga pages and of the Long Call plot at 1440px, check them, and save them to `docs/screenshots/fix-05/`.
 
 - [ ] Readout: compact, header `Θ per day · S = …`, rows aligned (swatch, maturity, value), follows the cursor and flips at the right half, never wider than 40% of the plot.
 - [ ] Greek page sliders: tracks visible, identical to the payoff plot's controls; chips on one line, sliders on the next.
-- [ ] No axis title touches a tick label at 1440px or 375px.
+- [ ] No axis title touches a tick label at 1440px.
 - [ ] 28px between controls and chart on the payoff plot and on Greek pages.
 - [ ] Greek page order per Section 2; no top switcher; definition chip next to the tags; bottom nav with prev, ten-Greek row, next, and Back to Long Call.
 - [ ] Tags read `long`, `short`, `long OTM`, `short ITM`, matching the Section 3.1 table; unit test updated.
 - [ ] Exposure table Sign column computed; `sign` removed from the exposure JSON.
 - [ ] Basics has 03 Moneyness, renumbered sections, updated tags bullet.
 - [ ] Short Put check: report its ten tags in the new wording, then revert.
-- [ ] Tests pass; no console errors; no horizontal scroll at 375px.
+- [ ] Tests pass; no console errors; no horizontal scroll at 1440px.

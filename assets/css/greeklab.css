@@ -461,25 +461,29 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 @media (min-width: 1100px) { .doc > .greek-page { grid-column: 2; } }
 .formula { border: 1px solid var(--line); border-radius: 2px; padding: 12px 16px; margin: 0 0 1em; }
 
-/* Closed form with an optional derivation in one frame (formulaBox in ui.js). */
+/* Closed form with an optional derivation in one frame (formulaBox in ui.js). The formula
+   is centered in its own area (symmetric 24px padding); the toggle is out of the flow in
+   that area's bottom-right corner, so it never shifts the formula. The derivation opens
+   below a divider, left-aligned. */
 .formula-box { border: 1px solid var(--line); border-radius: 2px; margin: 0 0 1em; }
-.formula-main { padding: 14px 16px 0; }
+.formula-main { position: relative; display: flex; justify-content: center; align-items: center; padding: 24px 16px; }
 .formula-main .katex-display { margin: 0; }
-.formula-box:not(:has(.formula-toggle)) .formula-main { padding-bottom: 14px; }
-/* Toggle centered under the formula, 12px below it; it stays above the divider when open. */
 .formula-toggle {
-  display: block;
-  margin: 12px auto 10px;
-  padding: 2px 4px;
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 0;
   font: inherit;
   font-size: 12px;
+  line-height: 1;
   color: var(--muted);
   background: none;
   border: 0;
   cursor: pointer;
 }
 .formula-toggle:hover { color: var(--accent); }
-.formula-deriv { border-top: 1px solid var(--line); padding: 20px; }
+.formula-deriv { border-top: 1px solid var(--line); padding: 20px; text-align: left; }
 .formula-deriv > :last-child { margin-bottom: 0; }
 
 .greek-page { padding-top: 32px; }

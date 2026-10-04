@@ -111,4 +111,4 @@ Add:
 - [ ] No chart, derivation, formula frame, tile, card, chip or table has a background different from the page.
 - [ ] Greek switcher row works; arrow keys move between Greeks; settings persist across all three navigation methods.
 - [ ] Volga paragraph replaced.
-- [ ] Tests pass; no console errors at 1440px and 375px; no horizontal scroll.
+- [ ] Tests pass; no console errors at 1440px; no horizontal scroll.

@@ -17,4 +17,4 @@
 
 6. **Update `CLAUDE.md`:** Greek page subtitles are unnumbered h3; closed form and derivation share one frame with an inline toggle; readout headers use the Greek name plus `readoutUnit`.
 
-Verify with screenshots of the Charm, Vega and Volga pages at 1440px and 375px (save to `docs/screenshots/fix-06/`), run `node tests/bs.test.mjs`, and report files changed, test results, and anything that looks wrong.
+Verify with screenshots of the Charm, Vega and Volga pages at 1440px (save to `docs/screenshots/fix-06/`), run `node tests/bs.test.mjs`, and report files changed, test results, and anything that looks wrong.

@@ -46,9 +46,10 @@ export function wrapDerivations(root) {
   }
 }
 
-// Closed form with an optional derivation, in one frame (fix-06): the formula centered,
-// a small toggle at the bottom right ("Derivation ↓"), and the derivation expanding
-// below a divider inside the same frame. formula: an element holding display math;
+// Closed form with an optional derivation, in one frame (fix-06, fix-07): the formula
+// centered horizontally and vertically in its own area, a small toggle out of the flow in
+// that area's bottom-right corner ("Derivation ↓"), and the derivation expanding below a
+// divider inside the same frame, left-aligned. formula: an element holding display math;
 // derivations: <details class="derivation"> elements (their content is used, the
 // summary gives the toggle label). With no derivation, the frame holds the formula only.
 export function formulaBox(formula, derivations = []) {
@@ -83,7 +84,8 @@ export function formulaBox(formula, derivations = []) {
   };
   toggle.addEventListener('click', () => set(body.hidden));
   set(false);
-  box.append(toggle, body);
+  main.appendChild(toggle);
+  box.appendChild(body);
   return box;
 }
 
