@@ -14,8 +14,6 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 
 Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), under the supervision of Prof. Dmitry Livdan.
 
-GreekLab is a **desktop-only** product: reference width 1280px and up, with a sanity check at 1440px. There is no phone-specific work.
-
 ## Run locally
 
 No build step, no dependencies. From the repo root:
@@ -24,7 +22,7 @@ No build step, no dependencies. From the repo root:
 python3 -m http.server 8000
 ```
 
-then open <http://localhost:8000>. (ES modules do not load from `file://`, so a local server is required.)
+then open <http://localhost:8000> (ES modules do not load from `file://`, so a local server is required). Check pages at 1440px.
 
 ## Test
 
@@ -32,48 +30,40 @@ then open <http://localhost:8000>. (ES modules do not load from `file://`, so a 
 node tests/bs.test.mjs
 ```
 
-Plain Node, no dependencies. The suite checks the normal cdf to 1e-14, reference values, desk-unit conversions, all ten closed-form Greeks (delta to speed, calls and puts) against central finite differences on a grid of spot, maturity and volatility, put-call parity, the put formula, the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$, the Black-Scholes PDE, no-arbitrage bounds, expiry limits, strategy aggregation, breakevens and max loss/gain, and the catalogue data.
+Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
-## Layout
+- **Math:** the normal cdf to 1e-14; reference values; desk units; all ten closed-form Greeks (calls and puts) against central finite differences on a grid of spot, maturity and volatility; put-call parity; the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$; the Black-Scholes PDE; no-arbitrage bounds; expiry limits.
+- **Strategies:** aggregation over legs, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers.
+- **Content:** the catalogue data; Basics rows agree with `GREEKS`; every live strategy file and the template have one `<article>` per Greek, in order.
+
+## Structure
 
 ```
 index.html                 landing page
-basics/index.html          conventions, notation, Black-Scholes, the Greeks (defined once)
-explore/index.html         strategy catalogue, rendered from CATALOGUE in legs.js
-explore/long-call.html     Long Call: content slots only, rendered by strategy.js
+basics/index.html          conventions, notation, moneyness, Black-Scholes, the Greeks (defined once)
+explore/index.html         strategy catalogue, rendered from CATALOGUE
+explore/<slug>.html        one file per live strategy: content slots only
 explore/_template.html     empty strategy page: copy it to add a strategy
 explore/greek.html         one Greek of one strategy: greek.html?s=<slug>&g=<greek>
 price/ trade/ volatility/  placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
-assets/js/greeks.js        the ten Greeks shown on strategy pages: order, symbols, desk units
-assets/js/legs.js          strategies as legs; price, Greeks, payoff, breakevens, max loss; CATALOGUE
+assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales
+assets/js/legs.js          CATALOGUE and LIVE legs; strategy price, Greeks, payoff, markers, exposure classifier
 assets/js/strategy.js      renders every strategy page from its content slots
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
 assets/js/charts.js        D3 charts: payoff and P&L, Greek tiles, Greek chart, sparkline
-assets/js/ui.js            header, control rows, table of contents, tags, KaTeX rendering
-vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
+assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
-tests/bs.test.mjs          math test suite
-docs/build-brief.md        Phase 1 specification
-docs/fix-01.md             fix 01: Basics, catalogue, Long Call restructure, layout
-docs/fix-02.md             fix 02: scalable strategy template, Greeks grid, complete Basics
-docs/fix-03.md             fix 03: Greek tiles and Greek pages, Basics tables, review items
-docs/fix-04.md             fix 04: exposure tags, cleaner charts, no background fills
-docs/fix-05.md             fix 05: chart repair, Greek page structure, moneyness tags
-docs/fix-06.md             fix 06: Greek page subtitles, closed form box, readout headers
-docs/fix-07.md             fix 07: closed-form box, desktop only, unused GREEKS fields removed
-docs/strategy-template.md  how to add a strategy page, and the exposure classifier
-docs/screenshots/          visual checks per fix, at 1440px
+vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
+tests/bs.test.mjs          test suite
+docs/strategy-template.md  how to add a strategy (the authoritative guide)
+docs/batch-*.md            current batch specs from the team
+docs/history/              build brief and fixes 01 to 07: how the Long Call reference was built
+docs/screenshots/<batch>/  visual checks per batch, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents
 ```
 
 ## Conventions
 
-- Conventions and notation are defined once, on the Basics page.
-- Time in years, 365 days per year: a `T` in days is divided by 365.
-- Every element has the page background; the only fills are filled tags, Map of the Greeks cells and slider thumbs. Charts have no background or border; axis titles are the Greek's symbol and `S`, units appear in the hover readout.
-- Maturity curves: 3M `#7490E8` dashed, 1M `#2F5BEA` dotted, 1W `#1E3FA8` solid, 1D `#0B1F66` solid; every line at least 3:1 contrast on white.
-- Desk units in charts (from `GREEKS`): vega per vol point, theta per calendar day, rho per 1% rate, vanna as change in delta per vol point, volga as change in vega (per vol point) per vol point, charm as change in delta per day, veta as change in vega (per vol point) per day, speed per 1 of spot.
-- Strategy pages: Introduction, Tradability, Greeks (ten tiles), Practical notes, all rendered by `strategy.js`. Each tile opens `explore/greek.html?s=<slug>&g=<greek>`, which reads its content from the strategy file, shows exposure tags computed from the legs (`long`, `short`, `long OTM`... from `exposureTags` in `legs.js`), and keeps chart parameters in the URL across the bottom navigation and arrow keys. The exposure table's Sign column comes from the same classifier. To add a strategy, see `docs/strategy-template.md`.
-- Educational content is authored by the team. See `CLAUDE.md` before editing any explanation, formula or derivation.
+GreekLab is desktop-only (1280px and up). Rules for code, content, charts and style are in `CLAUDE.md`; adding a strategy is described in `docs/strategy-template.md`. Educational content is authored by the team: read `CLAUDE.md` before editing any explanation, formula or derivation.

@@ -80,7 +80,7 @@ section('reference values, S=K=100, tau=0.25, sigma=0.2, r=0.04', () => {
     delta: 0.5596, gamma: 0.039448, vega: 19.724, theta: -9.9486, rho: 12.8691,
     vanna: -0.09862, volga: 0.739649, charm: -0.118344,
   };
-  // veta raw: per unit of sigma per year; speed: per 1 of spot (fix-02, section 4).
+  // veta raw: per unit of sigma per year; speed: per 1 of spot.
   near('veta', g.veta, -38.560355, 1e-6);
   near('speed', g.speed, -0.0009862, 1e-8);
   for (const k in want) near(k, g[k], want[k], 1e-4);
@@ -281,8 +281,8 @@ section('catalogue: 9 groups, unique slugs, valid tags, Long Call live with legs
   check('only live entries have legs', CATALOGUE.every((e) => !!e.legs === e.live));
 });
 
-// 9b. Exposure tags (fix-04, section 1): classification from the legs.
-section('exposure tags: Long Call table (fix-05), short positions mirror long ones', () => {
+// 9b. Exposure tags: classification from the legs (rule in docs/strategy-template.md).
+section('exposure tags: Long Call table, short positions mirror long ones', () => {
   const want = {
     delta: 'long',
     gamma: 'long',
@@ -329,7 +329,7 @@ section('exposure tags: Long Call table (fix-05), short positions mirror long on
   check('sign column: vanna + OTM / − ITM', signText(LONG_CALL, 'vanna') === '+ OTM / − ITM', signText(LONG_CALL, 'vanna'));
 });
 
-// 9c. Readout headers (fix-06, item 3): the Greek's name and its short unit code.
+// 9c. Readout headers: the Greek's name and its short unit code.
 section('readout headers: name + readoutUnit', () => {
   const want = {
     delta: 'delta · S = …', gamma: 'gamma · S = …', vega: 'vega /vol pt · S = …', theta: 'theta /day · S = …',

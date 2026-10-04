@@ -1,5 +1,5 @@
 // Renders every strategy page from its content slots. The page (explore/<slug>.html)
-// holds content only, in the markup contract of docs/fix-02.md, section 3.2:
+// holds content only, in the markup contract of docs/strategy-template.md:
 //
 //   <main class="strategy" data-slug="...">
 //     <section data-slot="definition | payoff | price | after-plot | when | notes">
@@ -42,7 +42,7 @@ const sectionHead = ({ id, n, label }) => {
 };
 
 // Greek exposure table. Sign is computed from the legs by the exposure classifier
-// (fix-05 section 3.3): '+' or '−' when constant, otherwise the zones ('+ OTM / − ITM').
+// '+' or '−' when constant, otherwise the zones ('+ OTM / − ITM').
 // Range and Effect are authored in the exposure JSON.
 const SIGN = { '+': '<span class="sign pos">+</span>', '−': '<span class="sign neg">−</span>', '±': '<span class="sign mixed">±</span>' };
 function exposureTable(rows, strategy) {

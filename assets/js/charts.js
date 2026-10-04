@@ -485,7 +485,7 @@ export function greekChart(mount, greek, { greeksAt, strikes, state, onChange })
     const p = { K: state.K, r: state.r / 100 };
     const sigma = state.sigma / 100;
     const xs = spotGrid(p.K, 0.4 * p.K);
-    // Readout header: the Greek's name and its short unit code (fix-06).
+    // Readout header: the Greek's name and its short unit code.
     const head = [greek.name.toLowerCase(), greek.readoutUnit].filter(Boolean).join(' ');
     plot.render(
       {

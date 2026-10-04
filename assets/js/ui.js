@@ -46,7 +46,7 @@ export function wrapDerivations(root) {
   }
 }
 
-// Closed form with an optional derivation, in one frame (fix-06, fix-07): the formula
+// Closed form with an optional derivation, in one frame: the formula
 // centered horizontally and vertically in its own area, a small toggle out of the flow in
 // that area's bottom-right corner ("Derivation ↓"), and the derivation expanding below a
 // divider inside the same frame, left-aligned. formula: an element holding display math;
@@ -99,16 +99,13 @@ export function fmtSigned(x, dp = 2) {
   const s = fmt(x, dp);
   return x > 0 && Number(Math.abs(x).toFixed(dp)) !== 0 ? '+' + s : s;
 }
-export function fmtDays(d) {
-  return `${Number.isInteger(d) ? d : +d.toFixed(2)} d`;
-}
 
 // Direction tag filled, volatility tag outlined.
 export function tagsHTML(entry) {
   return `<span class="tag dir ${entry.dir}">${entry.dir}</span>` + (entry.vol ? `<span class="tag vol">${entry.vol}</span>` : '');
 }
 
-export function slider({ min, max, step, value, label, onInput }) {
+function slider({ min, max, step, value, label, onInput }) {
   const input = document.createElement('input');
   input.type = 'range';
   Object.assign(input, { min, max, step, value });

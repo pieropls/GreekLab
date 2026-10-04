@@ -84,7 +84,7 @@ export function spotGrid(K, w, n = 361) {
   return Array.from({ length: n }, (_, i) => K + (w * Math.sinh(a * (-1 + (2 * i) / (n - 1)))) / Math.sinh(a));
 }
 
-// Exposure classifier (fix-04 section 1, wording fix-05 section 3; this rule is the spec).
+// Exposure classifier (the spec; documented in docs/strategy-template.md).
 // The sign of one Greek, zone by zone between the strikes, computed from the legs at the
 // default parameters (sigma 20%, r 4%) over the plotted grid (0.6K to 1.4K), for the 3M
 // and 1W maturities:
@@ -101,7 +101,7 @@ export function spotGrid(K, w, n = 361) {
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 const sub = (n) => String(n).split('').map((d) => SUB[d]).join('');
 
-export function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 / 365] } = {}) {
+function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 / 365] } = {}) {
   const K0 = strategy.legs[0].K;
   const xs = spotGrid(K0, 0.4 * K0);
   const strikes = [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
