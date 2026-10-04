@@ -7,7 +7,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | # | Section | What it covers | Status |
 |---|---|---|---|
 | 00 | Basics | Conventions, notation and the Greeks, in one place. Start here. | live |
-| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue (45 strategies) + Long Call live |
+| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue (45 strategies); Long Call, Short Call, Long Put, Short Put live |
 | 02 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
 | 03 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
 | 04 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |

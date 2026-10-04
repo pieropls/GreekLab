@@ -342,6 +342,65 @@ section('readout headers: name + readoutUnit', () => {
   }
 });
 
+// 9d. Batch 01: Short Call, Long Put, Short Put (docs/batch-01-single-options.md, C.1).
+section('batch 01: put reference values, short positions, markers, exposure tags', () => {
+  // Put reference values at S = K = 100, tau = 0.25, sigma = 0.2, r = 0.04 (rel 1e-4).
+  const relNear = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want), `got ${got}, want ${want}`);
+  const gp = greeks('put', 100, 100, 0.25, 0.2, 0.04);
+  const gc = greeks('call', 100, 100, 0.25, 0.2, 0.04);
+  relNear('put price', price('put', 100, 100, 0.25, 0.2, 0.04), 3.4902);
+  relNear('put delta', gp.delta, -0.440382);
+  relNear('put theta (per year)', gp.theta, -5.988449);
+  relNear('put rho', gp.rho, -11.882113);
+  for (const k of ['gamma', 'vega', 'vanna', 'volga', 'charm', 'veta', 'speed']) near(`put ${k} equals the call's`, gp[k], gc[k], 1e-12);
+
+  // Short positions: every Greek is minus the long one's, on the grid.
+  const one = (type, side) => ({ legs: [{ type, side, K: 100, T: 1, qty: 1 }] });
+  for (const { S, tau, sigma } of grid()) {
+    for (const type of TYPES) {
+      const short = strategyGreeks(withParams(one(type, -1), 100, tau), S, sigma, r);
+      const g = greeks(type, S, 100, tau, sigma, r);
+      for (const x of GREEKS) near(`short ${type} ${x.key} = -${type} S=${S} tau=${tau} sigma=${sigma}`, short[x.key], -g[x.key], 1e-12 * (1 + Math.abs(g[x.key])));
+    }
+  }
+
+  // Plot markers from the legs, at the reference legs (sigma 20%, r 4%).
+  const ref = (type, side) => ({ legs: [{ type, side, K: 100, T: 0.25, qty: 1 }] });
+  const marks = (st) => {
+    const prem = strategyPrice(st, 100, 0.2, 0.04, 0);
+    return { be: breakevens(st, prem), loss: maxLoss(st, prem), gain: maxGain(st, prem) };
+  };
+  const sc = marks(ref('call', -1)), lp = marks(ref('put', +1)), sp = marks(ref('put', -1));
+  check('short call: one breakeven', sc.be.length === 1); near('short call breakeven K + C0', sc.be[0], 104.4852, 1e-4);
+  check('short call: unlimited loss', sc.loss === Infinity); near('short call max gain C0', sc.gain, 4.4852, 1e-4);
+  check('long put: one breakeven', lp.be.length === 1); near('long put breakeven K - P0', lp.be[0], 96.5098, 1e-4);
+  near('long put max loss P0', lp.loss, 3.4902, 1e-4); near('long put max gain K - P0', lp.gain, 96.5098, 1e-4);
+  check('short put: one breakeven', sp.be.length === 1); near('short put breakeven K - P0', sp.be[0], 96.5098, 1e-4);
+  near('short put max loss K - P0', sp.loss, 96.5098, 1e-4); near('short put max gain P0', sp.gain, 3.4902, 1e-4);
+
+  // Exposure tags, from the live legs.
+  const want = {
+    delta: ['short', 'short', 'long'],
+    gamma: ['short', 'long', 'short'],
+    vega: ['short', 'long', 'short'],
+    theta: ['long', 'short OTM', 'long OTM'],
+    rho: ['short', 'short', 'long'],
+    vanna: ['short OTM, long ITM', 'long ITM, short OTM', 'short ITM, long OTM'],
+    volga: ['short', 'long', 'short'],
+    charm: ['long OTM, short ITM', 'short ITM, long OTM', 'long ITM, short OTM'],
+    veta: ['long', 'short', 'long'],
+    speed: ['short OTM, long ITM', 'long ITM, short OTM', 'short ITM, long OTM'],
+  };
+  const live = ['short-call', 'long-put', 'short-put'].map((slug) => CATALOGUE.find((e) => e.slug === slug));
+  check('batch 01 strategies are live', live.every((e) => e && e.live && e.legs));
+  for (const [k, w] of Object.entries(want)) {
+    live.forEach((e, i) => {
+      const got = exposureTags({ legs: e.legs }, k).map((t) => t.text).join(', ');
+      check(`${e.slug} ${k}: ${w[i]}`, got === w[i], got);
+    });
+  }
+});
+
 // 10. Content contract: one source for each Greek's definition and content.
 section('content contract: GREEKS definitions, Basics rows, one article per Greek', () => {
   const root = new URL('../', import.meta.url);
