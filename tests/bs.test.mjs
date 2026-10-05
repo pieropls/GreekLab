@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
-import { LONG_CALL, CATALOGUE, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, breakevens, maxLoss, maxGain, exposureTags, exposureSign } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
 let passed = 0;
@@ -231,7 +231,7 @@ section('legs: Long Call aggregates to the single-option values', () => {
   for (const k in g) near(`strategyGreeks ${k}`, sg[k], g[k], 1e-14);
   near('payoff ITM', payoffAtExpiry(LONG_CALL, 120), 20, 0);
   near('payoff OTM', payoffAtExpiry(LONG_CALL, 80), 0, 0);
-  const lc = withParams(LONG_CALL, 110, 0.5);
+  const lc = withParams(LONG_CALL, [110], 0.5);
   check('withParams', lc.legs[0].K === 110 && lc.legs[0].T === 0.5 && LONG_CALL.legs[0].K === 100);
   // Synthetic forward: long call + short put = S - K exp(-r tau), delta 1.
   const fwd = { name: 'fwd', legs: [
@@ -270,15 +270,15 @@ section('expiry markers: breakevens, max loss, max gain', () => {
 });
 
 // 9. Catalogue data.
-section('catalogue: 9 groups, unique slugs, valid tags, Long Call live with legs', () => {
+section('catalogue: 9 groups, unique slugs, valid tags, Long Call live with its strategy', () => {
   const groups = [...new Set(CATALOGUE.map((e) => e.group))];
   check('9 groups', groups.length === 9, groups.join(', '));
   check('unique slugs', new Set(CATALOGUE.map((e) => e.slug)).size === CATALOGUE.length);
   check('valid dir', CATALOGUE.every((e) => ['bullish', 'bearish', 'neutral'].includes(e.dir)));
   check('valid vol', CATALOGUE.every((e) => [null, 'long vol', 'short vol'].includes(e.vol)));
   const lc = CATALOGUE.find((e) => e.slug === 'long-call');
-  check('Long Call live', lc && lc.live && lc.legs === LONG_CALL.legs && lc.dir === 'bullish' && lc.vol === 'long vol');
-  check('only live entries have legs', CATALOGUE.every((e) => !!e.legs === e.live));
+  check('Long Call live', lc && lc.live && lc.strategy.legs === LONG_CALL.legs && lc.dir === 'bullish' && lc.vol === 'long vol');
+  check('only live entries have a strategy', CATALOGUE.every((e) => !!e.strategy === e.live));
 });
 
 // 9b. Exposure tags: classification from the legs (rule in docs/strategy-template.md).
@@ -342,7 +342,7 @@ section('readout headers: name + readoutUnit', () => {
   }
 });
 
-// 9d. Batch 01: Short Call, Long Put, Short Put (docs/batch-01-single-options.md, C.1).
+// 9d. Batch 01: Short Call, Long Put, Short Put (docs/history/batch-01-single-options.md, C.1).
 section('batch 01: put reference values, short positions, markers, exposure tags', () => {
   // Put reference values at S = K = 100, tau = 0.25, sigma = 0.2, r = 0.04 (rel 1e-4).
   const relNear = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want), `got ${got}, want ${want}`);
@@ -358,7 +358,7 @@ section('batch 01: put reference values, short positions, markers, exposure tags
   const one = (type, side) => ({ legs: [{ type, side, K: 100, T: 1, qty: 1 }] });
   for (const { S, tau, sigma } of grid()) {
     for (const type of TYPES) {
-      const short = strategyGreeks(withParams(one(type, -1), 100, tau), S, sigma, r);
+      const short = strategyGreeks(withParams(one(type, -1), [100], tau), S, sigma, r);
       const g = greeks(type, S, 100, tau, sigma, r);
       for (const x of GREEKS) near(`short ${type} ${x.key} = -${type} S=${S} tau=${tau} sigma=${sigma}`, short[x.key], -g[x.key], 1e-12 * (1 + Math.abs(g[x.key])));
     }
@@ -392,17 +392,65 @@ section('batch 01: put reference values, short positions, markers, exposure tags
     speed: ['short OTM, long ITM', 'long ITM, short OTM', 'short ITM, long OTM'],
   };
   const live = ['short-call', 'long-put', 'short-put'].map((slug) => CATALOGUE.find((e) => e.slug === slug));
-  check('batch 01 strategies are live', live.every((e) => e && e.live && e.legs));
+  check('batch 01 strategies are live', live.every((e) => e && e.live && e.strategy));
   for (const [k, w] of Object.entries(want)) {
     live.forEach((e, i) => {
-      const got = exposureTags({ legs: e.legs }, k).map((t) => t.text).join(', ');
+      const got = exposureTags(e.strategy, k).map((t) => t.text).join(', ');
       check(`${e.slug} ${k}: ${w[i]}`, got === w[i], got);
     });
   }
   // Mixed zones split at the 3M zero crossing (fix 08): Sign cells of the put thetas.
-  const signCell = (e, k) => { const r = exposureSign({ legs: e.legs }, k); return r.parts.map((x) => (x.zone ? `${x.sign} ${x.zone}` : x.sign)).join(r.sep); };
+  const signCell = (e, k) => { const r = exposureSign(e.strategy, k); return r.parts.map((x) => (x.zone ? `${x.sign} ${x.zone}` : x.sign)).join(r.sep); };
   check('long put theta Sign: − · + deep ITM', signCell(live[1], 'theta') === '− · + deep ITM', signCell(live[1], 'theta'));
   check('short put theta Sign: + · − deep ITM', signCell(live[2], 'theta') === '+ · − deep ITM', signCell(live[2], 'theta'));
+});
+
+// 9e. Batch 02 engine (B.6): stock legs, one strike value per distinct strike, plot
+// centre, expiry markers with a stock leg.
+section('batch 02 engine: stock legs, withParams per strike, centre, markers with stock', () => {
+  // A stock leg adds its quantity to delta and nothing to the other nine Greeks.
+  for (const { S, tau, sigma } of grid()) {
+    for (const type of TYPES) {
+      for (const qty of [1, 3]) {
+        const opt = { legs: [{ type, side: -1, K: 100, T: tau, qty: 1 }] };
+        const a = strategyGreeks({ ...opt, stock: qty }, S, sigma, r);
+        const b = strategyGreeks(opt, S, sigma, r);
+        for (const g of GREEKS) near(`stock ${qty} ${type} ${g.key} S=${S} tau=${tau} sigma=${sigma}`, a[g.key] - b[g.key], g.key === 'delta' ? qty : 0, 1e-12 * (1 + Math.abs(b[g.key])));
+      }
+    }
+  }
+  // withParams: each leg takes the strike at the index of its reference strike.
+  const leg = (type, side, K, T = 0.25) => ({ type, side, K, T, qty: 1 });
+  const spread = { legs: [leg('call', +1, 95), leg('call', -1, 105)] };
+  const w = withParams(spread, [90, 110], 0.5);
+  check('withParams spread [90, 110]', w.legs.map((L) => L.K).join() === '90,110' && w.legs.every((L) => L.T === 0.5) && spread.legs[0].K === 95, JSON.stringify(w.legs));
+  const single = { legs: [leg('put', +1, 100)] };
+  check('withParams single [120]', withParams(single, [120], 0.25).legs[0].K === 120);
+  const collar = { stock: 1, legs: [leg('put', +1, 95), leg('call', -1, 105)] };
+  const wc = withParams(collar, [80, 120], 0.25);
+  check('withParams keeps stock and leg order', wc.stock === 1 && wc.legs[0].type === 'put' && wc.legs[0].K === 80 && wc.legs[1].K === 120);
+  const straddle = { legs: [leg('call', +1, 100), leg('put', +1, 100)] };
+  check('withParams: legs on one strike move together', withParams(straddle, [110], 0.25).legs.every((L) => L.K === 110));
+  check('strikesOf', strikesOf({ legs: [leg('call', -1, 105), leg('call', +1, 95)] }).join() === '95,105');
+  check('centreOf: midpoint, or the strike', centreOf(spread) === 100 && centreOf({ legs: [leg('call', -1, 105)] }) === 105);
+  check('REF_SPOT', REF_SPOT === 100);
+  // Breakevens, max loss and max gain with a stock leg (D.1, rel 1e-4 at 4 decimals).
+  const marks = (st) => {
+    const prem = strategyPrice(st, 100, 0.2, 0.04, 0);
+    return { prem, be: breakevens(st, prem), loss: maxLoss(st, prem), gain: maxGain(st, prem) };
+  };
+  const cc = marks({ stock: 1, legs: [leg('call', -1, 105)] });
+  near('covered call value', cc.prem, 97.609123, 1e-6);
+  check('covered call: one breakeven', cc.be.length === 1, JSON.stringify(cc.be));
+  near('covered call breakeven', cc.be[0], 97.6091, 1e-4);
+  near('covered call max loss', cc.loss, 97.6091, 1e-4);
+  near('covered call max gain', cc.gain, 7.3909, 1e-4);
+  const pp = marks({ stock: 1, legs: [leg('put', +1, 95)] });
+  near('protective put value', pp.prem, 101.600605, 1e-6);
+  check('protective put: one breakeven', pp.be.length === 1, JSON.stringify(pp.be));
+  near('protective put breakeven', pp.be[0], 101.6006, 1e-4);
+  near('protective put max loss', pp.loss, 6.6006, 1e-4);
+  check('protective put max gain unlimited', pp.gain === Infinity);
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

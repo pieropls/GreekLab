@@ -142,14 +142,22 @@ export function controlRow(mount, specs, state, onChange) {
         onChange(sp.key);
       },
     });
-    num.addEventListener('input', () => {
+    // While typing, only values inside the range apply (so "1" on the way to "105" does
+    // not move anything); on commit, the value is clamped to the range.
+    const apply = (clamp) => {
       const v = parseFloat(num.value.replace(',', '.'));
-      if (!Number.isFinite(v)) return;
-      state[sp.key] = Math.min(lim.max, Math.max(lim.min, v));
-      sl.set(state[sp.key]);
+      if (!Number.isFinite(v) || (!clamp && (v < lim.min || v > lim.max))) return;
+      const w = Math.min(lim.max, Math.max(lim.min, v));
+      if (w === state[sp.key]) return;
+      state[sp.key] = w;
+      sl.set(w);
       onChange(sp.key);
+    };
+    num.addEventListener('input', () => apply(false));
+    num.addEventListener('change', () => {
+      apply(true);
+      num.value = state[sp.key];
     });
-    num.addEventListener('change', () => { num.value = state[sp.key]; });
     box.appendChild(sl.input);
     row.appendChild(box);
     ctl[sp.key] = { num, sl, lim };

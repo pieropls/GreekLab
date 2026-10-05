@@ -76,6 +76,17 @@ export function maxGain(strategy, premium) {
   return Math.max(...points.map((S) => payoffAtExpiry(strategy, S) - premium));
 }
 
+// Distinct strikes in increasing order, and the centre of every plot: the midpoint of
+// the lowest and the highest strike (the strike itself for one strike).
+export const strikesOf = (strategy) => [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
+export function centreOf(strategy) {
+  const ks = strikesOf(strategy);
+  return (ks[0] + ks.at(-1)) / 2;
+}
+
+// Purchase spot of the catalogue sparklines.
+export const REF_SPOT = 100;
+
 // Spot grid on [K - w, K + w], denser near the strike where short-dated Greeks are
 // sharpest (spacing about 0.4x uniform at K, 2.5x at the edges). Includes K itself.
 // Shared by the charts and the exposure tags, so tags describe what is plotted.
@@ -86,8 +97,8 @@ export function spotGrid(K, w, n = 361) {
 
 // Exposure classifier (the spec; documented in docs/strategy-template.md).
 // The sign of one Greek, zone by zone between the strikes, computed from the legs at the
-// default parameters (sigma 20%, r 4%) over the plotted grid (0.6K to 1.4K), for the 3M
-// and 1W maturities:
+// default parameters (sigma 20%, r 4%) over the plotted grid (0.6m to 1.4m, m the centre
+// of the strikes), for the 3M and 1W maturities, always at the reference legs:
 // - In each zone, a sign counts if its share of the zone's area between the curve and
 //   zero exceeds 1%. Area, not pointwise values: Greeks such as speed or charm change
 //   sign slightly off the strike, and the sliver next to K must not make the zone mixed.
@@ -106,13 +117,13 @@ const SUB = '₀₁₂₃₄₅₆₇₈₉';
 const sub = (n) => String(n).split('').map((d) => SUB[d]).join('');
 
 function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 / 365] } = {}) {
-  const K0 = strategy.legs[0].K;
-  const xs = spotGrid(K0, 0.4 * K0);
-  const strikes = [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
+  const m = centreOf(strategy);
+  const xs = spotGrid(m, 0.4 * m);
+  const strikes = strikesOf(strategy);
   const edges = [-Infinity, ...strikes, Infinity];
   const nZones = edges.length - 1;
   const curves = taus.map((tau) => {
-    const strat = withParams(strategy, K0, tau);
+    const strat = withParams(strategy, strikes, tau);
     return xs.map((S) => strategyGreeks(strat, S, sigma, r)[key]);
   });
 
@@ -233,27 +244,29 @@ export function exposureSign(strategy, key, opts) {
   return { parts, sep: parts[0].zone === null ? ' · ' : ' / ' };
 }
 
-// Same structure, legs re-struck and re-dated by a common scale (used by the
-// parameter panel: strikes relative to K = 100, maturities relative to T).
-export function withParams(strategy, K, T) {
-  const K0 = strategy.legs[0].K;
+// Same structure, re-struck and re-dated (used by the chart controls). Ks holds the
+// distinct strikes in increasing order: each leg takes the value at the index of its
+// reference strike. Maturities scale by T / T0, T0 the first leg's.
+export function withParams(strategy, Ks, T) {
+  const ref = strikesOf(strategy);
   const T0 = strategy.legs[0].T;
   return {
     ...strategy,
-    legs: strategy.legs.map((L) => ({ ...L, K: (L.K * K) / K0, T: (L.T * T) / T0 })),
+    legs: strategy.legs.map((L) => ({ ...L, K: Ks[ref.indexOf(L.K)], T: (L.T * T) / T0 })),
   };
 }
 
 export const LONG_CALL = { name: 'Long Call', legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }] };
 
-// The Explore catalogue: [{group, name, slug, dir, vol, live, legs}]. Groups pair
+// The Explore catalogue: [{group, name, slug, dir, vol, live, strategy}]. Groups pair
 // each long position with its short counterpart. dir: bullish | bearish | neutral;
-// vol: 'long vol' | 'short vol' | null. Legs are defined for live pages only.
+// vol: 'long vol' | 'short vol' | null. Live pages have a strategy object, {legs, stock?},
+// at the reference strikes and maturity; the catalogue adds its name.
 const LIVE = {
-  'long-call': LONG_CALL.legs,
-  'short-call': [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }],
-  'long-put': [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }],
-  'short-put': [{ type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }],
+  'long-call': { legs: LONG_CALL.legs },
+  'short-call': { legs: [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }] },
+  'long-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }] },
+  'short-put': { legs: [{ type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }] },
 };
 
 const GROUPS = [
@@ -294,6 +307,6 @@ const slugify = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export const CATALOGUE = GROUPS.flatMap(([group, items]) =>
   items.map(([name, dir, vol = null]) => {
     const slug = slugify(name);
-    return { group, name, slug, dir, vol, live: slug in LIVE, legs: LIVE[slug] || null };
+    return { group, name, slug, dir, vol, live: slug in LIVE, strategy: slug in LIVE ? { name, ...LIVE[slug] } : null };
   }),
 );

@@ -28,7 +28,7 @@
 
   const groups = [...new Set(CATALOGUE.map((e) => e.group))];
   const card = (e) => {
-    const spark = e.legs ? sparkline({ legs: e.legs }) : '<span></span>';
+    const spark = e.strategy ? sparkline(e.strategy) : '<span></span>';
     const foot = `<span class="tags">${tagsHTML(e)}</span>` + (e.live ? '<span class="arrow">→</span>' : '<span class="tag">in progress</span>');
     return e.live
       ? `<a class="cat-card" href="${e.slug}.html">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></a>`

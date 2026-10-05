@@ -13,7 +13,7 @@
 // reads its article from this same file.
 
 import { injectHeader, renderMath, toc, tagsHTML, wrapDerivations } from './ui.js';
-import { CATALOGUE, withParams, strategyGreeks, exposureSign } from './legs.js';
+import { CATALOGUE, exposureSign } from './legs.js';
 import { GREEKS } from './greeks.js';
 import { payoffChart, greekTiles } from './charts.js';
 
@@ -41,7 +41,7 @@ const sectionHead = ({ id, n, label }) => {
   return s;
 };
 
-// Greek exposure table. Sign is computed from the legs by the exposure classifier
+// Greek exposure table. Sign is computed from the strategy by the exposure classifier:
 // '+' or '−' when constant, a deep exception ('− · + deep ITM'), or the zones ('+ OTM / − ITM').
 // Range and Effect are authored in the exposure JSON.
 const SIGN = { '+': '<span class="sign pos">+</span>', '−': '<span class="sign neg">−</span>', '±': '<span class="sign mixed">±</span>' };
@@ -108,8 +108,7 @@ function render() {
 
   // 02 Tradability.
   const trad = sectionHead(SECTIONS[1]);
-  const legs = entry.legs ? { name: entry.name, legs: entry.legs } : null;
-  trad.append(heading('h3', 'When to use it'), ...slots.when, heading('h3', 'Greek exposure'), exposureTable(exposure, legs));
+  trad.append(heading('h3', 'When to use it'), ...slots.when, heading('h3', 'Greek exposure'), exposureTable(exposure, entry.strategy));
 
   // 03 Greeks: one tile per Greek in GREEKS order, each linking to its Greek page.
   const greeksSec = sectionHead(SECTIONS[2]);
@@ -125,15 +124,10 @@ function render() {
   renderMath(main);
   toc(nav, SECTIONS);
 
-  // Charts, from the legs in CATALOGUE, struck at K and dated at T (years).
-  if (entry.legs) {
-    const strategy = { name: entry.name, legs: entry.legs };
-    const build = (p, T = p.T) => withParams(strategy, p.K, T);
-    payoffChart(plotMount, { build });
-    greekTiles(tiles, GREEKS, {
-      greeksAt: (p, S, tau, sigma) => strategyGreeks(build(p, tau), S, sigma, p.r),
-      href: (g) => `greek.html?s=${entry.slug}&g=${g.key}`,
-    });
+  // Charts, from the strategy object in CATALOGUE (legs and stock).
+  if (entry.strategy) {
+    payoffChart(plotMount, { strategy: entry.strategy });
+    greekTiles(tiles, GREEKS, { strategy: entry.strategy, href: (g) => `greek.html?s=${entry.slug}&g=${g.key}` });
   }
   main.classList.add('ready');
 }

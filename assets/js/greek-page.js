@@ -2,29 +2,29 @@
 // One renderer for every strategy and every Greek. The content (closed form,
 // paragraph, derivation) is the <article data-greek> slot of explore/<slug>.html,
 // fetched at load: the strategy file stays the single source. Chart parameters
-// live in the URL (&K=&sigma=&r=&m=), so they persist from one Greek to the next.
+// live in the URL (&K= or &K1=&K2=, &sigma=&r=&m=), so they persist from one Greek to
+// the next.
 
 import { injectHeader, renderMath, formulaBox } from './ui.js';
-import { CATALOGUE, withParams, strategyGreeks, exposureTags } from './legs.js';
+import { CATALOGUE, exposureTags, strikesOf } from './legs.js';
 import { GREEKS } from './greeks.js';
-import { greekChart, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
+import { greekChart, strikeKeys, orderStrikes, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
 
-const DEFAULTS = { K: 100, sigma: 20, r: 4 };
+const DEFAULTS = { sigma: 20, r: 4 };
 const LIMITS = { K: [40, 200], sigma: [5, 80], r: [0, 10] };
 
-function readState(q) {
-  const num = (k) => {
+// One strike parameter per distinct strike of the reference legs (K, or K1, K2),
+// defaulting to the reference strikes and kept in increasing order.
+function readState(q, keys, ref) {
+  const num = (k, lim, def) => {
     const v = parseFloat(q.get(k));
-    const [lo, hi] = LIMITS[k];
-    return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : DEFAULTS[k];
+    return Number.isFinite(v) ? Math.min(lim[1], Math.max(lim[0], v)) : def;
   };
+  const st = Object.fromEntries(keys.map((k, i) => [k, num(k, LIMITS.K, ref[i])]));
+  orderStrikes(st, keys, keys[0]);
   const ids = (q.get('m') || '').split(',').filter((id) => MATURITIES.some((m) => m.id === id));
-  return { K: num('K'), sigma: num('sigma'), r: num('r'), on: new Set(ids.length ? ids : DEFAULT_MATURITIES) };
+  return { ...st, sigma: num('sigma', LIMITS.sigma, DEFAULTS.sigma), r: num('r', LIMITS.r, DEFAULTS.r), on: new Set(ids.length ? ids : DEFAULT_MATURITIES) };
 }
-
-const params = (st) =>
-  `K=${st.K}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
-const pageUrl = (slug, key, st) => `greek.html?s=${slug}&g=${key}&${params(st)}`;
 
 function el(tag, cls, html) {
   const n = document.createElement(tag);
@@ -82,7 +82,12 @@ async function render() {
   const derivations = parts.filter((n) => n.nodeName === 'DETAILS');
   const text = parts.filter((n) => n !== formula && !derivations.includes(n));
 
-  const state = readState(q);
+  const strategy = entry.strategy;
+  const keys = strikeKeys(strikesOf(strategy).length);
+  const state = readState(q, keys, strikesOf(strategy));
+  const params = (st) =>
+    `${keys.map((k) => `${k}=${st[k]}`).join('&')}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
+  const pageUrl = (slug, key, st) => `greek.html?s=${slug}&g=${key}&${params(st)}`;
 
   const crumbs = el('nav', 'crumbs');
   crumbs.setAttribute('aria-label', 'Breadcrumb');
@@ -90,7 +95,6 @@ async function render() {
 
   // Title, then one line of chips: exposure tags (computed from the legs) and the
   // definition chip linking to Basics.
-  const strategy = { name: entry.name, legs: entry.legs };
   const head = el('header', 'greek-head');
   const chips = el('div', 'tags');
   chips.innerHTML =
@@ -132,10 +136,8 @@ async function render() {
   main.replaceChildren(crumbs, head, ...sections, nav);
   renderMath(main);
 
-  const build = (p, T) => withParams(strategy, p.K, T);
   greekChart(chartMount, greek, {
-    greeksAt: (p, S, tau, sigma) => strategyGreeks(build(p, tau), S, sigma, p.r),
-    strikes: (p) => [...new Set(build(p, 1).legs.map((L) => L.K))].sort((a, b) => a - b),
+    strategy,
     state,
     onChange: (st) => {
       history.replaceState(null, '', pageUrl(slug, greek.key, st));

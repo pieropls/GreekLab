@@ -1,9 +1,10 @@
 // D3 chart components: payoff and P&L chart, Greek tiles, Greek chart, catalogue sparkline.
-// Everything here is strategy-agnostic: it works from a strategy's legs only.
+// Everything here is strategy-agnostic: it works from a strategy object ({legs, stock?},
+// at the reference strikes and maturity) only.
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, payoffAtExpiry, breakevens, maxLoss, maxGain, spotGrid } from './legs.js';
+import { strategyPrice, strategyGreeks, payoffAtExpiry, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, REF_SPOT } from './legs.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
@@ -26,8 +27,8 @@ export const MATURITIES = [
 ];
 export const DEFAULT_MATURITIES = ['3M', '1W'];
 
-// Reference parameters for thumbnails: K = 100, sigma = 20%, r = 4%, 3M.
-const REF = { K: 100, sigma: 0.2, r: 0.04, tau: 0.25 };
+// Reference parameters for thumbnails: reference strikes, sigma = 20%, r = 4%, 3M.
+const REF = { sigma: 0.2, r: 0.04, tau: 0.25 };
 
 let uid = 0;
 const linspace = (a, b, n) => d3.range(n).map((i) => a + ((b - a) * i) / (n - 1));
@@ -37,7 +38,35 @@ const tex = (t) => (window.katex ? window.katex.renderToString(t, { throwOnError
 const escapeHTML = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const titleHTML = (spec) => (spec.tex ? tex(spec.tex) : escapeHTML(spec.label || ''));
 
-const strikesOf = (strategy) => [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
+// Strike controls: one slider per distinct strike of the reference legs, K for one
+// strike, K₁ < K₂ < … for several. Moving a strike onto or past a neighbour pushes the
+// neighbour to 1 beyond it, so the order is kept.
+const STRIKE_RANGE = [40, 200];
+const SUBS = '₀₁₂₃₄₅₆₇₈₉';
+const strikeLabel = (i, n) => (n === 1 ? 'K' : `K${SUBS[i + 1]}`);
+export const strikeKeys = (n) => (n === 1 ? ['K'] : Array.from({ length: n }, (_, i) => `K${i + 1}`));
+const strikeSpecs = (n) => strikeKeys(n).map((key, i) => ({
+  key, label: strikeLabel(i, n), min: STRIKE_RANGE[0], max: STRIKE_RANGE[1], step: 1,
+  title: n === 1 ? 'strike' : i === 0 ? 'lower strike' : i === n - 1 ? 'upper strike' : `strike ${i + 1}`,
+}));
+// Restores the order after the strike `moved` changed (in place); returns the keys changed.
+export function orderStrikes(state, keys, moved) {
+  const n = keys.length;
+  const i = keys.indexOf(moved);
+  const changed = [];
+  const put = (k, v) => {
+    if (state[k] !== v) changed.push(k);
+    state[k] = v;
+  };
+  put(moved, Math.min(STRIKE_RANGE[1] - (n - 1 - i), Math.max(STRIKE_RANGE[0] + i, state[moved])));
+  for (let j = i + 1; j < n; j++) if (state[keys[j]] <= state[keys[j - 1]]) put(keys[j], state[keys[j - 1]] + 1);
+  for (let j = i - 1; j >= 0; j--) if (state[keys[j]] >= state[keys[j + 1]]) put(keys[j], state[keys[j + 1]] - 1);
+  return changed;
+}
+// The control row's onChange for strike keys: restore the order on screen too.
+const keepOrder = (ctl, state, keys, key) => {
+  if (keys.includes(key)) for (const k of orderStrikes(state, keys, key)) ctl.set(k, { value: state[k] });
+};
 
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Hovering brings the nearest series forward
@@ -337,11 +366,10 @@ const setOn = (b, on) => {
 };
 
 // ---------------------------------------------------------------------------
-// Payoff and P&L plot, controls above the chart. build(p) returns the strategy
-// struck at p.K and dated at p.T (years). Strikes, breakevens and max loss are
-// computed from the legs and shown as markers only.
+// Payoff and P&L plot, controls above the chart, centred on the strikes. Strikes,
+// breakevens, max loss and max gain are computed from the legs and shown as markers only.
 
-export function payoffChart(mount, { build }) {
+export function payoffChart(mount, { strategy }) {
   const fig = el('figure', 'chart');
   mount.appendChild(fig);
   const controls = el('div', 'controls');
@@ -350,13 +378,15 @@ export function payoffChart(mount, { build }) {
   fig.appendChild(controls);
   const plot = new Plot(fig, { right: 62, highlight: false, endLabels: true, ariaLabel: 'Payoff and P&L chart' });
 
-  const state = { S0: 100, K: 100, sigma: 20, r: 4, T: 91, days: 0 };
+  const ref = strikesOf(strategy);
+  const keys = strikeKeys(ref.length);
+  const state = { S0: 100, ...Object.fromEntries(keys.map((k, i) => [k, ref[i]])), sigma: 20, r: 4, T: 91, days: 0 };
   let theo = true;
   const ctl = controlRow(
     controls,
     [
       { key: 'S0', label: 'S₀', title: 'spot at purchase', min: 40, max: 200, step: 0.5 },
-      { key: 'K', label: 'K', title: 'strike', min: 40, max: 200, step: 1 },
+      ...strikeSpecs(ref.length),
       { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
       { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
       { key: 'T', label: 'T', title: 'days to expiry at purchase', min: 1, max: 730, step: 1, unit: 'd' },
@@ -365,6 +395,7 @@ export function payoffChart(mount, { build }) {
     state,
     (key) => {
       if (key === 'T') ctl.set('days', { max: state.T, value: Math.min(state.days, state.T) });
+      keepOrder(ctl, state, keys, key);
       render();
     },
   );
@@ -377,11 +408,12 @@ export function payoffChart(mount, { build }) {
   chips.appendChild(tog);
 
   function render(animate = true) {
-    const p = { S0: state.S0, K: state.K, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
-    const strat = build(p);
+    const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
+    const strat = withParams(strategy, keys.map((k) => state[k]), p.T);
     const premium = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
     const t = state.days / DAYS_PER_YEAR;
-    const xs = spotGrid(p.K, 0.5 * p.K);
+    const m = centreOf(strat);
+    const xs = spotGrid(m, 0.5 * m);
     const expiry = xs.map((S) => [S, payoffAtExpiry(strat, S) - premium]);
     // Fixed y-range for given parameters, so the convergence reads clearly.
     const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - premium);
@@ -403,7 +435,7 @@ export function payoffChart(mount, { build }) {
     // touches it (the flat segment): left for calls, right for puts.
     const touchSide = (v) => (Math.abs(expiry[0][1] - v) <= 1e-9 * (1 + Math.abs(v)) ? 'start' : 'end');
     const markers = [
-      ...strikes.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: `K${strikes.length > 1 ? i + 1 : ''} ${+k.toFixed(2)}`, pos: 'bottom', anchor: 'end' })),
+      ...strikes.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: `${strikeLabel(i, strikes.length)} ${+k.toFixed(2)}`, pos: 'bottom', anchor: 'end' })),
       ...breakevens(strat, premium).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
       ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
@@ -427,12 +459,14 @@ export function payoffChart(mount, { build }) {
 
 // ---------------------------------------------------------------------------
 // Greek tiles (strategy page): one link per Greek with its name, its definition as a
-// derivative and a thumbnail of the Greek vs spot at the reference parameters.
-// greeksAt(p, S, tau, sigma) returns raw Greeks; href(greek) gives the link.
+// derivative and a thumbnail of the Greek vs spot at the reference legs and parameters,
+// centred on the strikes. href(greek) gives the link.
 
-export function greekTiles(mount, greeks, { greeksAt, href }) {
-  const xs = spotGrid(REF.K, 0.4 * REF.K, 121);
-  const values = xs.map((S) => toDesk(greeksAt({ K: REF.K, r: REF.r }, S, REF.tau, REF.sigma)));
+export function greekTiles(mount, greeks, { strategy, href }) {
+  const m = centreOf(strategy);
+  const xs = spotGrid(m, 0.4 * m, 121);
+  const strat = withParams(strategy, strikesOf(strategy), REF.tau);
+  const values = xs.map((S) => toDesk(strategyGreeks(strat, S, REF.sigma, REF.r)));
   mount.innerHTML = greeks
     .map((g) => {
       const ys = values.map((v) => v[g.key]);
@@ -458,11 +492,13 @@ function thumbnail(xs, ys, w = 160, h = 90) {
 }
 
 // ---------------------------------------------------------------------------
-// Greek chart (Greek page): control row above a 400px chart of one Greek vs spot.
-// state = {on: Set of maturity ids, K, sigma (%), r (%)} is read and updated in
-// place; onChange(state) runs after every edit (the page writes it to the URL).
+// Greek chart (Greek page): control row above a 400px chart of one Greek vs spot,
+// centred on the strikes. state = {on: Set of maturity ids, K (or K1, K2, …), sigma (%),
+// r (%)} is read and updated in place; onChange(state) runs after every edit (the page
+// writes it to the URL).
 
-export function greekChart(mount, greek, { greeksAt, strikes, state, onChange }) {
+export function greekChart(mount, greek, { strategy, state, onChange }) {
+  const keys = strikeKeys(strikesOf(strategy).length);
   const controls = el('div', 'controls');
   mount.appendChild(controls);
   const chips = el('div', 'ctl-chips');
@@ -480,19 +516,24 @@ export function greekChart(mount, greek, { greeksAt, strikes, state, onChange })
   const ctl = controlRow(
     controls,
     [
-      { key: 'K', label: 'K', title: 'strike', min: 40, max: 200, step: 1 },
+      ...strikeSpecs(keys.length),
       { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
       { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
     ],
     state,
-    () => update(),
+    (key) => {
+      keepOrder(ctl, state, keys, key);
+      update();
+    },
   );
   const plot = new Plot(mount, { height: 400, ariaLabel: `${greek.name} chart` });
 
   function update(animate = true) {
-    const p = { K: state.K, r: state.r / 100 };
+    const Ks = keys.map((k) => state[k]);
     const sigma = state.sigma / 100;
-    const xs = spotGrid(p.K, 0.4 * p.K);
+    const r = state.r / 100;
+    const m = (Ks[0] + Ks.at(-1)) / 2;
+    const xs = spotGrid(m, 0.4 * m);
     // Readout header: the Greek's name and its short unit code.
     const head = [greek.name.toLowerCase(), greek.readoutUnit].filter(Boolean).join(' ');
     plot.render(
@@ -500,11 +541,14 @@ export function greekChart(mount, greek, { greeksAt, strikes, state, onChange })
         x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
         y: greek.symbol ? { tex: greek.symbol } : { label: greek.name.toLowerCase() },
         tip: { head: (v) => `${head} · S = ${v.toFixed(2)}`, val: fmtValue },
-        series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => ({
-          id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
-          points: xs.map((S) => [S, toDesk(greeksAt(p, S, mt.tau, sigma))[greek.key]]),
-        })),
-        markers: strikes(p).map((k, i, all) => ({ id: `K${i}`, axis: 'x', value: k, label: `K${all.length > 1 ? i + 1 : ''}`, pos: 'top' })),
+        series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => {
+          const strat = withParams(strategy, Ks, mt.tau);
+          return {
+            id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
+            points: xs.map((S) => [S, toDesk(strategyGreeks(strat, S, sigma, r))[greek.key]]),
+          };
+        }),
+        markers: Ks.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: strikeLabel(i, Ks.length), pos: 'top' })),
       },
       animate,
     );
@@ -515,13 +559,14 @@ export function greekChart(mount, greek, { greeksAt, strikes, state, onChange })
 }
 
 // ---------------------------------------------------------------------------
-// Catalogue sparkline: P&L at expiry, net of the Black-Scholes premium.
+// Catalogue sparkline: P&L at expiry, net of the Black-Scholes premium paid at
+// S = REF_SPOT, on [0.5m, 1.5m] around the centre m of the strikes.
 
 export function sparkline(strategy, { w = 64, h = 24, sigma = 0.2, r = 0.04 } = {}) {
-  const K = strategy.legs[0].K;
-  const C0 = strategyPrice(strategy, K, sigma, r, 0);
-  const xs = linspace(0.5 * K, 1.5 * K, 41);
-  const ys = xs.map((S) => payoffAtExpiry(strategy, S) - C0);
+  const m = centreOf(strategy);
+  const premium = strategyPrice(strategy, REF_SPOT, sigma, r, 0);
+  const xs = linspace(0.5 * m, 1.5 * m, 41);
+  const ys = xs.map((S) => payoffAtExpiry(strategy, S) - premium);
   const x = d3.scaleLinear().domain([xs[0], xs.at(-1)]).range([0, w]);
   const y = d3.scaleLinear().domain(d3.extent([...ys, 0])).range([h - 1, 1]);
   const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);
