@@ -519,6 +519,19 @@ const B2 = {
     },
     sign: { rho: '− · + far above K₂' },
   },
+  'long-put-spread': {
+    legs: [['put', -1, 95], ['put', +1, 105]],
+    value: 4.745504, be: [100.2545], loss: 4.7455, gain: 5.2545,
+    greeks: [-0.378595, 0.005656, 2.828157, 0.572936, -10.651241, 1.726391, -15.938770, -0.713182, -6.073246, 0.003340],
+    twin: { legs: [['call', -1, 95], ['call', +1, 105]], bond: 10 },
+    tags: {
+      delta: 'short', gamma: 'short below K₁, long above K₂', vega: 'short below K₁, long above K₂',
+      theta: 'long below K₁, short above K₂', rho: 'short',
+      vanna: 'short below K₁, long K₁ to K₂, short above K₂', volga: 'short below K₁, long above K₂',
+      charm: 'long below K₁, short K₁ to K₂, long above K₂', veta: 'long below K₁, short above K₂',
+      speed: 'short below K₁, long K₁ to K₂, short above K₂',
+    },
+  },
 };
 
 section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposure tags', () => {

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Put Spread · GreekLab</title>
+<meta name="description" content="Long Put Spread: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-put-spread">
+
+<section data-slot="definition">
+<p>A long put spread, or bear put spread, buys a put struck at $K_2$ and sells a put struck at $K_1 &lt; K_2$, with the same expiry. You pay the net premium $D_0 = P_0(K_2) - P_0(K_1)$ today, less than for the put alone: the put sold gives up the gains below $K_1$ in exchange.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = (K_2 - S_T)^+ - (K_1 - S_T)^+, \qquad \text{P\&amp;L}_T = (K_2 - S_T)^+ - (K_1 - S_T)^+ - D_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = P(K_2) - P(K_1) = e^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big] - S\Big[N\big(-d_1^{(2)}\big) - N\big(-d_1^{(1)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is long one put at $K_2$ and short one put at $K_1$, so $V = P(K_2) - P(K_1)$. With the put price from the <a href="long-put.html">Long Put</a> page, evaluated at each strike:</p>
+<div class="eq">$$V = \Big[K_2e^{-r\tau}N\big(-d_2^{(2)}\big) - S\,N\big(-d_1^{(2)}\big)\Big] - \Big[K_1e^{-r\tau}N\big(-d_2^{(1)}\big) - S\,N\big(-d_1^{(1)}\big)\Big],$$</div>
+<p>and grouping the terms in $e^{-r\tau}$ and in $S$ gives the formula. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, breakeven and the call spread</summary>
+<p>At expiry the payoff is $K_2 - K_1$ below $K_1$, $K_2 - S_T$ between the strikes, and $0$ above $K_2$. Hence</p>
+<div class="eq">$$\text{Max loss} = D_0, \qquad \text{Max gain} = K_2 - K_1 - D_0, \qquad \text{Breakeven} = K_2 - D_0 .$$</div>
+<p>By put-call parity at each strike,</p>
+<div class="eq">$$P(K_2) - P(K_1) = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau} .$$</div>
+<p>The long put spread is a short call spread on the same strikes plus a bond paying $K_2 - K_1$: the same Greeks, except theta and rho. Together, the long call spread and the long put spread on the same strikes pay $K_2 - K_1$ in every state, so their premiums add up to $(K_2 - K_1)e^{-r\tau}$.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to fall moderately, to around $K_1$, by expiry.</li>
+<li><em>Cheaper than a put</em>: the put sold finances part of the put bought, which lowers the cost and raises the breakeven to $K_2 - D_0$, in exchange for capping the gain.</li>
+<li><em>Defined risk</em>: the loss is limited to the debit $D_0$ and the gain to $K_2 - K_1 - D_0$.</li>
+<li><em>Skew</em>: on equities the put sold at $K_1$ trades at a higher implied volatility than the put bought, which cheapens the spread relative to a single put. A common way to buy downside protection.</li>
+<li>Volatility exposure is small and changes sign: long volatility near $K_2$, short near $K_1$.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,0)$",
+    "effect": "Gains when the spot falls, most between the strikes."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity near $K_1$, long near $K_2$."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility near $K_1$, gains near $K_2$."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time near $K_1$, loses near $K_2$."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K_2\\tau e^{-r\\tau},\\,0)$",
+    "effect": "Loses when rates rise; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_P(K_2) - \Delta_P(K_1) \\ &amp;= N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big) \end{aligned}$$</div>
+<p>Between −1 and 0, most negative between the strikes. As expiry approaches it sharpens into a box: −1 between the strikes, 0 outside. Identical to the short call spread's delta on the same strikes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its delta is the put's at $K_2$ minus the put's at $K_1$: $\;\Delta = \Delta_P(K_2) - \Delta_P(K_1) = \big(N(d_1^{(2)}) - 1\big) - \big(N(d_1^{(1)}) - 1\big) = N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big)$. The put's delta is derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no delta, so the long put spread's delta is the <a href="greek.html?s=short-call-spread&amp;g=delta">short call spread's</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_P(K_2) - \Gamma_P(K_1) \\ &amp;= \dfrac{N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Negative near $K_1$, positive near $K_2$, changing sign between the strikes. Delta-hedged, the position gains from large moves when the spot is near $K_2$ and loses from them near $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its gamma is the put's at $K_2$ minus the put's at $K_1$: $\;\Gamma = \Gamma_P(K_2) - \Gamma_P(K_1) = \dfrac{N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}}$. The put's gamma is derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no gamma, so the long put spread's gamma is the <a href="greek.html?s=short-call-spread&amp;g=gamma">short call spread's</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_P(K_2) - \nu_P(K_1) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Positive when the spot is near $K_2$, negative near $K_1$, small in between. On equities a sell-off usually lifts volatility, which helps the spread until the spot nears the put sold.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its vega is the put's at $K_2$ minus the put's at $K_1$: $\;\nu = \nu_P(K_2) - \nu_P(K_1) = S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big]$. The put's vega is derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no vega, so the long put spread's vega is the <a href="greek.html?s=short-call-spread&amp;g=vega">short call spread's</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_P(K_2) - \Theta_P(K_1) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] + re^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative near $K_2$, where the bought put's decay dominates, positive near and below $K_1$. Time works for the spread once the spot has fallen to the lower strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its theta is the put's at $K_2$ minus the put's at $K_1$: $\;\Theta = \Theta_P(K_2) - \Theta_P(K_1) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] + re^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big]$. The put's theta is derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $\Theta$ is the short call spread's plus $r(K_2-K_1)e^{-r\tau}$: $-re^{-r\tau}\big[K_2N(d_2^{(2)}) - K_1N(d_2^{(1)})\big] + r(K_2 - K_1)e^{-r\tau} = re^{-r\tau}\big[K_2N(-d_2^{(2)}) - K_1N(-d_2^{(1)})\big]$.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_P(K_2) - \rho_P(K_1) \\ &amp;= -\tau e^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative for every spot: a higher rate lowers the present value of the strikes, and the put bought has the larger one. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its rho is the put's at $K_2$ minus the put's at $K_1$: $\;\rho = \rho_P(K_2) - \rho_P(K_1) = -\tau e^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big]$. The put's rho is derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $\rho$ is the short call spread's minus $(K_2-K_1)\tau e^{-r\tau}$: $\tau e^{-r\tau}\big[K_2N(d_2^{(2)}) - K_1N(d_2^{(1)}) - K_2 + K_1\big] = -\tau e^{-r\tau}\big[K_2N(-d_2^{(2)}) - K_1N(-d_2^{(1)})\big]$.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_P(K_2) - \text{vanna}_P(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma} \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between the strikes. Identical to the short call spread's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its vanna is the put's at $K_2$ minus the put's at $K_1$: $\;\text{vanna} = \text{vanna}_P(K_2) - \text{vanna}_P(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma}$. The put's vanna is derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no vanna, so the long put spread's vanna is the <a href="greek.html?s=short-call-spread&amp;g=vanna">short call spread's</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_P(K_2) - \text{volga}_P(K_1) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above $K_2$, changing sign between the strikes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its volga is the put's at $K_2$ minus the put's at $K_1$: $\;\text{volga} = \text{volga}_P(K_2) - \text{volga}_P(K_1) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big]$. The put's volga is derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no volga, so the long put spread's volga is the <a href="greek.html?s=short-call-spread&amp;g=volga">short call spread's</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_P(K_2) - \text{charm}_P(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward −1 between the strikes and toward 0 below $K_1$ and above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its charm is the put's at $K_2$ minus the put's at $K_1$: $\;\text{charm} = \text{charm}_P(K_2) - \text{charm}_P(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The put's charm is derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no charm, so the long put spread's charm is the <a href="greek.html?s=short-call-spread&amp;g=charm">short call spread's</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_P(K_2) - \text{veta}_P(K_1) \\ &amp;= S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, where the short vega of the put sold shrinks with time, negative above $K_2$, where the long vega of the put bought does.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its veta is the put's at $K_2$ minus the put's at $K_1$: $\;\text{veta} = \text{veta}_P(K_2) - \text{veta}_P(K_1) = S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big]$. The put's veta is derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no veta, so the long put spread's veta is the <a href="greek.html?s=short-call-spread&amp;g=veta">short call spread's</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_P(K_2) - \text{speed}_P(K_1) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between. Identical to the short call spread's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its speed is the put's at $K_2$ minus the put's at $K_1$: $\;\text{speed} = \text{speed}_P(K_2) - \text{speed}_P(K_1) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The put's speed is derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_2) - C(K_1) + (K_2 - K_1)e^{-r\tau}$, and the bond has no speed, so the long put spread's speed is the <a href="greek.html?s=short-call-spread&amp;g=speed">short call spread's</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Defined risk, defined reward.</em> The debit $D_0$ is the most you can lose and $K_2 - K_1 - D_0$ the most you can gain, reached below $K_1$ at expiry.</li>
+<li><em>Early assignment.</em> Deep in the money, an American put can be exercised early even without dividends (see the Long Put page), so the put sold at $K_1$ can be assigned in a sharp sell-off. The put bought covers it: exercising it sells the shares at $K_2$ and locks in $K_2 - K_1$ early.</li>
+<li><em>Pin risk.</em> If the spot ends close to a strike at expiry, it is uncertain whether that put is exercised. Desks close the position before expiry rather than carry the risk.</li>
+<li><em>Skew.</em> Downside puts trade at higher implied volatility, so the put sold at $K_1$ is rich relative to the put bought: a single Black-Scholes volatility overstates what the spread costs in the market.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each put is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the spread's delta becomes $e^{-q\tau}\big[N(d_1^{(2)}) - N(d_1^{(1)})\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

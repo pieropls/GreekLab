@@ -7,7 +7,7 @@
 - [x] C3  Collar
 - [x] C4  Long Call Spread
 - [x] C5  Short Call Spread
-- [ ] C6  Long Put Spread
+- [x] C6  Long Put Spread
 - [ ] C7  Short Put Spread
 - [ ] D   Screenshots, docs, report
 
