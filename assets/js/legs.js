@@ -270,6 +270,7 @@ const LIVE = {
   'covered-call': { legs: [{ type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }], stock: 1 },
   'protective-put': { legs: [{ type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }], stock: 1 },
   'collar': { legs: [{ type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }], stock: 1 },
+  'long-call-spread': { legs: [{ type: 'call', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }] },
 };
 
 const GROUPS = [

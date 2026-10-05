@@ -5,7 +5,7 @@
 - [x] C1  Covered Call
 - [x] C2  Protective Put
 - [x] C3  Collar
-- [ ] C4  Long Call Spread
+- [x] C4  Long Call Spread
 - [ ] C5  Short Call Spread
 - [ ] C6  Long Put Spread
 - [ ] C7  Short Put Spread
@@ -26,5 +26,6 @@
 - C1: the payoff chart's breakeven label sat on the max-gain line and the expiry curve (max gain 7.38 maps 9px under the top of the plot). Generic fix in the shared Plot (payoff chart only, `clearLabels`): where a curve or a horizontal marker would cross a vertical marker's label band (top or bottom of the plot), the y-domain is widened until it clears. The four batch-01 strategy pages render pixel-identical at their defaults.
 - C3 (two-strike pages): the d-line of C.0 ("the price, then $d_{1,2}^{(i)} = …$, $i = 1, 2$") is a second display equation under the price, `$$d_{1,2}^{(i)} = \dfrac{…}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$`, matching the one-strike price line (`, \qquad d_{1,2} = …`) and closing the sentence the price line opens with its comma.
 - C3: KaTeX draws a two-line `aligned` formula 2px past its measured width, which gave the shrink-wrapped formula box a horizontal scroll range. CSS: `.formula-main .katex-display:has(.mtable) { padding: 2px 4px; }`, so one-line formulas (all batch-01 pages) are untouched.
+- C4: with several strikes, the highest strike's payoff label sits right of its line (`K₁ 95` left, `K₂ 105` right), so strike labels spread outward and never overlap, and the breakeven line between the strikes no longer runs through `K₂ 105`. One strike is unchanged (label left of the line).
 
 ## Blocked

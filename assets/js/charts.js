@@ -468,7 +468,12 @@ export function payoffChart(mount, { strategy }) {
     // touches it (the flat segment): left for calls, right for puts.
     const touchSide = (v) => (Math.abs(expiry[0][1] - v) <= 1e-9 * (1 + Math.abs(v)) ? 'start' : 'end');
     const markers = [
-      ...strikes.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: `${strikeLabel(i, strikes.length)} ${+k.toFixed(2)}`, pos: 'bottom', anchor: 'end' })),
+      // Strike labels sit left of their line; with several strikes the highest one's sits
+      // right of it, so the labels spread outward and never overlap.
+      ...strikes.map((k, i) => ({
+        id: `K${i}`, axis: 'x', value: k, label: `${strikeLabel(i, strikes.length)} ${+k.toFixed(2)}`, pos: 'bottom',
+        anchor: i > 0 && i === strikes.length - 1 ? 'start' : 'end',
+      })),
       ...breakevens(strat, premium).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
       ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
