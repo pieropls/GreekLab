@@ -478,6 +478,21 @@ const B2 = {
       volga: 'long', charm: 'short ITM, long OTM', veta: 'short', speed: 'long ITM, short OTM',
     },
   },
+  collar: {
+    legs: [['put', +1, 95], ['call', -1, 105]], stock: 1,
+    value: 99.209728, be: [99.2097], loss: 4.2097, gain: 5.7903,
+    greeks: [0.378595, -0.005656, -2.828157, 3.585274, -15.337567, -1.726391, 15.938770, 0.713182, 6.073246, -0.003340],
+    twin: { legs: [['call', +1, 95], ['call', -1, 105]], bond: 95 },
+    tags: {
+      delta: 'long', gamma: 'long below K₁, short above K₂', vega: 'long below K₁, short above K₂',
+      theta: 'long far below K₁, short below K₁, long above K₁', rho: 'short',
+      vanna: 'long below K₁, short K₁ to K₂, long above K₂', volga: 'long below K₁, short above K₂',
+      charm: 'short below K₁, long K₁ to K₂, short above K₂', veta: 'short below K₁, long above K₂',
+      speed: 'long below K₁, short K₁ to K₂, long above K₂',
+    },
+    // D.4 note: the Sign column shows the same zones.
+    sign: { theta: '+ far below K₁ / − below K₁ / + above K₁', gamma: '+ below K₁ / − above K₂' },
+  },
 };
 
 section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposure tags', () => {
@@ -523,6 +538,11 @@ section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposu
     for (const x of GREEKS) {
       const got = exposureTags(st, x.key).map((t) => t.text).join(', ');
       check(`${slug} ${x.key}: ${w.tags[x.key]}`, got === w.tags[x.key], got);
+    }
+    for (const [k, want] of Object.entries(w.sign || {})) {
+      const es = exposureSign(st, k);
+      const got = es.parts.map((z) => (z.zone ? `${z.sign} ${z.zone}` : z.sign)).join(es.sep);
+      check(`${slug} ${k} Sign: ${want}`, got === want, got);
     }
   }
 });

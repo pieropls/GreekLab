@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collar · GreekLab</title>
+<meta name="description" content="Collar: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="collar">
+
+<section data-slot="definition">
+<p>A collar is a long position in the underlying $S$, a long put struck at $K_1$ below the spot and a short call struck at $K_2$ above it. You pay $P_0$ for the put and receive $C_0$ for the call: the call sold pays for some or all of the protection. The position is protected below $K_1$ and capped above $K_2$. When the two premiums offset exactly, it is a <em>zero-cost collar</em>.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = S_T + (K_1 - S_T)^+ - (S_T - K_2)^+ = \min\!\big(\max(S_T,\,K_1),\,K_2\big), \qquad \text{P\&amp;L}_T = \min\!\big(\max(S_T,\,K_1),\,K_2\big) - S_0 - P_0 + C_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = S + P(K_1) - C(K_2) = S\Big[N\big(d_1^{(1)}\big) - N\big(d_1^{(2)}\big)\Big] + e^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) + K_2N\big(d_2^{(2)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one share, one put at $K_1$ and minus one call at $K_2$, so $V = S + P(K_1) - C(K_2)$. With the put and call prices from the <a href="long-put.html">Long Put</a> and <a href="long-call.html">Long Call</a> pages, each evaluated at its own strike:</p>
+<div class="eq">$$V = S + K_1e^{-r\tau}N\big(-d_2^{(1)}\big) - S\,N\big(-d_1^{(1)}\big) - S\,N\big(d_1^{(2)}\big) + K_2e^{-r\tau}N\big(d_2^{(2)}\big).$$</div>
+<p>Since $1 - N\big(-d_1^{(1)}\big) = N\big(d_1^{(1)}\big)$, the terms in $S$ group into $S\big[N(d_1^{(1)}) - N(d_1^{(2)})\big]$, which gives the formula. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>A collar is a call spread plus a bond</summary>
+<p>By put-call parity at the strike $K_1$, $S + P(K_1) = C(K_1) + K_1e^{-r\tau}$, so</p>
+<div class="eq">$$V = C(K_1) - C(K_2) + K_1e^{-r\tau} .$$</div>
+<p>The collar is a long call spread on $K_1/K_2$ plus a zero-coupon bond paying $K_1$ at expiry. It has the same Greeks as the call spread, except theta and rho, which also carry the bond.</p>
+<p>The payoff lies between $K_1$ and $K_2$, so at expiry</p>
+<div class="eq">$$\text{Max loss} = S_0 + P_0 - C_0 - K_1, \qquad \text{Max gain} = K_2 - S_0 - P_0 + C_0, \qquad \text{Breakeven} = S_0 + P_0 - C_0 .$$</div>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You own the stock, want protection below $K_1$ at little or no cost, and accept giving up the upside above $K_2$ in exchange.</li>
+<li><em>Zero-cost collar</em>: the call strike is chosen so that $C_0 = P_0$. The protection is paid with upside, not cash.</li>
+<li>Used to lock in gains on a concentrated position, or to hedge a stock that cannot be sold yet, over a set horizon.</li>
+<li>Mostly <em>directional</em>: the put and the call offset much of each other's vega. What remains depends on the spot: long volatility near the put strike, short near the call strike.</li>
+<li><em>Skew</em>: on equities puts trade at higher implied volatility than calls, so a zero-cost collar usually has its call strike closer to the spot than its put strike.</li>
+<li>Strike choice: a higher put strike raises the floor and costs more, which forces a lower call strike for zero cost. The width $K_2 - K_1$ sets how much the position can gain or lose.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Gains when the spot rises, most between the strikes; close to 0 below the floor and above the cap."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity near the put strike, short near the call strike."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains from rising volatility near the put strike, loses near the call strike."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Pays the put's decay near the put strike, earns the call's above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K_2\\tau e^{-r\\tau},\\,0)$",
+    "effect": "Loses when rates rise; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= 1 + \Delta_P(K_1) - \Delta_C(K_2) \\ &amp;= N\big(d_1^{(1)}\big) - N\big(d_1^{(2)}\big) \end{aligned}$$</div>
+<p>Between 0 and 1: the share's delta of 1, minus what the put and the call take away. Close to 1 between the strikes as expiry approaches, close to 0 below the floor and above the cap. Identical to the delta of the long call spread on the same strikes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share contributes 1, the put $N\big(d_1^{(1)}\big) - 1$, the call sold $-N\big(d_1^{(2)}\big)$, so $\;\Delta = N\big(d_1^{(1)}\big) - N\big(d_1^{(2)}\big)$. The put's and the call's deltas are derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> and <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> pages.</p>
+<p><em>Check.</em> By parity, $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$, and the bond does not depend on $S$, so the collar's delta is the long call spread's.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_P(K_1) - \Gamma_C(K_2) \\ &amp;= \dfrac{N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Positive near the put strike, negative near the call strike, changing sign between them: the position is long convexity on the downside and short it on the upside.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no gamma (see Basics), so $\;\Gamma = \Gamma_P(K_1) - \Gamma_C(K_2) = \dfrac{N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}}$. The put's and the call's gamma are derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> and <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> The put's gamma equals the call's at the same strike (Long Put page), so the collar's is the long call spread's, $\Gamma_C(K_1) - \Gamma_C(K_2)$, as parity requires: $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$ and the bond has no gamma.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_P(K_1) - \nu_C(K_2) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>The put's vega minus the call's: positive when the spot is near the put strike, negative near the call strike, and small in the middle of the range.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no vega (see Basics), so $\;\nu = \nu_P(K_1) - \nu_C(K_2) = S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)\Big]$. The put's and the call's vega are derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> and <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> The put's vega equals the call's at the same strike (Long Put page), so the collar's is the long call spread's, $\nu_C(K_1) - \nu_C(K_2)$, as parity requires: $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$ and the bond has no vega.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_P(K_1) - \Theta_C(K_2) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) + K_2N\big(d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>The put's decay is paid and the call's is earned. Theta is negative around the put strike and positive above it, where the call's decay dominates and the bond adds $rK_1e^{-r\tau}$. Far below the put strike it turns positive again, as the put becomes mostly the present value of $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no theta (see Basics), so $\;\Theta = \Theta_P(K_1) - \Theta_C(K_2) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) + K_2N\big(d_2^{(2)}\big)\Big]$. The put's and the call's theta are derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> and <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$, so $\Theta$ is the long call spread's plus $rK_1e^{-r\tau}$: $-re^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(d_2^{(2)})\big] + rK_1e^{-r\tau} = re^{-r\tau}\big[K_1N(-d_2^{(1)}) + K_2N(d_2^{(2)})\big]$.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_P(K_1) - \rho_C(K_2) \\ &amp;= -\tau e^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) + K_2N\big(d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Negative: a higher rate lowers the value of the put held and raises the value of the call sold. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no rho (see Basics), so $\;\rho = \rho_P(K_1) - \rho_C(K_2) = -\tau e^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) + K_2N\big(d_2^{(2)}\big)\Big]$. The put's and the call's rho are derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> and <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $\rho$ is the long call spread's minus $K_1\tau e^{-r\tau}$: $\tau e^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(d_2^{(2)}) - K_1\big] = -\tau e^{-r\tau}\big[K_1N(-d_2^{(1)}) + K_2N(d_2^{(2)})\big]$.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_P(K_1) - \text{vanna}_C(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} - N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma} \end{aligned}$$</div>
+<p>Each option's vanna changes sign at its strike, so the collar's changes sign at both: positive below $K_1$, negative between the strikes, positive above $K_2$. In a sell-off between the strikes, when volatility usually rises, the delta falls, which slightly softens the losses.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no vanna (see Basics), so $\;\text{vanna} = \text{vanna}_P(K_1) - \text{vanna}_C(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} - N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma}$. The put's and the call's vanna are derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> and <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> The put's vanna equals the call's at the same strike (Long Put page), so the collar's is the long call spread's, $\text{vanna}_C(K_1) - \text{vanna}_C(K_2)$, as parity requires: $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$ and the bond has no vanna.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_P(K_1) - \text{volga}_C(K_2) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} - N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above $K_2$, changing sign between the strikes: the position gains from large volatility moves when the spot is low and loses from them when it is high.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no volga (see Basics), so $\;\text{volga} = \text{volga}_P(K_1) - \text{volga}_C(K_2) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} - N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big]$. The put's and the call's volga are derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> and <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> The put's volga equals the call's at the same strike (Long Put page), so the collar's is the long call spread's, $\text{volga}_C(K_1) - \text{volga}_C(K_2)$, as parity requires: $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$ and the bond has no volga.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_P(K_1) - \text{charm}_C(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the delta drifts overnight with no move in the spot: toward 1 between the strikes, where the collar ends up holding the share, and toward 0 below $K_1$ and above $K_2$, where its value is locked at the floor or the cap.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no charm (see Basics), so $\;\text{charm} = \text{charm}_P(K_1) - \text{charm}_C(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The put's and the call's charm are derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> and <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> The put's charm equals the call's at the same strike (Long Put page), so the collar's is the long call spread's, $\text{charm}_C(K_1) - \text{charm}_C(K_2)$, as parity requires: $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$ and the bond has no charm.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_P(K_1) - \text{veta}_C(K_2) \\ &amp;= S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, where the long vega of the put dominates and shrinks with time, positive above $K_2$, where the short vega of the call does.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no veta (see Basics), so $\;\text{veta} = \text{veta}_P(K_1) - \text{veta}_C(K_2) = S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big]$. The put's and the call's veta are derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> and <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> The put's veta equals the call's at the same strike (Long Put page), so the collar's is the long call spread's, $\text{veta}_C(K_1) - \text{veta}_C(K_2)$, as parity requires: $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$ and the bond has no veta.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_P(K_1) - \text{speed}_C(K_2) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$ and above $K_2$, negative between: gamma rises toward the put's peak just below $K_1$, falls through the strikes to the call's trough just below $K_2$, and recovers above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no speed (see Basics), so $\;\text{speed} = \text{speed}_P(K_1) - \text{speed}_C(K_2) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The put's and the call's speed are derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> and <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
+<p><em>Check.</em> The put's speed equals the call's at the same strike (Long Put page), so the collar's is the long call spread's, $\text{speed}_C(K_1) - \text{speed}_C(K_2)$, as parity requires: $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$ and the bond has no speed.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Locked range.</em> At expiry the position is worth between $K_1$ and $K_2$, whatever the stock does. Inside the range it behaves like the stock; outside, like cash.</li>
+<li><em>Early assignment.</em> With dividends, the call sold can be exercised just before an ex-dividend date when deep in the money, and the shares are called away. Without dividends, American calls are not exercised early. The put held can be worth exercising early deep in the money (see the Long Put page).</li>
+<li><em>Tax and accounting.</em> Collars are used on concentrated holdings because they hedge without selling the shares; whether a tight collar counts as a sale depends on the jurisdiction.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each option is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the collar's delta becomes $1 - e^{-q\tau}\big[N(-d_1^{(1)}) + N(d_1^{(2)})\big]$. The holder also receives the dividends on the shares.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

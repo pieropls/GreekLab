@@ -480,6 +480,8 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .formula-box { border: 1px solid var(--line); border-radius: 2px; margin: 0 0 1em; }
 .formula-main { position: relative; display: flex; justify-content: center; align-items: center; padding: 24px 16px; }
 .formula-main .katex-display { margin: 0; }
+/* Aligned (two-line) formulas draw 2px past their measured width: room on both sides. */
+.formula-main .katex-display:has(.mtable) { padding: 2px 4px; }
 .formula-toggle {
   position: absolute;
   right: 12px;
