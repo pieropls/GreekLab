@@ -6,7 +6,7 @@
 - [x] C2  Protective Put
 - [x] C3  Collar
 - [x] C4  Long Call Spread
-- [ ] C5  Short Call Spread
+- [x] C5  Short Call Spread
 - [ ] C6  Long Put Spread
 - [ ] C7  Short Put Spread
 - [ ] D   Screenshots, docs, report

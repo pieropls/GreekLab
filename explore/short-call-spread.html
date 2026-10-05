@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Call Spread · GreekLab</title>
+<meta name="description" content="Short Call Spread: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-call-spread">
+
+<section data-slot="definition">
+<p>A short call spread, or bear call spread, sells a call struck at $K_1$ and buys a call struck at $K_2 &gt; K_1$, with the same expiry. You receive the net premium $D_0 = C_0(K_1) - C_0(K_2)$ today; the call bought caps the loss if the underlying rallies.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = (S_T - K_2)^+ - (S_T - K_1)^+, \qquad \text{P\&amp;L}_T = D_0 - (S_T - K_1)^+ + (S_T - K_2)^+ .$$
+</section>
+
+<section data-slot="price">
+$$V = -\big[C(K_1) - C(K_2)\big] = S\Big[N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big)\Big] - e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The seller receives the long call spread's value today and owes its payoff at expiry, so the position is worth minus the long call spread. Its price is derived on the <a href="long-call-spread.html">Long Call Spread</a> page.</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, breakeven and the put spread</summary>
+<p>At expiry the seller keeps $D_0$ below $K_1$ and pays up to $K_2 - K_1$ above $K_2$:</p>
+<div class="eq">$$\text{Max gain} = D_0, \qquad \text{Max loss} = K_2 - K_1 - D_0, \qquad \text{Breakeven} = K_1 + D_0 .$$</div>
+<p>By put-call parity (Long Call Spread page), the short call spread is a long put spread on the same strikes minus a bond paying $K_2 - K_1$: the same Greeks, except theta and rho.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to stay below $K_1$, or to fall, and want to collect the credit $D_0$.</li>
+<li><em>Defined risk</em>: unlike a naked short call, the loss is capped at $K_2 - K_1 - D_0$ by the call bought, which also lowers the margin.</li>
+<li><em>Income</em>: the credit is earned in full if both calls expire out of the money. Against a naked short call, the trade-off is a smaller credit for a capped loss.</li>
+<li>Volatility exposure is small and changes sign: short volatility near $K_1$, long near $K_2$.</li>
+<li>Strike choice: selling $K_1$ closer to the spot collects more credit but is more likely to lose; the width sets the maximum loss.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,0)$",
+    "effect": "Loses when the spot rises, most between the strikes."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity near $K_1$, long near $K_2$."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility near $K_1$, gains near $K_2$."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time near $K_1$, loses near $K_2$."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-K_1\\tau e^{-r\\tau},\\,(K_2-K_1)\\tau e^{-r\\tau}\\big)$",
+    "effect": "Small: the two calls' rhos largely offset; positive deep in the money."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K_2) - \Delta_C(K_1) \\ &amp;= N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big) \end{aligned}$$</div>
+<p>Between −1 and 0, most negative between the strikes. As expiry approaches it sharpens into a box: −1 between the strikes, 0 outside.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its delta is minus the long spread's: $\;\Delta = \Delta_C(K_2) - \Delta_C(K_1) = N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big)$. The long call spread's delta is derived on the <a href="greek.html?s=long-call-spread&amp;g=delta">Long Call Spread Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K_2) - \Gamma_C(K_1) \\ &amp;= \dfrac{N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Negative near $K_1$, positive near $K_2$, changing sign between the strikes. Delta-hedged, the position loses on large moves when the spot is near $K_1$ and gains from them near $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its gamma is minus the long spread's: $\;\Gamma = \Gamma_C(K_2) - \Gamma_C(K_1) = \dfrac{N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}}$. The long call spread's gamma is derived on the <a href="greek.html?s=long-call-spread&amp;g=gamma">Long Call Spread Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K_2) - \nu_C(K_1) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative when the spot is near $K_1$, where the call sold dominates, positive near $K_2$, small in between.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its vega is minus the long spread's: $\;\nu = \nu_C(K_2) - \nu_C(K_1) = S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big]$. The long call spread's vega is derived on the <a href="greek.html?s=long-call-spread&amp;g=vega">Long Call Spread Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K_2) - \Theta_C(K_1) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] - re^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Positive near $K_1$, where the decay of the call sold dominates, negative near $K_2$. Time works for the seller while the spot stays at or below the lower strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its theta is minus the long spread's: $\;\Theta = \Theta_C(K_2) - \Theta_C(K_1) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] - re^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big]$. The long call spread's theta is derived on the <a href="greek.html?s=long-call-spread&amp;g=theta">Long Call Spread Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K_2) - \rho_C(K_1) \\ &amp;= \tau e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative but small for most spots. Deep in the money, where the position owes $(K_2-K_1)e^{-r\tau}$, it is positive: a higher rate lowers the present value of the capped loss.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its rho is minus the long spread's: $\;\rho = \rho_C(K_2) - \rho_C(K_1) = \tau e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big]$. The long call spread's rho is derived on the <a href="greek.html?s=long-call-spread&amp;g=rho">Long Call Spread Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K_2) - \text{vanna}_C(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma} \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between the strikes: the mirror image of the long call spread's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its vanna is minus the long spread's: $\;\text{vanna} = \text{vanna}_C(K_2) - \text{vanna}_C(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma}$. The long call spread's vanna is derived on the <a href="greek.html?s=long-call-spread&amp;g=vanna">Long Call Spread Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K_2) - \text{volga}_C(K_1) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above $K_2$, changing sign between: large volatility moves hurt the seller when the spot is low and help when it is high.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its volga is minus the long spread's: $\;\text{volga} = \text{volga}_C(K_2) - \text{volga}_C(K_1) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big]$. The long call spread's volga is derived on the <a href="greek.html?s=long-call-spread&amp;g=volga">Long Call Spread Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K_2) - \text{charm}_C(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward −1 between the strikes and toward 0 below $K_1$ and above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its charm is minus the long spread's: $\;\text{charm} = \text{charm}_C(K_2) - \text{charm}_C(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The long call spread's charm is derived on the <a href="greek.html?s=long-call-spread&amp;g=charm">Long Call Spread Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K_2) - \text{veta}_C(K_1) \\ &amp;= S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, where the short vega of the call sold shrinks with time, negative above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its veta is minus the long spread's: $\;\text{veta} = \text{veta}_C(K_2) - \text{veta}_C(K_1) = S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big]$. The long call spread's veta is derived on the <a href="greek.html?s=long-call-spread&amp;g=veta">Long Call Spread Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K_2) - \text{speed}_C(K_1) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between: the mirror image of the long call spread's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call spread is worth $V = -\big[C(K_1) - C(K_2)\big]$, minus the long call spread, so its speed is minus the long spread's: $\;\text{speed} = \text{speed}_C(K_2) - \text{speed}_C(K_1) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The long call spread's speed is derived on the <a href="greek.html?s=long-call-spread&amp;g=speed">Long Call Spread Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Defined risk.</em> The maximum loss, $K_2 - K_1 - D_0$, is reached above $K_2$, where the call bought caps it. The margin is the width less the credit, far less than for a naked short call.</li>
+<li><em>Early assignment.</em> With dividends, the call sold can be assigned just before an ex-dividend date when deep in the money; exercising the call bought delivers the shares. Without dividends, American calls are not exercised early.</li>
+<li><em>Pin risk.</em> If the spot ends close to a strike at expiry, it is uncertain whether that call is exercised. Desks close the position before expiry rather than carry the risk.</li>
+<li><em>Skew.</em> The call sold at $K_1$ trades at a higher implied volatility than the call bought at $K_2$, so the credit is slightly larger than a single Black-Scholes volatility suggests.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each call is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the spread's delta becomes $e^{-q\tau}\big[N(d_1^{(2)}) - N(d_1^{(1)})\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

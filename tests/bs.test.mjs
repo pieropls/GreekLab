@@ -506,6 +506,19 @@ const B2 = {
     },
     sign: { rho: '+ · − far above K₂', gamma: '+ below K₁ / − above K₂' },
   },
+  'short-call-spread': {
+    legs: [['call', -1, 95], ['call', +1, 105]],
+    value: -5.154994, be: [100.1550], loss: 4.8450, gain: 5.1550,
+    greeks: [-0.378595, 0.005656, 2.828157, 0.176916, -8.176116, 1.726391, -15.938770, -0.713182, -6.073246, 0.003340],
+    tags: {
+      delta: 'short', gamma: 'short below K₁, long above K₂', vega: 'short below K₁, long above K₂',
+      theta: 'long below K₁, short above K₂', rho: 'short, long far above K₂',
+      vanna: 'short below K₁, long K₁ to K₂, short above K₂', volga: 'short below K₁, long above K₂',
+      charm: 'long below K₁, short K₁ to K₂, long above K₂', veta: 'long below K₁, short above K₂',
+      speed: 'short below K₁, long K₁ to K₂, short above K₂',
+    },
+    sign: { rho: '− · + far above K₂' },
+  },
 };
 
 section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposure tags', () => {
