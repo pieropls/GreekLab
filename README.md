@@ -7,7 +7,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | # | Section | What it covers | Status |
 |---|---|---|---|
 | 00 | Basics | Conventions, notation and the Greeks, in one place. Start here. | live |
-| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue (45 strategies); Long Call, Short Call, Long Put, Short Put live |
+| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue (45 strategies); single options, options with stock and vertical spreads live (11) |
 | 02 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
 | 03 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
 | 04 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
@@ -33,7 +33,7 @@ node tests/bs.test.mjs
 Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 - **Math:** the normal cdf to 1e-14; reference values; desk units; all ten closed-form Greeks (calls and puts) against central finite differences on a grid of spot, maturity and volatility; put-call parity; the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$; the Black-Scholes PDE; no-arbitrage bounds; expiry limits.
-- **Strategies:** aggregation over legs, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers.
+- **Strategies:** aggregation over legs and stock, strikes re-set per distinct strike, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers; per live strategy of batch 02, its value, markers, Greeks at S = 100 and parity twin.
 - **Content:** the catalogue data; Basics rows agree with `GREEKS`; every live strategy file and the template have one `<article>` per Greek, in order.
 
 ## Structure
@@ -49,17 +49,17 @@ price/ trade/ volatility/  placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales
-assets/js/legs.js          CATALOGUE and LIVE legs; strategy price, Greeks, payoff, markers, exposure classifier
+assets/js/legs.js          CATALOGUE and LIVE strategy objects (legs, stock); price, Greeks, payoff, markers, exposure classifier
 assets/js/strategy.js      renders every strategy page from its content slots
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
-assets/js/charts.js        D3 charts: payoff and P&L, Greek tiles, Greek chart, sparkline
+assets/js/charts.js        D3 charts: payoff and P&L, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
 docs/batch-*.md            current batch specs from the team
-docs/history/              build brief and fixes 01 to 07: how the Long Call reference was built
+docs/history/              build brief, fixes 01 to 08 and past batch specs: how the pages were built
 docs/screenshots/<batch>/  visual checks per batch, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents
 ```

@@ -582,11 +582,11 @@ section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposu
         const b = withParams(twin, strikesOf(twin), tau);
         const df = B * Math.exp(-r * tau);
         const at = `S=${S} tau=${tau} sigma=${sigma}`;
-        near(`${slug} twin value ${at}`, strategyPrice(a, S, sigma, r) - strategyPrice(b, S, sigma, r), df, 1e-12 * (1 + S));
+        near(`${slug} twin value ${at}`, strategyPrice(a, S, sigma, r) - strategyPrice(b, S, sigma, r), df, 1e-12);
         const ga = strategyGreeks(a, S, sigma, r);
         const gb = strategyGreeks(b, S, sigma, r);
         const bond = { theta: r * df, rho: -tau * df };
-        for (const x of GREEKS) near(`${slug} twin ${x.key} ${at}`, ga[x.key] - gb[x.key], bond[x.key] || 0, 1e-12 * (1 + Math.abs(ga[x.key])));
+        for (const x of GREEKS) near(`${slug} twin ${x.key} ${at}`, ga[x.key] - gb[x.key], bond[x.key] || 0, 1e-12);
       }
     }
     // D.4

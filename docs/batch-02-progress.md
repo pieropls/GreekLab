@@ -9,7 +9,7 @@
 - [x] C5  Short Call Spread
 - [x] C6  Long Put Spread
 - [x] C7  Short Put Spread
-- [ ] D   Screenshots, docs, report
+- [x] D   Screenshots, docs, report
 
 ## Decisions
 
@@ -27,5 +27,7 @@
 - C3 (two-strike pages): the d-line of C.0 ("the price, then $d_{1,2}^{(i)} = …$, $i = 1, 2$") is a second display equation under the price, `$$d_{1,2}^{(i)} = \dfrac{…}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$`, matching the one-strike price line (`, \qquad d_{1,2} = …`) and closing the sentence the price line opens with its comma.
 - C3: KaTeX draws a two-line `aligned` formula 2px past its measured width, which gave the shrink-wrapped formula box a horizontal scroll range. CSS: `.formula-main .katex-display:has(.mtable) { padding: 2px 4px; }`, so one-line formulas (all batch-01 pages) are untouched.
 - C4: with several strikes, the highest strike's payoff label sits right of its line (`K₁ 95` left, `K₂ 105` right), so strike labels spread outward and never overlap, and the breakeven line between the strikes no longer runs through `K₂ 105`. One strike is unchanged (label left of the line).
+- D: the D.3 parity-twin test uses an absolute 1e-12 (the identities hold to 3e-14), as the spec states; it was first written with a relative tolerance.
+- D.6: README's Explore status line and `docs/history/` line were updated with the structure lines (`LIVE` strategy objects, strike controls); the template page's instruction comment now says to add a strategy object to `LIVE`.
 
 ## Blocked

@@ -21,26 +21,28 @@
 - 01 Introduction (Definition, Payoff, Black-Scholes price, Plot) · 02 Tradability (When to
   use it, Greek exposure) · 03 Greeks (ten tiles) · 04 Practical notes. Sticky TOC; header
   = name and tags from CATALOGUE.
+- LIVE (legs.js) holds strategy objects {legs, stock?}; consumers use entry.strategy. One
+  strike slider per distinct strike (K, or K₁ K₂, order kept); plots centred on the
+  strikes' midpoint m (payoff 0.5m to 1.5m, Greek charts and tiles 0.6m to 1.4m).
 - Plot: controls above the chart; strike, breakeven, max-loss and max-gain markers from the
   legs, only inside the plotted range. Exposure table: Sign computed, Range, Effect authored.
-- Tiles: 5 × 2 in GREEKS order; name + symbol, definition, thumbnail (3M, K 100, σ 20%,
-  r 4%); each links to explore/greek.html?s=<slug>&g=<key>.
+- Tiles: 5 × 2 in GREEKS order; name + symbol, definition, thumbnail (3M, reference strikes,
+  σ 20%, r 4%); each links to explore/greek.html?s=<slug>&g=<key>.
 
 ## Greek pages
 - assets/js/greek-page.js renders every strategy and Greek from the <article data-greek>
   slot fetched from explore/<slug>.html (the strategy file is the only source).
 - Breadcrumb · title · chips (exposure tags + definition chip to Basics) · Introduction ·
   Closed form · Plot · bottom nav (prev · ten Greeks · next, Back to the strategy).
-  Unnumbered h3 subtitles. Arrow keys navigate; K, σ, r, maturities persist in the URL.
+  Unnumbered h3 subtitles. Arrow keys navigate; K (or K1, K2), σ, r, maturities in the URL.
 - Closed form: formulaBox (ui.js). Formula centered (24px padding); "Derivation ↓/↑"
   toggle out of the flow, 12px from right and bottom; derivation below a 1px divider,
   left-aligned. No derivation: formula only.
 - Exposure tags: "long"/"short"; if the sign changes, one tag per zone in increasing spot,
   ITM/OTM for single-option strategies, strike zones (below K₁, K₁ to K₂, above K₂)
-  otherwise. Classifier in legs.js, never authored: area share above 1% per zone, 3M and
-  1W; mixed at one maturity takes the other's sign; an outer zone mixed at both splits at
-  the 3M zero crossing into a deep part (deep ITM/OTM, far below/above): 'short',
-  'long deep ITM'.
+  otherwise. Classifier in legs.js (reference legs), never authored: area share above 1%
+  per zone, 3M and 1W; mixed at one maturity takes the other's sign; an outer zone mixed at
+  both splits at the 3M zero crossing (deep ITM/OTM, far below/above): 'long deep ITM'.
 
 ## Charts
 - Custom D3 SVG; no chart background or border; gridlines and axes in --line.
@@ -57,7 +59,8 @@
 ## Style
 - Minimal, monochrome, one accent color, generous whitespace, no chart junk.
 - Page background everywhere; fills only on filled tags, Map of the Greeks cells and
-  slider thumbs; borders 1px --line. One 1000px column, one left edge.
+  slider thumbs; borders 1px --line. One 1000px column, one left edge. The map's two
+  brackets ("with respect to", "derivative of") are CSS, in --muted, in the left margin.
 - Headings never end with a dot. Body emphasis italic, never bold. No em dashes.
 - Tags: direction filled (bullish green, bearish red, neutral gray), vol outlined;
   exposure filled (long green, short red).
@@ -69,5 +72,5 @@
   ten Greeks, its breakevens, and one <article> per Greek in GREEKS order.
 
 ## Adding a strategy
-- Follow docs/strategy-template.md (legs in LIVE, copy _template.html, fill slots, add
-  tests). Anything needing strategy-specific code is flagged, not written.
+- Follow docs/strategy-template.md (strategy object in LIVE, copy _template.html, fill
+  slots, add tests). Anything needing strategy-specific code is flagged, not written.
