@@ -2,7 +2,7 @@
 
 - [x] A   Map of the Greeks braces, Basics notation
 - [x] B   Engine: stock legs, strike controls, plot centre
-- [ ] C1  Covered Call
+- [x] C1  Covered Call
 - [ ] C2  Protective Put
 - [ ] C3  Collar
 - [ ] C4  Long Call Spread
@@ -22,5 +22,7 @@
 - B.2: a typed value applies while typing only when it is inside the range (typing "1" on the way to "105" no longer clamps to 40 and pushes the other strike); on Enter or blur it is clamped as before. Shared by every control row.
 - B.2: strike labels use subscripts on sliders and markers alike (`K₁ 95`, `K₂ 105`; previously `K1`/`K2` on markers), matching the exposure tags. One strike is unchanged (`K 100`). More than two strikes (future): `K₁ … Kₙ`, titles lower strike, strike i, upper strike.
 - B.5: the 4 strategy pages, their 40 Greek pages, the catalogue, Basics and an old `K=` Greek link were pixel-compared at 1440px against the commit before B: identical.
+- C (all): pages are built from the spec text by the same verbatim generator as batch 01 (patterns filled per Greek: `[Greek]` lower case in sentences, capitalised in link text as on the batch-01 pages, `X` replaced by the Greek's symbol, `\text{vanna}` etc. for second-order Greeks; `*[formula above]*` is the right-hand side of the table formula).
+- C1: the payoff chart's breakeven label sat on the max-gain line and the expiry curve (max gain 7.38 maps 9px under the top of the plot). Generic fix in the shared Plot (payoff chart only, `clearLabels`): where a curve or a horizontal marker would cross a vertical marker's label band (top or bottom of the plot), the y-domain is widened until it clears. The four batch-01 strategy pages render pixel-identical at their defaults.
 
 ## Blocked

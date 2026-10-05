@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Covered Call · GreekLab</title>
+<meta name="description" content="Covered Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="covered-call">
+
+<section data-slot="definition">
+<p>A covered call is a long position in the underlying $S$ plus a short call on it, struck at $K$, usually above the spot. You receive the premium $C_0$ today and give up the stock's upside above the strike: if the call is exercised, the shares you hold are delivered at $K$.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = S_T - (S_T - K)^+ = \min(S_T,\,K), \qquad \text{P\&amp;L}_T = \min(S_T,\,K) - S_0 + C_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = S - C = S\,N(-d_1) + Ke^{-r\tau}N(d_2), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one share, worth $S$, and is short one call, worth $-C$, so $V = S - C$. With the call price from the <a href="long-call.html">Long Call</a> page and $1 - N(d_1) = N(-d_1)$:</p>
+<div class="eq">$$V = S - S\,N(d_1) + Ke^{-r\tau}N(d_2) = S\,N(-d_1) + Ke^{-r\tau}N(d_2). \qquad\blacksquare$$</div>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>A covered call is a short put plus a bond</summary>
+<p>By put-call parity (see Basics), $C - P = S - Ke^{-r\tau}$, so</p>
+<div class="eq">$$S - C = Ke^{-r\tau} - P .$$</div>
+<p>Owning the share and selling the call is worth exactly a zero-coupon bond paying $K$ at expiry plus a short put struck at $K$: at expiry both pay $\min(S_T, K)$. The two positions have the same Greeks, except theta and rho, which also carry the bond.</p>
+<p>The payoff $\min(S_T, K)$ lies between $0$ and $K$, so at expiry</p>
+<div class="eq">$$\text{Max gain} = K - S_0 + C_0, \qquad \text{Max loss} = S_0 - C_0, \qquad \text{Breakeven} = S_0 - C_0 .$$</div>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You own the stock, or want to, expect it to rise slowly, stay flat or fall slightly, and want to earn the premium $C_0$ on top.</li>
+<li><em>Income</em>: the premium is earned in full if the stock ends below the strike. The price is the upside: a rally above $K$ earns nothing more than $K - S_0 + C_0$.</li>
+<li><em>Cushion</em>: the premium lowers the breakeven to $S_0 - C_0$. Below that, the position loses almost one for one with the stock.</li>
+<li>You are <em>short volatility</em>: the position earns the call's time decay and loses when implied volatility rises. It is most attractive when implied volatility is high relative to the move you expect.</li>
+<li>Strike choice: an <em>out-of-the-money</em> call leaves room for the stock to rise before it is capped; an <em>at-the-money</em> call collects more premium and gives up all the upside.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Gains when the spot rises, less than the stock alone."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Hedged, the position loses on large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains as time passes, all else equal."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K\\tau e^{-r\\tau},\\,0)$",
+    "effect": "Loses when rates rise; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = 1 - N(d_1) = N(-d_1)$$</div>
+<p>Between 0 and 1: the share's delta of 1 minus the call's $N(d_1)$. Well below the strike the position moves almost one for one with the stock; well above it, delta falls toward 0 because the shares will be delivered at $K$. As expiry approaches it sharpens into a step: 1 if $S&lt;K$, 0 if $S&gt;K$. Identical to the delta of a short put at the same strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share contributes $\partial S/\partial S = 1$ and the call sold minus the call's delta, so $\;\Delta = 1 - N(d_1) = N(-d_1)$. The call's delta is derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond does not depend on $S$, so $\Delta = -\Delta_P = -\big(N(d_1) - 1\big) = N(-d_1)$, the short put's delta.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Negative: the call sold makes the position short convexity. Delta-hedged, it loses about $\tfrac12\lvert\Gamma\rvert(\delta S)^2$ on a move in either direction. The exposure peaks around the strike, not around the purchase price, and grows as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no gamma: its first derivative in $S$ is the constant 1, so its higher derivatives vanish. So the covered call's gamma is minus the call's: $\;\Gamma = -\Gamma_C = -\dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$. The call's gamma is derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond has no gamma, so the covered call's gamma is the short put's.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -S\sqrt{\tau}\,N'(d_1)$$</div>
+<p>Negative: the position gains when implied volatility falls. Largest when the spot is near the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no vega: $S$ does not depend on $\sigma$. So the covered call's vega is minus the call's: $\;\nu = -\nu_C = -S\sqrt{\tau}\,N'(d_1)$. The call's vega is derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond has no vega, so the covered call's vega is the short put's.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(d_2)$$</div>
+<p>Always positive: the share does not decay, and the call sold decays in the seller's favour. This is the income of the covered call. It exceeds the theta of a short put at the same strike by $rKe^{-r\tau}$, the bond's theta in the parity decomposition.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no theta: with the spot held fixed, $S$ does not change with $t$. So the covered call's theta is minus the call's: $\;\Theta = -\Theta_C = \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(d_2)$. The call's theta is derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$. The bond's theta is $rKe^{-r\tau}$, so $\Theta = rKe^{-r\tau} - \Theta_P = rKe^{-r\tau} + \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(-d_2) = \dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(d_2)$.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -K\tau\,e^{-r\tau}N(d_2)$$</div>
+<p>Negative: a higher rate raises the value of the call sold. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no rho: $S$ does not depend on $r$. So the covered call's rho is minus the call's: $\;\rho = -\rho_C = -K\tau\,e^{-r\tau}N(d_2)$. The call's rho is derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$. The bond's rho is $-K\tau e^{-r\tau}$, so $\rho = -K\tau e^{-r\tau} - \rho_P = -K\tau e^{-r\tau} + K\tau e^{-r\tau}N(-d_2) = -K\tau e^{-r\tau}N(d_2)$.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = \dfrac{N'(d_1)\,d_2}{\sigma}$$</div>
+<p>Below the strike, a rise in volatility lowers the position's delta, as the call sold gains delta. Above it, a rise in volatility raises the delta, as exercise of the call becomes less certain. In a sell-off, when volatility usually rises, the delta falls, which slightly softens the losses.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no vanna: its delta, 1, does not depend on $\sigma$ or $t$. So the covered call's vanna is minus the call's: $\;\text{vanna} = -\text{vanna}_C = \dfrac{N'(d_1)\,d_2}{\sigma}$. The call's vanna is derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond has no vanna, so the covered call's vanna is the short put's.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$$</div>
+<p>Negative on both sides of the strike: large volatility moves hurt the position more than vega alone suggests. Slightly positive only in a narrow band around $S = Ke^{-r\tau}$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no volga: $S$ does not depend on $\sigma$. So the covered call's volga is minus the call's: $\;\text{volga} = -\text{volga}_C = -S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$. The call's volga is derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond has no volga, so the covered call's volga is the short put's.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$$</div>
+<p>How the delta drifts overnight with no move in the spot: toward 1 if $S&lt;K$, as the call sold becomes less likely to be exercised, and toward 0 if $S&gt;K$, as delivery of the shares becomes more likely.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no charm: its delta, 1, does not depend on $\sigma$ or $t$. So the covered call's charm is minus the call's: $\;\text{charm} = -\text{charm}_C = N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$. The call's charm is derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond has no charm, so the covered call's charm is the short put's.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$$</div>
+<p>Typically positive: the short vega shrinks as expiry approaches, so the volatility risk falls every day.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no veta: it has no vega. So the covered call's veta is minus the call's: $\;\text{veta} = -\text{veta}_C = -S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$. The call's veta is derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond has no veta, so the covered call's veta is the short put's.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Negative below the gamma peak, which sits slightly below the strike, and positive above it: the short gamma deepens as the spot rises toward the peak, then fades above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The covered call is worth $V = S - C$. The share has no speed: its first derivative in $S$ is the constant 1, so its higher derivatives vanish. So the covered call's speed is minus the call's: $\;\text{speed} = -\text{speed}_C = \dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$. The call's speed is derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page.</p>
+<p><em>Check.</em> By parity, $V = Ke^{-r\tau} - P$, and the bond has no speed, so the covered call's speed is the short put's.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Capped upside.</em> Above the strike the shares are called away at $K$: the maximum gain is $K - S_0 + C_0$, however far the stock rallies. The downside is the stock's, cushioned only by the premium.</li>
+<li><em>Early assignment.</em> On a non-dividend-paying stock an American call is never exercised early (see the Long Call page). With dividends, the call can be exercised just before an ex-dividend date when the dividend exceeds its remaining time value, and the shares are called away before the dividend is paid.</li>
+<li><em>Rolling.</em> Desks often roll the call before expiry: buy it back and sell a later or higher strike, to keep the income going or to restore upside after a rally. Each roll is a new trade, with its own premium and its own breakeven.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, the call is $C = Se^{-q\tau}N(d_1) - Ke^{-r\tau}N(d_2)$, with $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the covered call's delta becomes $1 - e^{-q\tau}N(d_1)$. The holder also receives the dividends on the shares.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

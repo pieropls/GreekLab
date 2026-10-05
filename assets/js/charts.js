@@ -71,7 +71,8 @@ const keepOrder = (ctl, state, keys, key) => {
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Hovering brings the nearest series forward
 // (others fade, never below 60% opacity). Optional labels at the right end of each curve. opts.height is a
-// fixed height in px, or omitted for 320px.
+// fixed height in px, or omitted for 320px. opts.clearLabels keeps the labels of vertical
+// markers (top and bottom of the plot) clear of the curves and horizontal markers.
 
 class Plot {
   constructor(mount, opts = {}) {
@@ -154,6 +155,7 @@ class Plot {
     hi = Math.max(hi ?? 0, 0);
     if (hi - lo < 1e-15) hi = lo + 1;
     const y = (this.y = d3.scaleLinear().domain([lo, hi]).nice(ih < 200 ? 4 : 5).range([ih, 0]));
+    if (this.o.clearLabels) clearLabelBands(y, ih, x, d);
 
     const t = this.svg.transition('u').duration(animate ? DUR : 0).ease(d3.easeCubicOut);
     const tr = (sel) => sel.transition(t);
@@ -328,6 +330,37 @@ class Plot {
   }
 }
 
+// Vertical-marker labels sit in a band at the top (baseline 10px) or the bottom (baseline
+// ih - 6px) of the plot area. Where a curve or a horizontal marker would cross a label,
+// the y-domain is widened until it passes under (top) or over (bottom) the band.
+function clearLabelBands(y, ih, x, d) {
+  const TOP = 15; // the top band ends 15px below the top of the plot area
+  const BOTTOM = 17; // the bottom band starts 17px above its bottom
+  const CHAR = 11 * 0.6; // width of one character of an 11px JetBrains Mono label
+  const [x0, x1] = x.domain();
+  const levels = (d.markers || []).filter((mk) => mk.axis === 'y').map((mk) => mk.value);
+  let top = -Infinity;
+  let bottom = Infinity;
+  for (const mk of d.markers || []) {
+    if (mk.axis !== 'x' || mk.value < x0 || mk.value > x1) continue;
+    const w = mk.label.length * CHAR;
+    const [p0, p1] = mk.anchor === 'end' ? [x(mk.value) - 5 - w, x(mk.value) - 5] : [x(mk.value) + 5, x(mk.value) + 5 + w];
+    const under = d.series.flatMap((s) => s.points.filter((q) => x(q[0]) >= p0 && x(q[0]) <= p1 && Number.isFinite(q[1])).map((q) => q[1]));
+    if (mk.pos === 'bottom') bottom = Math.min(bottom, ...under, ...levels);
+    else top = Math.max(top, ...under, ...levels);
+  }
+  // y(v) = ih (b - v) / (b - a); a few passes, since nice() moves both ends.
+  for (let pass = 0; pass < 4; pass++) {
+    let [a, b] = y.domain();
+    const a0 = a;
+    const b0 = b;
+    if (Number.isFinite(top) && y(top) < TOP) b = (ih * top - TOP * a) / (ih - TOP);
+    if (Number.isFinite(bottom) && y(bottom) > ih - BOTTOM) a = (ih * bottom - BOTTOM * b) / (ih - BOTTOM);
+    if (a === a0 && b === b0) return;
+    y.domain([a, b]).nice(ih < 200 ? 4 : 5);
+  }
+}
+
 // Readout values: 4 decimals, or 3 significant digits for small values. Values below
 // 1e-10 are numerically zero (deep in or out of the money) and read 0.0000.
 function fmtValue(v) {
@@ -376,7 +409,7 @@ export function payoffChart(mount, { strategy }) {
   const chips = el('div', 'ctl-chips');
   controls.appendChild(chips);
   fig.appendChild(controls);
-  const plot = new Plot(fig, { right: 62, highlight: false, endLabels: true, ariaLabel: 'Payoff and P&L chart' });
+  const plot = new Plot(fig, { right: 62, highlight: false, endLabels: true, clearLabels: true, ariaLabel: 'Payoff and P&L chart' });
 
   const ref = strikesOf(strategy);
   const keys = strikeKeys(ref.length);

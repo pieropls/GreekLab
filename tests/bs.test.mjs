@@ -453,6 +453,70 @@ section('batch 02 engine: stock legs, withParams per strike, centre, markers wit
   check('protective put max gain unlimited', pp.gain === Infinity);
 });
 
+// 9f. Batch 02 strategies (docs/batch-02-options-with-stock-and-verticals.md, Part D), at
+// S = S0 = 100, tau = 0.25, sigma = 0.2, r = 0.04 and the legs of C.0: value at inception,
+// breakevens, max loss and max gain (D.1), Greeks in raw units (D.2, GREEKS order), parity
+// twins (D.3) and exposure tags (D.4).
+const B2 = {
+  'covered-call': {
+    legs: [['call', -1, 105]], stock: 1,
+    value: 97.609123, be: [97.6091], loss: 97.6091, gain: 7.3909,
+    greeks: [0.632281, -0.037681, -18.840253, 8.911341, -8.595247, -0.825018, -13.938743, 0.480729, 45.802465, -0.000896],
+    twin: { legs: [['put', -1, 105]], bond: 105 },
+    tags: {
+      delta: 'long', gamma: 'short', vega: 'short', theta: 'long', rho: 'short', vanna: 'short OTM, long ITM',
+      volga: 'short', charm: 'long OTM, short ITM', veta: 'long', speed: 'short OTM, long ITM',
+    },
+  },
+};
+
+section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposure tags', () => {
+  const rel = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want) + 1e-6, `got ${got}, want ${want}`);
+  const legsOf = (rows) => rows.map(([type, side, K]) => ({ type, side, K, T: 0.25, qty: 1 }));
+  for (const [slug, w] of Object.entries(B2)) {
+    const e = CATALOGUE.find((x) => x.slug === slug);
+    check(`${slug} is live`, e && e.live && e.strategy);
+    if (!e?.strategy) continue;
+    const st = e.strategy;
+    check(`${slug} legs (C.0)`, JSON.stringify(st.legs) === JSON.stringify(legsOf(w.legs)) && (st.stock || 0) === (w.stock || 0), JSON.stringify(st));
+    // D.1
+    const v = strategyPrice(st, 100, 0.2, 0.04, 0);
+    rel(`${slug} value at inception`, v, w.value);
+    const be = breakevens(st, v);
+    check(`${slug} breakevens: ${w.be.length}`, be.length === w.be.length, JSON.stringify(be));
+    be.forEach((b, i) => rel(`${slug} breakeven ${i + 1}`, b, w.be[i]));
+    const loss = maxLoss(st, v);
+    const gain = maxGain(st, v);
+    if (w.loss === Infinity) check(`${slug} max loss unlimited`, loss === Infinity); else rel(`${slug} max loss`, loss, w.loss);
+    if (w.gain === Infinity) check(`${slug} max gain unlimited`, gain === Infinity); else rel(`${slug} max gain`, gain, w.gain);
+    // D.2
+    const g = strategyGreeks(st, 100, 0.2, 0.04);
+    GREEKS.forEach((x, i) => rel(`${slug} ${x.key} at S = 100`, g[x.key], w.greeks[i]));
+    // D.3: position = twin + bond paying B, on the grid: value differs by B e^{-r tau}, theta
+    // by r B e^{-r tau}, rho by -tau B e^{-r tau}; every other Greek is equal.
+    if (w.twin) {
+      const twin = { legs: legsOf(w.twin.legs) };
+      const B = w.twin.bond;
+      for (const { S, tau, sigma } of grid()) {
+        const a = withParams(st, strikesOf(st), tau);
+        const b = withParams(twin, strikesOf(twin), tau);
+        const df = B * Math.exp(-r * tau);
+        const at = `S=${S} tau=${tau} sigma=${sigma}`;
+        near(`${slug} twin value ${at}`, strategyPrice(a, S, sigma, r) - strategyPrice(b, S, sigma, r), df, 1e-12 * (1 + S));
+        const ga = strategyGreeks(a, S, sigma, r);
+        const gb = strategyGreeks(b, S, sigma, r);
+        const bond = { theta: r * df, rho: -tau * df };
+        for (const x of GREEKS) near(`${slug} twin ${x.key} ${at}`, ga[x.key] - gb[x.key], bond[x.key] || 0, 1e-12 * (1 + Math.abs(ga[x.key])));
+      }
+    }
+    // D.4
+    for (const x of GREEKS) {
+      const got = exposureTags(st, x.key).map((t) => t.text).join(', ');
+      check(`${slug} ${x.key}: ${w.tags[x.key]}`, got === w.tags[x.key], got);
+    }
+  }
+});
+
 // 10. Content contract: one source for each Greek's definition and content.
 section('content contract: GREEKS definitions, Basics rows, one article per Greek', () => {
   const root = new URL('../', import.meta.url);
