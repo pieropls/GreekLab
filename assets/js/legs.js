@@ -273,6 +273,7 @@ const LIVE = {
   'long-call-spread': { legs: [{ type: 'call', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }] },
   'short-call-spread': { legs: [{ type: 'call', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.25, qty: 1 }] },
   'long-put-spread': { legs: [{ type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 105, T: 0.25, qty: 1 }] },
+  'short-put-spread': { legs: [{ type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 105, T: 0.25, qty: 1 }] },
 };
 
 const GROUPS = [

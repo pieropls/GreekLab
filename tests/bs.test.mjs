@@ -532,10 +532,26 @@ const B2 = {
       speed: 'short below K₁, long K₁ to K₂, short above K₂',
     },
   },
+  'short-put-spread': {
+    legs: [['put', +1, 95], ['put', -1, 105]],
+    value: -4.745504, be: [100.2545], loss: 5.2545, gain: 4.7455,
+    greeks: [0.378595, -0.005656, -2.828157, -0.572936, 10.651241, -1.726391, 15.938770, 0.713182, 6.073246, -0.003340],
+    twin: { legs: [['call', +1, 95], ['call', -1, 105]], bond: -10 },
+    tags: {
+      delta: 'long', gamma: 'long below K₁, short above K₂', vega: 'long below K₁, short above K₂',
+      theta: 'short below K₁, long above K₂', rho: 'long',
+      vanna: 'long below K₁, short K₁ to K₂, long above K₂', volga: 'long below K₁, short above K₂',
+      charm: 'short below K₁, long K₁ to K₂, short above K₂', veta: 'short below K₁, long above K₂',
+      speed: 'long below K₁, short K₁ to K₂, long above K₂',
+    },
+  },
 };
 
 section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposure tags', () => {
   const rel = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want) + 1e-6, `got ${got}, want ${want}`);
+  const premium = (slug) => strategyPrice(CATALOGUE.find((x) => x.slug === slug).strategy, 100, 0.2, 0.04, 0);
+  near('long call spread + long put spread debits = 10 e^{-0.01}', premium('long-call-spread') + premium('long-put-spread'), 10 * Math.exp(-0.01), 1e-12);
+  rel('10 e^{-0.01}', 10 * Math.exp(-0.01), 9.900498);
   const legsOf = (rows) => rows.map(([type, side, K]) => ({ type, side, K, T: 0.25, qty: 1 }));
   for (const [slug, w] of Object.entries(B2)) {
     const e = CATALOGUE.find((x) => x.slug === slug);

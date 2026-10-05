@@ -8,7 +8,7 @@
 - [x] C4  Long Call Spread
 - [x] C5  Short Call Spread
 - [x] C6  Long Put Spread
-- [ ] C7  Short Put Spread
+- [x] C7  Short Put Spread
 - [ ] D   Screenshots, docs, report
 
 ## Decisions
