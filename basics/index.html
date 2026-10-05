@@ -55,10 +55,16 @@
 <tr><td>$\sigma$</td><td>volatility, annualized</td></tr>
 <tr><td>$r$</td><td>risk-free rate, continuously compounded</td></tr>
 <tr><td>$C$, $P$</td><td>call and put prices</td></tr>
-<tr><td>$C_0$</td><td>premium paid at inception</td></tr>
+<tr><td>$C_0$, $P_0$</td><td>premiums at inception; $C_0(K)$, $P_0(K)$ when the strike must be named</td></tr>
 <tr><td>$N(x)$</td><td>standard normal cumulative distribution function</td></tr>
 <tr><td>$N'(x) = \frac{1}{\sqrt{2\pi}}e^{-x^2/2}$</td><td>standard normal density</td></tr>
 <tr><td>$(x)^+ = \max(x, 0)$</td><td>positive part</td></tr>
+<tr><td>$D_0$</td><td>net premium of a spread: paid by its buyer, received by its seller</td></tr>
+<tr><td>$S_0$</td><td>spot price at purchase</td></tr>
+<tr><td>$K_1 &lt; K_2$</td><td>strikes of a strategy with two strikes, lowest first</td></tr>
+<tr><td>$C(K)$, $P(K)$</td><td>call and put prices at strike $K$</td></tr>
+<tr><td>$d_{1,2}^{(i)}$</td><td>$d_1$ and $d_2$ evaluated at the strike $K_i$</td></tr>
+<tr><td>$X_C(K)$, $X_P(K)$</td><td>the Greek $X$ of one long call or one long put at strike $K$, e.g. $\Delta_C(K_1)$</td></tr>
 </tbody></table></div>
 </section>
 <section id="moneyness">
@@ -114,8 +120,12 @@
 <section id="greeks">
 <h2><span class="n">05</span>The Greeks</h2>
 <p>A Greek is a partial derivative of the value $V$ of a position with respect to one input, all others held fixed. It tells you how the value changes when that input moves. The Greeks of a strategy are the sum of the Greeks of its legs.</p>
+<p>A share of the underlying has delta 1 and every other Greek 0: its value $S$ does not depend on $\sigma$, $t$ or $r$, and it is linear in $S$. A zero-coupon bond paying $B$ at expiry is worth $Be^{-r\tau}$: its only Greeks are theta, $rBe^{-r\tau}$, and rho, $-\tau Be^{-r\tau}$.</p>
 <h3>Map of the Greeks</h3>
 <p>Each cell is the derivative of the row quantity with respect to the column variable. Darker cells are lower-order Greeks.</p>
+<div class="map-frame">
+<div class="map-top"><span>with respect to</span></div>
+<div class="map-left"><span>derivative of</span></div>
 <div class="table-wrap"><table class="map">
 <colgroup><col style="width: 22%"><col style="width: 26%"><col style="width: 26%"><col style="width: 26%"></colgroup>
 <thead><tr><th></th><th>Spot $S$</th><th>Volatility $\sigma$</th><th>Time $t$</th></tr></thead>
@@ -128,6 +138,7 @@
 <tr><th>Volga</th><td><span class="map-d">$\partial\,\text{volga}/\partial S$</span></td><td class="o3"><span class="map-n">Ultima</span><span class="map-d">$\partial\,\text{volga}/\partial \sigma$</span></td><td><span class="map-d">$\partial\,\text{volga}/\partial t$</span></td></tr>
 <tr><th>Charm</th><td class="o3"><span class="map-n">Color</span><span class="map-d">$\partial\,\text{charm}/\partial S$</span></td><td><span class="map-d">$\partial\,\text{charm}/\partial \sigma$</span></td><td class="o3"><span class="map-n">Parmicharma</span><span class="map-d">$\partial\,\text{charm}/\partial t$</span></td></tr>
 </tbody></table></div>
+</div>
 <p class="map-legend"><span class="sw o1"></span>first order · <span class="sw o2"></span>second order · <span class="sw o3"></span>third order · <span class="shown"></span>shown on strategy pages</p>
 <p>Cross derivatives commute, so vanna, charm, veta and color each appear twice.</p>
 <h3>First order</h3>

@@ -292,6 +292,20 @@ tr:target > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 
 /* Map of the Greeks: fills encode the order of the Greek. */
 table.map th, table.map td { vertical-align: top; }
+table.map thead th { height: var(--map-head); }
+/* Brackets: "with respect to" over the three parameter columns, "derivative of" along the
+   body rows, hanging in the left margin so the table keeps the page's left edge. */
+.map-frame { --map-head: 38px; display: grid; grid-template-columns: 36px 1fr; grid-template-rows: 28px auto; margin: 0 0 1em -36px; }
+.map-frame .table-wrap { grid-column: 2; grid-row: 2; margin: 0; }
+.map-top, .map-left { position: relative; border: 1px solid var(--muted); }
+.map-top { grid-column: 2; grid-row: 1; align-self: end; height: 6px; margin: 0 0 6px 22%; border-bottom: 0; }
+.map-left { grid-column: 1; grid-row: 2; justify-self: end; width: 6px; margin: calc(var(--map-head) + 1px) 6px 0 0; border-right: 0; }
+.map-top::after, .map-left::after { content: ''; position: absolute; background: var(--muted); }
+.map-top::after { left: 50%; top: -6px; width: 1px; height: 5px; }
+.map-left::after { top: 50%; left: -6px; width: 5px; height: 1px; }
+.map-top span, .map-left span { position: absolute; font: 11px/1 var(--mono); letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
+.map-top span { left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); }
+.map-left span { top: 50%; right: calc(100% + 8px); writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); }
 table.map td.o1, .map-legend .o1 { background: #C9D6F8; }
 table.map td.o2, .map-legend .o2 { background: #E4EBFC; }
 table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
