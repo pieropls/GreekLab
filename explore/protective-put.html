@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protective Put · GreekLab</title>
+<meta name="description" content="Protective Put: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="protective-put">
+
+<section data-slot="definition">
+<p>A protective put is a long position in the underlying $S$ plus a long put on it, struck at $K$, usually below the spot. You pay the premium $P_0$ today; in exchange, you can sell the shares at $K$ at expiry, however far the stock falls.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = S_T + (K - S_T)^+ = \max(S_T,\,K), \qquad \text{P\&amp;L}_T = \max(S_T,\,K) - S_0 - P_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = S + P = S\,N(d_1) + Ke^{-r\tau}N(-d_2), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one share, worth $S$, and one put, worth $P$, so $V = S + P$. With the put price from the <a href="long-put.html">Long Put</a> page and $1 - N(-d_1) = N(d_1)$:</p>
+<div class="eq">$$V = S + Ke^{-r\tau}N(-d_2) - S\,N(-d_1) = S\,N(d_1) + Ke^{-r\tau}N(-d_2). \qquad\blacksquare$$</div>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>A protective put is a long call plus a bond</summary>
+<p>By put-call parity (see Basics), $C - P = S - Ke^{-r\tau}$, so</p>
+<div class="eq">$$S + P = C + Ke^{-r\tau} .$$</div>
+<p>Owning the share and the put is worth exactly a call struck at $K$ plus a zero-coupon bond paying $K$ at expiry: at expiry both pay $\max(S_T, K)$. The two positions have the same Greeks, except theta and rho, which also carry the bond.</p>
+<p>The payoff $\max(S_T, K)$ is at least $K$ and unbounded above, so at expiry</p>
+<div class="eq">$$\text{Max loss} = S_0 + P_0 - K, \qquad \text{Breakeven} = S_0 + P_0,$$</div>
+<p>and the gain is unlimited.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You own the stock and want to keep its upside while capping the loss over a set horizon: the put is insurance, and $P_0$ is its premium.</li>
+<li><em>Floor</em>: whatever happens, the position is worth at least $K$ at expiry. The maximum loss, $S_0 + P_0 - K$, is known on the day you buy the put.</li>
+<li>The cost is the premium: the stock must rise by $P_0$ before the position breaks even, and if nothing happens the premium decays to zero.</li>
+<li>You are <em>long volatility</em>: the put gains when implied volatility rises, which on equities usually happens as prices fall, so the insurance pays on both counts in a sell-off.</li>
+<li>Strike choice: a put closer to the spot gives a higher floor and costs more; a put further <em>out of the money</em> is cheaper but pays only in a larger fall. Downside strikes trade at higher implied volatility (the skew), so protection is relatively expensive.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Gains when the spot rises; the put cuts the delta as the spot falls toward the floor."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Hedged, the position gains from large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,rKe^{-r\\tau})$",
+    "effect": "Usually loses value as time passes; can gain far below the strike."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K\\tau e^{-r\\tau},\\,0)$",
+    "effect": "Loses when rates rise; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = N(d_1)$$</div>
+<p>Between 0 and 1: the share's delta of 1 plus the put's $N(d_1) - 1$. Well above the strike the position moves almost one for one with the stock; below it, delta falls toward 0 as the floor takes over. As expiry approaches it sharpens into a step: 0 if $S&lt;K$, 1 if $S&gt;K$. Identical to the delta of a long call at the same strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share contributes 1 and the put its delta, $N(d_1) - 1$, so $\;\Delta = 1 + N(d_1) - 1 = N(d_1)$. The put's delta is derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond does not depend on $S$, so $\Delta = \Delta_C = N(d_1)$, the long call's delta.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = \dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Positive: the put gives the position convexity. Delta-hedged, it gains about $\tfrac12\Gamma(\delta S)^2$ on a move in either direction. The exposure peaks around the strike, the floor, not around the purchase price.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no gamma: its first derivative in $S$ is the constant 1, so its higher derivatives vanish. So the protective put's gamma is the put's: $\;\Gamma = \Gamma_P = \dfrac{N'(d_1)}{S\sigma\sqrt{\tau}}$. The put's gamma is derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond has no gamma, so the protective put's gamma is the long call's.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = S\sqrt{\tau}\,N'(d_1)$$</div>
+<p>Positive: the protection is worth more when implied volatility rises. Largest when the spot is near the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no vega: $S$ does not depend on $\sigma$. So the protective put's vega is the put's: $\;\nu = \nu_P = S\sqrt{\tau}\,N'(d_1)$. The put's vega is derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond has no vega, so the protective put's vega is the long call's.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = -\dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(-d_2)$$</div>
+<p>Usually negative: the cost of the insurance, paid day by day. Positive far below the strike, where the put is mostly the present value of the strike, which grows toward $K$ as time passes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no theta: with the spot held fixed, $S$ does not change with $t$. So the protective put's theta is the put's: $\;\Theta = \Theta_P = -\dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(-d_2)$. The put's theta is derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$. The bond's theta is $rKe^{-r\tau}$, so $\Theta = \Theta_C + rKe^{-r\tau} = -\dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(d_2) + rKe^{-r\tau} = -\dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(-d_2)$.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -K\tau\,e^{-r\tau}N(-d_2)$$</div>
+<p>Negative: a higher rate lowers the value of the put held. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no rho: $S$ does not depend on $r$. So the protective put's rho is the put's: $\;\rho = \rho_P = -K\tau\,e^{-r\tau}N(-d_2)$. The put's rho is derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$. The bond's rho is $-K\tau e^{-r\tau}$, so $\rho = \rho_C - K\tau e^{-r\tau} = K\tau e^{-r\tau}N(d_2) - K\tau e^{-r\tau} = -K\tau e^{-r\tau}N(-d_2)$.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = -\dfrac{N'(d_1)\,d_2}{\sigma}$$</div>
+<p>The put's vanna, which is also the call's. Below the strike, a rise in volatility raises the position's delta; above it, a rise in volatility lowers the delta.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no vanna: its delta, 1, does not depend on $\sigma$ or $t$. So the protective put's vanna is the put's: $\;\text{vanna} = \text{vanna}_P = -\dfrac{N'(d_1)\,d_2}{\sigma}$. The put's vanna is derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond has no vanna, so the protective put's vanna is the long call's.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$$</div>
+<p>Positive on both sides of the strike, slightly negative only in a narrow band around $S = Ke^{-r\tau}$: the protection gains more from large volatility moves than vega alone suggests.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no volga: $S$ does not depend on $\sigma$. So the protective put's volga is the put's: $\;\text{volga} = \text{volga}_P = S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma}$. The put's volga is derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond has no volga, so the protective put's volga is the long call's.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = -N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$$</div>
+<p>How the delta drifts overnight with no move in the spot: toward 0 if $S&lt;K$, as the floor becomes more certain, and toward 1 if $S&gt;K$, as the put becomes less likely to be used.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no charm: its delta, 1, does not depend on $\sigma$ or $t$. So the protective put's charm is the put's: $\;\text{charm} = \text{charm}_P = -N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}}$. The put's charm is derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond has no charm, so the protective put's charm is the long call's.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$$</div>
+<p>Typically negative: the long vega shrinks as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no veta: it has no vega. So the protective put's veta is the put's: $\;\text{veta} = \text{veta}_P = S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$. The put's veta is derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond has no veta, so the protective put's veta is the long call's.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = -\dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Positive below the gamma peak, which sits slightly below the strike, and negative above it: gamma grows as the spot approaches the peak from below, then fades above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The protective put is worth $V = S + P$. The share has no speed: its first derivative in $S$ is the constant 1, so its higher derivatives vanish. So the protective put's speed is the put's: $\;\text{speed} = \text{speed}_P = -\dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$. The put's speed is derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page.</p>
+<p><em>Check.</em> By parity, $V = C + Ke^{-r\tau}$, and the bond has no speed, so the protective put's speed is the long call's.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Cost of insurance.</em> Protection bought continuously is expensive: a put rolled every quarter costs its premium four times a year, and most of the time it expires worthless. Desks lower the cost by lowering the strike, shortening the horizon, or selling an upside call against it (the Collar).</li>
+<li><em>Floor at expiry.</em> The floor $K$ holds at expiry. Before expiry the position is worth at least $Ke^{-r\tau}$ (see the Long Put page), slightly less than the floor.</li>
+<li><em>Skew.</em> Downside puts trade at higher implied volatility than at-the-money options, so a single Black-Scholes volatility understates what protection costs in the market.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, the put is $P = Ke^{-r\tau}N(-d_2) - Se^{-q\tau}N(-d_1)$, with $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the protective put's delta becomes $1 - e^{-q\tau}N(-d_1)$. The holder also receives the dividends on the shares.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

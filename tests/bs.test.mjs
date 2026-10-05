@@ -468,6 +468,16 @@ const B2 = {
       volga: 'short', charm: 'long OTM, short ITM', veta: 'long', speed: 'short OTM, long ITM',
     },
   },
+  'protective-put': {
+    legs: [['put', +1, 95]], stock: 1,
+    value: 101.600605, be: [101.6006], loss: 6.6006, gain: Infinity,
+    greeks: [0.746313, 0.032024, 16.012096, -5.326067, -6.742320, -0.901374, 29.877514, 0.232453, -39.729219, -0.002443],
+    twin: { legs: [['call', +1, 95]], bond: 95 },
+    tags: {
+      delta: 'long', gamma: 'long', vega: 'long', theta: 'short, long deep ITM', rho: 'short', vanna: 'long ITM, short OTM',
+      volga: 'long', charm: 'short ITM, long OTM', veta: 'short', speed: 'long ITM, short OTM',
+    },
+  },
 };
 
 section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposure tags', () => {

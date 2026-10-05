@@ -3,7 +3,7 @@
 - [x] A   Map of the Greeks braces, Basics notation
 - [x] B   Engine: stock legs, strike controls, plot centre
 - [x] C1  Covered Call
-- [ ] C2  Protective Put
+- [x] C2  Protective Put
 - [ ] C3  Collar
 - [ ] C4  Long Call Spread
 - [ ] C5  Short Call Spread
