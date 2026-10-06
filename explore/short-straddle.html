@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Straddle · GreekLab</title>
+<meta name="description" content="Short Straddle: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-straddle">
+
+<section data-slot="definition">
+<p>A short straddle sells a call and a put with the same strike $K$, usually at the money, and the same expiry. You receive both premiums, $C_0 + P_0$, and keep them in full if the underlying ends at the strike; you lose if it moves further than the premiums in either direction.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = -\lvert S_T - K\rvert, \qquad \text{P\&amp;L}_T = C_0 + P_0 - \lvert S_T - K\rvert .$$
+</section>
+
+<section data-slot="price">
+$$V = -(C + P) = S\big[1 - 2N(d_1)\big] - Ke^{-r\tau}\big[1 - 2N(d_2)\big],$$
+$$d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The seller receives the long straddle's value today and owes its payoff at expiry, so the position is worth minus the long straddle. Its price is derived on the <a href="long-straddle.html">Long Straddle</a> page.</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Breakevens and the worst case</summary>
+<p>At expiry the position pays $-\lvert S_T - K\rvert$, so</p>
+<div class="eq">$$\text{Max gain} = C_0 + P_0, \qquad \text{Breakevens} = K \pm (C_0 + P_0),$$</div>
+<p>with the maximum gain at $S_T = K$. The loss is unlimited above the strike, and reaches $K - C_0 - P_0$ if the stock goes to zero.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to stay near the strike and implied volatility to fall.</li>
+<li>You are <em>short volatility</em>: the position earns time decay and, delta-hedged, gains when the stock moves less than implied volatility predicted.</li>
+<li>Selling straddles collects the <em>volatility risk premium</em>: implied volatility is on average above the volatility later realized, so the trade earns most of the time.</li>
+<li>The price is an <em>unlimited loss</em> above the strike and a large loss below it: one large move can erase many months of premium.</li>
+<li>Desks sell straddles when implied volatility is high relative to the move they expect, typically right before an event if they expect a smaller move than priced.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Long below the strike, short above it; close to zero at the money."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Hedged, the position loses on large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-rKe^{-r\\tau},\\,+\\infty)$",
+    "effect": "Gains as time passes, fastest at the money."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K\\tau e^{-r\\tau},\\,K\\tau e^{-r\\tau})$",
+    "effect": "Small at the money: the call's and the put's rhos offset."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= -\big[\Delta_C(K) + \Delta_P(K)\big] \\ &amp;= 1 - 2N(d_1) \end{aligned}$$</div>
+<p>Between −1 and 1: slightly negative at the money, 1 far below the strike and −1 far above it. The seller is short the move in either direction.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its delta is minus the long straddle's: $\;\Delta = 1 - 2N(d_1)$. The long straddle's delta is derived on the <a href="greek.html?s=long-straddle&amp;g=delta">Long Straddle Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= -\big[\Gamma_C(K) + \Gamma_P(K)\big] \\ &amp;= -\dfrac{2N'(d_1)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Negative and twice the short call's: delta-hedged, the position loses about $\tfrac12\lvert\Gamma\rvert(\delta S)^2$ on a move in either direction, most at the strike and close to expiry.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its gamma is minus the long straddle's: $\;\Gamma = -\dfrac{2N'(d_1)}{S\sigma\sqrt{\tau}}$. The long straddle's gamma is derived on the <a href="greek.html?s=long-straddle&amp;g=gamma">Long Straddle Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= -\big[\nu_C(K) + \nu_P(K)\big] \\ &amp;= -2S\sqrt{\tau}\,N'(d_1) \end{aligned}$$</div>
+<p>Negative: the position gains when implied volatility falls. Largest at the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its vega is minus the long straddle's: $\;\nu = -2S\sqrt{\tau}\,N'(d_1)$. The long straddle's vega is derived on the <a href="greek.html?s=long-straddle&amp;g=vega">Long Straddle Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= -\big[\Theta_C(K) + \Theta_P(K)\big] \\ &amp;= \dfrac{S\sigma\,N'(d_1)}{\sqrt{\tau}} + rKe^{-r\tau}\big[2N(d_2) - 1\big] \end{aligned}$$</div>
+<p>Positive near the strike: the seller earns the decay of both options. Negative only far below the strike, where the put sold is mostly the present value of $K$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its theta is minus the long straddle's: $\;\Theta = \dfrac{S\sigma\,N'(d_1)}{\sqrt{\tau}} + rKe^{-r\tau}\big[2N(d_2) - 1\big]$. The long straddle's theta is derived on the <a href="greek.html?s=long-straddle&amp;g=theta">Long Straddle Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= -\big[\rho_C(K) + \rho_P(K)\big] \\ &amp;= -K\tau e^{-r\tau}\big[2N(d_2) - 1\big] \end{aligned}$$</div>
+<p>Close to zero at the money, positive below the strike, negative above it. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its rho is minus the long straddle's: $\;\rho = -K\tau e^{-r\tau}\big[2N(d_2) - 1\big]$. The long straddle's rho is derived on the <a href="greek.html?s=long-straddle&amp;g=rho">Long Straddle Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= -\big[\text{vanna}_C(K) + \text{vanna}_P(K)\big] \\ &amp;= \dfrac{2N'(d_1)\,d_2}{\sigma} \end{aligned}$$</div>
+<p>Negative below the strike, positive above it: as for the long straddle, a rise in volatility pulls the delta toward zero on both sides.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its vanna is minus the long straddle's: $\;\text{vanna} = \dfrac{2N'(d_1)\,d_2}{\sigma}$. The long straddle's vanna is derived on the <a href="greek.html?s=long-straddle&amp;g=vanna">Long Straddle Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= -\big[\text{volga}_C(K) + \text{volga}_P(K)\big] \\ &amp;= -\dfrac{2S\sqrt{\tau}\,N'(d_1)\,d_1 d_2}{\sigma} \end{aligned}$$</div>
+<p>Negative on both sides of the strike: large volatility moves hurt the seller more than vega alone suggests. Slightly positive only in a narrow band around $S = Ke^{-r\tau}$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its volga is minus the long straddle's: $\;\text{volga} = -\dfrac{2S\sqrt{\tau}\,N'(d_1)\,d_1 d_2}{\sigma}$. The long straddle's volga is derived on the <a href="greek.html?s=long-straddle&amp;g=volga">Long Straddle Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= -\big[\text{charm}_C(K) + \text{charm}_P(K)\big] \\ &amp;= N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward 1 below the strike and toward −1 above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its charm is minus the long straddle's: $\;\text{charm} = N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{\tau\,\sigma\sqrt{\tau}}$. The long straddle's charm is derived on the <a href="greek.html?s=long-straddle&amp;g=charm">Long Straddle Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= -\big[\text{veta}_C(K) + \text{veta}_P(K)\big] \\ &amp;= -2S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right) \end{aligned}$$</div>
+<p>Typically positive: the short vega shrinks as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its veta is minus the long straddle's: $\;\text{veta} = -2S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$. The long straddle's veta is derived on the <a href="greek.html?s=long-straddle&amp;g=veta">Long Straddle Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= -\big[\text{speed}_C(K) + \text{speed}_P(K)\big] \\ &amp;= \dfrac{2N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right) \end{aligned}$$</div>
+<p>Negative below the gamma peak and positive above it: the short gamma deepens as the spot approaches the strike from below, then fades above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short straddle is worth $V = -(C + P)$, minus the long straddle, so its speed is minus the long straddle's: $\;\text{speed} = \dfrac{2N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$. The long straddle's speed is derived on the <a href="greek.html?s=long-straddle&amp;g=speed">Long Straddle Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Unlimited loss.</em> The loss grows without bound in a rally and can reach $K - C_0 - P_0$ in a crash; a gap on news jumps through any stop. The position requires margin, which rises as the market moves.</li>
+<li><em>Delta hedging.</em> Delta-hedged, the short straddle earns about $\tfrac12\lvert\Gamma\rvert S^2\big(\sigma^2 - \sigma_{\text{realized}}^2\big)\,\delta t$ per period: it wins when the stock moves less than implied volatility predicted, and loses fast when it moves more.</li>
+<li><em>Early assignment.</em> The put sold can be assigned early when deep in the money, even without dividends; the call sold, just before an ex-dividend date.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each option is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[1 - 2N(d_1)\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

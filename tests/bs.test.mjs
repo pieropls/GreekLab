@@ -677,6 +677,8 @@ B3['long-straddle'] = {
   sign: { theta: '− · + far below K', delta: '− below K / + above K' },
 };
 
+B3['short-straddle'] = mirrorOf('long-straddle', B3['long-straddle'], { legs: [['call', -1, 100], ['put', -1, 100]], twin: null, sign: null });
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });
