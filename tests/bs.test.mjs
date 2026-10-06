@@ -690,6 +690,8 @@ B3['long-strangle'] = {
   },
 };
 
+B3['short-strangle'] = mirrorOf('long-strangle', B3['long-strangle'], { legs: [['put', -1, 95], ['call', -1, 105]] });
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });
