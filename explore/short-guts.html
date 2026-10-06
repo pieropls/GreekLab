@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Guts · GreekLab</title>
+<meta name="description" content="Short Guts: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-guts">
+
+<section data-slot="definition">
+<p>A short guts sells a call struck at $K_1$ and a put struck at $K_2 &gt; K_1$, both in the money, with the same expiry. You receive $D_0 = C_0(K_1) + P_0(K_2)$ and owe at least $K_2 - K_1$ at expiry: the short strangle's shape, shifted down.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = -\big[(S_T - K_1)^+ + (K_2 - S_T)^+\big], \qquad \text{P\&amp;L}_T = D_0 - (S_T - K_1)^+ - (K_2 - S_T)^+ .$$
+</section>
+
+<section data-slot="price">
+$$V = -\big[C(K_1) + P(K_2)\big] = S\Big[N\big(-d_1^{(2)}\big) - N\big(d_1^{(1)}\big)\Big] + e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The seller receives the long guts' value today and owes its payoff at expiry, so the position is worth minus the long guts. Its price is derived on the <a href="long-guts.html">Long Guts</a> page.</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Breakevens and the worst case</summary>
+<p>By parity (Long Guts page), the short guts is the short strangle on the same strikes minus a bond paying $K_2 - K_1$. At expiry</p>
+<div class="eq">$$\text{Max gain} = D_0 - (K_2 - K_1), \qquad \text{Breakevens} = K_2 - D_0 \;\text{ and }\; K_1 + D_0,$$</div>
+<p>with the maximum gain anywhere between the strikes, and an unlimited loss above.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to stay between the strikes and implied volatility to fall, like the strangle seller.</li>
+<li><em>The short strangle's risk</em>, with more cash received today and $K_2 - K_1$ owed at expiry for certain.</li>
+<li>Both options sold are in the money, so early assignment is more likely than for the strangle.</li>
+<li>You are <em>short volatility</em>: the position earns time decay and loses on large moves.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Long below the range, short above it; close to zero between the strikes."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Hedged, the position loses on large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-rK_2e^{-r\\tau},\\,+\\infty)$",
+    "effect": "Gains as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K_1\\tau e^{-r\\tau},\\,K_2\\tau e^{-r\\tau})$",
+    "effect": "Positive below the range, negative above it; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= -\big[\Delta_C(K_1) + \Delta_P(K_2)\big] \\ &amp;= 1 - N\big(d_1^{(1)}\big) - N\big(d_1^{(2)}\big) \end{aligned}$$</div>
+<p>Identical to the short strangle's: close to zero between the strikes, 1 far below $K_1$ and −1 far above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its delta is minus the long guts': $\;\Delta = 1 - N\big(d_1^{(1)}\big) - N\big(d_1^{(2)}\big)$. The long guts' delta is derived on the <a href="greek.html?s=long-guts&amp;g=delta">Long Guts Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= -\big[\Gamma_C(K_1) + \Gamma_P(K_2)\big] \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Identical to the short strangle's: negative everywhere, most near each strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its gamma is minus the long guts': $\;\Gamma = -\dfrac{N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}}$. The long guts' gamma is derived on the <a href="greek.html?s=long-guts&amp;g=gamma">Long Guts Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= -\big[\nu_C(K_1) + \nu_P(K_2)\big] \\ &amp;= -S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Identical to the short strangle's: negative, the position gains when implied volatility falls.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its vega is minus the long guts': $\;\nu = -S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big]$. The long guts' vega is derived on the <a href="greek.html?s=long-guts&amp;g=vega">Long Guts Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= -\big[\Theta_C(K_1) + \Theta_P(K_2)\big] \\ &amp;= \dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>The short strangle's theta minus the bond's carry $r(K_2 - K_1)e^{-r\tau}$: positive except far below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its theta is minus the long guts': $\;\Theta = \dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big]$. The long guts' theta is derived on the <a href="greek.html?s=long-guts&amp;g=theta">Long Guts Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= -\big[\rho_C(K_1) + \rho_P(K_2)\big] \\ &amp;= -\tau e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above $K_2$. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its rho is minus the long guts': $\;\rho = -\tau e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big]$. The long guts' rho is derived on the <a href="greek.html?s=long-guts&amp;g=rho">Long Guts Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= -\big[\text{vanna}_C(K_1) + \text{vanna}_P(K_2)\big] \\ &amp;= \dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma} \end{aligned}$$</div>
+<p>Identical to the short strangle's: negative below $K_1$, positive above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its vanna is minus the long guts': $\;\text{vanna} = \dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma}$. The long guts' vanna is derived on the <a href="greek.html?s=long-guts&amp;g=vanna">Long Guts Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= -\big[\text{volga}_C(K_1) + \text{volga}_P(K_2)\big] \\ &amp;= -\dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big] \end{aligned}$$</div>
+<p>Identical to the short strangle's: negative except in narrow bands near each strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its volga is minus the long guts': $\;\text{volga} = -\dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big]$. The long guts' volga is derived on the <a href="greek.html?s=long-guts&amp;g=volga">Long Guts Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= -\big[\text{charm}_C(K_1) + \text{charm}_P(K_2)\big] \\ &amp;= \dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) + N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Identical to the short strangle's: delta moves toward 1 below $K_1$, toward −1 above $K_2$, and toward 0 between the strikes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its charm is minus the long guts': $\;\text{charm} = \dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) + N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The long guts' charm is derived on the <a href="greek.html?s=long-guts&amp;g=charm">Long Guts Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= -\big[\text{veta}_C(K_1) + \text{veta}_P(K_2)\big] \\ &amp;= -S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Identical to the short strangle's: typically positive.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its veta is minus the long guts': $\;\text{veta} = -S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big]$. The long guts' veta is derived on the <a href="greek.html?s=long-guts&amp;g=veta">Long Guts Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= -\big[\text{speed}_C(K_1) + \text{speed}_P(K_2)\big] \\ &amp;= \dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Identical to the short strangle's: negative below $K_1$, positive above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short guts is worth $V = -\big[C(K_1) + P(K_2)\big]$, minus the long guts, so its speed is minus the long guts': $\;\text{speed} = \dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The long guts' speed is derived on the <a href="greek.html?s=long-guts&amp;g=speed">Long Guts Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Unlimited loss.</em> The loss grows without bound in a rally and is large in a crash; the position requires margin.</li>
+<li><em>Early assignment.</em> Both options sold are in the money: the put can be assigned early when deep in the money, even without dividends, and the call just before an ex-dividend date.</li>
+<li><em>Same risk as the short strangle.</em> The two differ by a bond paying $K_2 - K_1$: same Greeks except theta and rho.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each option is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[1 - N(d_1^{(1)}) - N(d_1^{(2)})\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

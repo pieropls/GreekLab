@@ -704,6 +704,8 @@ B3['long-guts'] = {
   },
 };
 
+B3['short-guts'] = mirrorOf('long-guts', B3['long-guts'], { legs: [['call', -1, 95], ['put', -1, 105]], twin: null });
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
   const premium = (slug) => strategyPrice(CATALOGUE.find((x) => x.slug === slug).strategy, 100, 0.2, 0.04, 0);

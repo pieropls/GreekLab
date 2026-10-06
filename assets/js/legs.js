@@ -283,6 +283,7 @@ const LIVE = {
   'long-strangle': { legs: [{ type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.25, qty: 1 }] },
   'short-strangle': { legs: [{ type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }] },
   'long-guts': { legs: [{ type: 'call', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 105, T: 0.25, qty: 1 }] },
+  'short-guts': { legs: [{ type: 'call', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 105, T: 0.25, qty: 1 }] },
 };
 
 const GROUPS = [
