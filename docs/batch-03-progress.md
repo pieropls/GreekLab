@@ -4,7 +4,7 @@
 - [x] C1  Call Ratio Spread
 - [x] C2  Call Backspread
 - [x] C3  Put Ratio Spread
-- [ ] C4  Put Backspread
+- [x] C4  Put Backspread
 - [ ] C5  Long Straddle
 - [ ] C6  Short Straddle
 - [ ] C7  Long Strangle

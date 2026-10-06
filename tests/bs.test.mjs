@@ -661,6 +661,8 @@ B3['put-ratio-spread'] = {
   },
 };
 
+B3['put-backspread'] = mirrorOf('put-ratio-spread', B3['put-ratio-spread'], { legs: [['put', +1, 95, 2], ['put', -1, 105]] });
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });
