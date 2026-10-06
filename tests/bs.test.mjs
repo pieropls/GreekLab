@@ -648,6 +648,19 @@ B3['call-ratio-spread'] = {
 
 B3['call-backspread'] = mirrorOf('call-ratio-spread', B3['call-ratio-spread'], { legs: [['call', -1, 95], ['call', +1, 105, 2]] });
 
+B3['put-ratio-spread'] = {
+  legs: [['put', -1, 95, 2], ['put', +1, 105]],
+  value: 3.144899, be: [88.1449, 101.8551], loss: 88.1449, gain: 6.8551,
+  greeks: [-0.124908, -0.026368, -13.183938, 5.899003, -3.908921, 2.627765, -45.816284, -0.945635, 33.655973, 0.005783],
+  tags: {
+    delta: 'long below K₁, short above K₁', gamma: 'short below K₂, long above K₂', vega: 'short below K₂, long above K₂',
+    theta: 'short far below K₁, long below K₂, short above K₂', rho: 'long below K₁, short above K₁',
+    vanna: 'short below K₁, long K₁ to K₂, short above K₂', volga: 'short below K₁, long above K₂',
+    charm: 'long below K₁, short K₁ to K₂, long above K₂', veta: 'long below K₂, short above K₂',
+    speed: 'short below K₁, long K₁ to K₂, short above K₂',
+  },
+};
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });

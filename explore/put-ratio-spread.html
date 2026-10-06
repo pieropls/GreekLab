@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Put Ratio Spread · GreekLab</title>
+<meta name="description" content="Put Ratio Spread: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="put-ratio-spread">
+
+<section data-slot="definition">
+<p>A put ratio spread buys one put struck at $K_2$ and sells two puts struck at $K_1 &lt; K_2$, with the same expiry. The second put sold finances most or all of the put bought: you pay the net premium $D_0 = P_0(K_2) - 2P_0(K_1)$, often close to zero or a credit. In exchange, the position is short one naked put below $K_1$.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = (K_2 - S_T)^+ - 2(K_1 - S_T)^+, \qquad \text{P\&amp;L}_T = (K_2 - S_T)^+ - 2(K_1 - S_T)^+ - D_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = P(K_2) - 2P(K_1) = e^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - 2K_1N\big(-d_2^{(1)}\big)\Big] - S\Big[N\big(-d_1^{(2)}\big) - 2N\big(-d_1^{(1)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is long one put at $K_2$ and short two puts at $K_1$, so $V = P(K_2) - 2P(K_1)$. With the put price from the <a href="long-put.html">Long Put</a> page, evaluated at each strike:</p>
+<div class="eq">$$V = \Big[K_2e^{-r\tau}N\big(-d_2^{(2)}\big) - S\,N\big(-d_1^{(2)}\big)\Big] - 2\Big[K_1e^{-r\tau}N\big(-d_2^{(1)}\big) - S\,N\big(-d_1^{(1)}\big)\Big],$$</div>
+<p>and grouping the terms in $e^{-r\tau}$ and in $S$ gives the formula. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds and breakevens</summary>
+<p>At expiry the payoff is $0$ above $K_2$, $K_2 - S_T$ between the strikes, and $S_T - (2K_1 - K_2)$ below $K_1$: it peaks at $K_1$ and falls one for one below it. Hence</p>
+<div class="eq">$$\text{Max gain} = K_2 - K_1 - D_0, \qquad \text{Breakevens} = 2K_1 - K_2 + D_0 \;\text{ and }\; K_2 - D_0, \qquad \text{Max loss} = 2K_1 - K_2 + D_0 .$$</div>
+<p>The maximum loss is reached if the stock goes to zero. Above $K_2$ the position loses $D_0$ (or keeps the credit $-D_0$ when $D_0 &lt; 0$, and then has only the lower breakeven).</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to fall moderately, to around $K_1$, and not much further, by expiry.</li>
+<li><em>Cheap or free</em>: the extra put sold pays for the put bought.</li>
+<li><em>Skew</em>: on equities the puts sold at $K_1$ trade at a higher implied volatility than the put bought, so the 1×2 put ratio spread is a common way to sell rich downside volatility with a defined view.</li>
+<li>You are <em>short volatility</em> below $K_2$: short gamma and vega, earning time decay while the spot sits near $K_1$.</li>
+<li>The price is a <em>large loss in a crash</em>: below $2K_1 - K_2 + D_0$ the position loses like a naked short put, up to $2K_1 - K_2 + D_0$, and the losses come when volatility rises.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Long below $K_1$, where the second put sold dominates, short above it."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity below $K_2$, long above it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility below $K_2$, gains above it."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time below $K_2$, loses above it; loses again far below $K_1$."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-K_2\\tau e^{-r\\tau},\\,(2K_1-K_2)\\tau e^{-r\\tau}\\big)$",
+    "effect": "Positive below $K_1$, negative above it."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_P(K_2) - 2\Delta_P(K_1) \\ &amp;= N\big(d_1^{(2)}\big) - 2N\big(d_1^{(1)}\big) + 1 \end{aligned}$$</div>
+<p>Between −1 and 1: negative while the put bought dominates, positive below $K_1$, where the net position is one short put. As expiry approaches it sharpens into steps: 1 below $K_1$, −1 between the strikes, 0 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its delta is the put's at $K_2$ minus twice the put's at $K_1$: $\;\Delta = \Delta_P(K_2) - 2\Delta_P(K_1) = \big(N(d_1^{(2)}) - 1\big) - 2\big(N(d_1^{(1)}) - 1\big) = N\big(d_1^{(2)}\big) - 2N\big(d_1^{(1)}\big) + 1$. The put's delta is derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_P(K_2) - 2\Gamma_P(K_1) \\ &amp;= \dfrac{N'\big(d_1^{(2)}\big) - 2N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Positive above $K_2$, negative below it: the two puts sold outweigh the put bought once the spot falls past the upper strike. Delta-hedged, the position loses on large moves near and below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its gamma is the put's at $K_2$ minus twice the put's at $K_1$: $\;\Gamma = \Gamma_P(K_2) - 2\Gamma_P(K_1) = \dfrac{N'\big(d_1^{(2)}\big) - 2N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}}$. The put's gamma is derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_P(K_2) - 2\nu_P(K_1) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - 2N'\big(d_1^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_2$ and most negative near $K_1$, where the two puts sold carry twice the vega of one: the position gains when implied volatility falls and loses when a sell-off lifts it. Positive only when the spot is well above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its vega is the put's at $K_2$ minus twice the put's at $K_1$: $\;\nu = \nu_P(K_2) - 2\nu_P(K_1) = S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - 2N'\big(d_1^{(1)}\big)\Big]$. The put's vega is derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_P(K_2) - 2\Theta_P(K_1) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - 2N'\big(d_1^{(1)}\big)\Big] + re^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - 2K_1N\big(-d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_2$, largest near $K_1$: the two puts sold decay faster than the one bought. Negative above $K_2$, and again far below $K_1$, where the two puts sold are mostly the present value of their strikes, which grows as time passes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its theta is the put's at $K_2$ minus twice the put's at $K_1$: $\;\Theta = \Theta_P(K_2) - 2\Theta_P(K_1) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - 2N'\big(d_1^{(1)}\big)\Big] + re^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - 2K_1N\big(-d_2^{(1)}\big)\Big]$. The put's theta is derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_P(K_2) - 2\rho_P(K_1) \\ &amp;= -\tau e^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - 2K_1N\big(-d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative above $K_1$, positive below it, where the position is net short one put and a higher rate lowers its value. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its rho is the put's at $K_2$ minus twice the put's at $K_1$: $\;\rho = \rho_P(K_2) - 2\rho_P(K_1) = -\tau e^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - 2K_1N\big(-d_2^{(1)}\big)\Big]$. The put's rho is derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_P(K_2) - 2\text{vanna}_P(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - 2N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma} \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between the strikes: each put's vanna changes sign at its strike, and the two puts sold weigh double.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its vanna is the put's at $K_2$ minus twice the put's at $K_1$: $\;\text{vanna} = \text{vanna}_P(K_2) - 2\text{vanna}_P(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - 2N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma}$. The put's vanna is derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_P(K_2) - 2\text{volga}_P(K_1) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - 2N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above $K_2$: large volatility moves hurt when the spot is near or below the puts sold.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its volga is the put's at $K_2$ minus twice the put's at $K_1$: $\;\text{volga} = \text{volga}_P(K_2) - 2\text{volga}_P(K_1) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - 2N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big]$. The put's volga is derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_P(K_2) - 2\text{charm}_P(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - 2N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward 1 below $K_1$, toward −1 between the strikes, and toward 0 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its charm is the put's at $K_2$ minus twice the put's at $K_1$: $\;\text{charm} = \text{charm}_P(K_2) - 2\text{charm}_P(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - 2N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The put's charm is derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_P(K_2) - 2\text{veta}_P(K_1) \\ &amp;= S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - 2N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_2$, negative above it: the short vega of the two puts sold shrinks with time.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its veta is the put's at $K_2$ minus twice the put's at $K_1$: $\;\text{veta} = \text{veta}_P(K_2) - 2\text{veta}_P(K_1) = S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - 2N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big]$. The put's veta is derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_P(K_2) - 2\text{speed}_P(K_1) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - 2N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between: gamma falls into the trough of the two puts sold just below $K_1$, rises through the strikes to the bought put's peak just below $K_2$, and fades above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The put ratio spread is worth $V = P(K_2) - 2P(K_1)$. Greeks add across legs, so its speed is the put's at $K_2$ minus twice the put's at $K_1$: $\;\text{speed} = \text{speed}_P(K_2) - 2\text{speed}_P(K_1) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - 2N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The put's speed is derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Crash risk.</em> Below $2K_1 - K_2 + D_0$ the position loses like a naked short put, up to $2K_1 - K_2 + D_0$ if the stock goes to zero. Losses come in sell-offs, when implied volatility rises too, so delta and vega mark the position down together.</li>
+<li><em>Early assignment.</em> Deep in the money, the puts sold can be assigned early even without dividends (see the Long Put page); the put bought covers only one of them.</li>
+<li><em>Skew.</em> The seller collects the high implied volatility of the downside strike twice, which is why the trade is often done for a credit on equity indices. That premium pays for crash risk.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each put is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[N(d_1^{(2)}) - 2N(d_1^{(1)}) + 1\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
