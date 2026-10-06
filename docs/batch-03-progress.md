@@ -5,7 +5,7 @@
 - [x] C2  Call Backspread
 - [x] C3  Put Ratio Spread
 - [x] C4  Put Backspread
-- [ ] C5  Long Straddle
+- [x] C5  Long Straddle
 - [ ] C6  Short Straddle
 - [ ] C7  Long Strangle
 - [ ] C8  Short Strangle
@@ -20,5 +20,6 @@
 - C (all): pages are generated verbatim from the spec, as in batch 02 (`[Greek]` lower case in sentences, capitalised in link text; `X` replaced by the Greek's symbol, quantities kept: `2\Delta_C(K_2)`). Short patterns written `$\;X = $ *[explicit form]*` (short straddle, strangle, guts) keep that form: no leg form in the derivation line.
 - C1: the payoff chart missed the call ratio spread's max-gain marker: the maximum is a peak at K₂ = 105, which the spot grid (centred on 100) did not contain, so the expiry line was cut just below the peak. Generic fix in `payoffChart`: the strikes inside the plotted range are added to the grid, so every kink is drawn exactly. Single-strike pages are pixel-identical; the batch-02 two-strike pages change by a pixel or two at their kinks.
 - Tests: the batch-02 per-strategy checks became a shared `checkStrategy` (legs rows take an optional quantity, twins an optional stock leg, and a `mirror` field checks "minus another page" on the grid); batch 03 has its own table `B3`.
+- C5 (straddles): the price slot's "one-strike $d_{1,2}$ line" is a second display, `$$d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}.$$`, the exact expression of the single-option pages' price line. The *[step]* of each derivation is inserted as its own sentence after the explicit form, as the pattern places it.
 
 ## Blocked

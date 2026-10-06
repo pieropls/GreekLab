@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Straddle · GreekLab</title>
+<meta name="description" content="Long Straddle: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-straddle">
+
+<section data-slot="definition">
+<p>A long straddle buys a call and a put with the same strike $K$, usually at the money, and the same expiry. You pay both premiums, $C_0 + P_0$, and gain if the underlying moves far enough in either direction: the position is a bet on the size of the move, not its direction.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = (S_T - K)^+ + (K - S_T)^+ = \lvert S_T - K\rvert, \qquad \text{P\&amp;L}_T = \lvert S_T - K\rvert - C_0 - P_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = C + P = S\big[2N(d_1) - 1\big] + Ke^{-r\tau}\big[1 - 2N(d_2)\big],$$
+$$d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one call and one put at the same strike, so $V = C + P$. With the prices from the <a href="long-call.html">Long Call</a> and <a href="long-put.html">Long Put</a> pages:</p>
+<div class="eq">$$V = S\,N(d_1) - Ke^{-r\tau}N(d_2) + Ke^{-r\tau}N(-d_2) - S\,N(-d_1),$$</div>
+<p>and $N(-x) = 1 - N(x)$ gives the formula. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Breakevens and the move priced in</summary>
+<p>The payoff $\lvert S_T - K\rvert$ is never negative and is zero at the strike, so at expiry</p>
+<div class="eq">$$\text{Max loss} = C_0 + P_0, \qquad \text{Breakevens} = K \pm (C_0 + P_0),$$</div>
+<p>and the gain is unlimited above the strike, up to $K - C_0 - P_0$ below it.</p>
+<p>The price is the market's estimate of the absolute move. With $r = 0$ and $S = K$, $d_{1,2} = \pm\tfrac12\sigma\sqrt{\tau}$ and, by parity, $C = P = S\big[N(\tfrac12\sigma\sqrt{\tau}) - N(-\tfrac12\sigma\sqrt{\tau})\big]$. For small $\sigma\sqrt{\tau}$ this is $S\sigma\sqrt{\tau}\,N'(0) = S\sigma\sqrt{\tau}/\sqrt{2\pi}$, so</p>
+<div class="eq">$$C + P \approx \sqrt{2/\pi}\;S\sigma\sqrt{\tau} \approx 0.8\,S\sigma\sqrt{\tau} .$$</div>
+<p>This is the expected absolute move $\mathbb{E}\lvert S_T - S\rvert$ when $S_T - S$ is normal with standard deviation $S\sigma\sqrt{\tau}$, since $\mathbb{E}\lvert Z\rvert = \sqrt{2/\pi}$ for a standard normal $Z$. With $\sigma = 20\%$ and three months, $0.8 \times 100 \times 0.2 \times 0.5 = 8.0$, close to the price on the plot.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect a large move but do not know its direction: earnings, a central-bank decision, an election, a court ruling.</li>
+<li>You are <em>long volatility</em>: the position gains when implied volatility rises and, delta-hedged, when the stock moves more than implied volatility predicted.</li>
+<li>The price is <em>time decay</em>: if the stock stays near the strike, both premiums decay toward zero, and the loss is largest, $C_0 + P_0$, if it ends exactly at $K$.</li>
+<li>The breakevens, $K \pm (C_0 + P_0)$, are the move the market prices in. The trade is worth doing only when you expect the realized move to exceed it.</li>
+<li><em>Volatility crush</em>: implied volatility usually rises into a scheduled event and collapses right after it, so a straddle bought before an event can lose even if the stock moves, when the move is smaller than priced.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Short below the strike, long above it; close to zero at the money."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Hedged, the position gains from large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,rKe^{-r\\tau})$",
+    "effect": "Loses value as time passes, fastest at the money."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K\\tau e^{-r\\tau},\\,K\\tau e^{-r\\tau})$",
+    "effect": "Small at the money: the call's and the put's rhos offset."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K) + \Delta_P(K) \\ &amp;= 2N(d_1) - 1 \end{aligned}$$</div>
+<p>Between −1 and 1: the call's delta plus the put's. Slightly positive at the money, because $d_1 &gt; 0$ when $S = K$; −1 far below the strike and 1 far above it. As expiry approaches it sharpens into a step at the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its delta is the call's plus the put's: $\;\Delta = \Delta_C(K) + \Delta_P(K) = 2N(d_1) - 1$. $N(d_1) + \big(N(d_1) - 1\big) = 2N(d_1) - 1$. The call's and the put's delta are derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> and <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> pages.</p>
+<p><em>Check.</em> By parity, $V = 2C - S + Ke^{-r\tau}$, so $\Delta = 2N(d_1) - 1$: twice the call's delta, minus the share's.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K) + \Gamma_P(K) \\ &amp;= \dfrac{2N'(d_1)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Positive and twice the call's: the straddle is the most concentrated long-gamma position on its strike. Delta-hedged, it gains about $\tfrac12\Gamma(\delta S)^2$ on a move in either direction; the exposure peaks at the strike and grows as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its gamma is the call's plus the put's: $\;\Gamma = \Gamma_C(K) + \Gamma_P(K) = \dfrac{2N'(d_1)}{S\sigma\sqrt{\tau}}$. The put's gamma equals the call's (Long Put page), so the straddle's is twice the call's. The call's and the put's gamma are derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> and <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> pages.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K) + \nu_P(K) \\ &amp;= 2S\sqrt{\tau}\,N'(d_1) \end{aligned}$$</div>
+<p>Positive and twice the call's: the position gains when implied volatility rises. Largest at the money and for long maturities.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its vega is the call's plus the put's: $\;\nu = \nu_C(K) + \nu_P(K) = 2S\sqrt{\tau}\,N'(d_1)$. The put's vega equals the call's (Long Put page), so the straddle's is twice the call's. The call's and the put's vega are derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> and <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> pages.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K) + \Theta_P(K) \\ &amp;= -\dfrac{S\sigma\,N'(d_1)}{\sqrt{\tau}} - rKe^{-r\tau}\big[2N(d_2) - 1\big] \end{aligned}$$</div>
+<p>Negative near the strike, about twice the decay of one option: the cost of the long gamma. Positive only far below the strike, where the put is mostly the present value of $K$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its theta is the call's plus the put's: $\;\Theta = \Theta_C(K) + \Theta_P(K) = -\dfrac{S\sigma\,N'(d_1)}{\sqrt{\tau}} - rKe^{-r\tau}\big[2N(d_2) - 1\big]$. $\Big[-\dfrac{S\sigma N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(d_2)\Big] + \Big[-\dfrac{S\sigma N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(-d_2)\Big]$, and $N(-d_2) = 1 - N(d_2)$. The call's and the put's theta are derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> and <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> pages.</p>
+<p><em>Check.</em> By parity, $V = 2C - S + Ke^{-r\tau}$; the share has no theta and the bond's is $rKe^{-r\tau}$, so $\Theta = 2\Theta_C + rKe^{-r\tau}$, which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K) + \rho_P(K) \\ &amp;= K\tau e^{-r\tau}\big[2N(d_2) - 1\big] \end{aligned}$$</div>
+<p>The call's positive rho plus the put's negative one: close to zero at the money, negative below the strike, positive above it. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its rho is the call's plus the put's: $\;\rho = \rho_C(K) + \rho_P(K) = K\tau e^{-r\tau}\big[2N(d_2) - 1\big]$. $K\tau e^{-r\tau}N(d_2) - K\tau e^{-r\tau}N(-d_2)$, and $N(-d_2) = 1 - N(d_2)$. The call's and the put's rho are derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> and <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> pages.</p>
+<p><em>Check.</em> By parity, $\rho = 2\rho_C - K\tau e^{-r\tau} = K\tau e^{-r\tau}\big[2N(d_2) - 1\big]$.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K) + \text{vanna}_P(K) \\ &amp;= -\dfrac{2N'(d_1)\,d_2}{\sigma} \end{aligned}$$</div>
+<p>Twice the call's: positive below the strike, negative above it. A rise in volatility pulls the delta toward zero on both sides, so the position becomes less directional when volatility rises.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its vanna is the call's plus the put's: $\;\text{vanna} = \text{vanna}_C(K) + \text{vanna}_P(K) = -\dfrac{2N'(d_1)\,d_2}{\sigma}$. The put's vanna equals the call's (Long Put page), so the straddle's is twice the call's. The call's and the put's vanna are derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> and <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> pages.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K) + \text{volga}_P(K) \\ &amp;= \dfrac{2S\sqrt{\tau}\,N'(d_1)\,d_1 d_2}{\sigma} \end{aligned}$$</div>
+<p>Twice the call's: positive on both sides of the strike, slightly negative only in a narrow band around $S = Ke^{-r\tau}$. Away from the strike, large volatility moves help more than vega alone suggests.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its volga is the call's plus the put's: $\;\text{volga} = \text{volga}_C(K) + \text{volga}_P(K) = \dfrac{2S\sqrt{\tau}\,N'(d_1)\,d_1 d_2}{\sigma}$. The put's volga equals the call's (Long Put page), so the straddle's is twice the call's. The call's and the put's volga are derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> and <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> pages.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K) + \text{charm}_P(K) \\ &amp;= -N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward −1 below the strike and toward 1 above it, so a hedged straddle needs rebalancing even when the stock does not move.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its charm is the call's plus the put's: $\;\text{charm} = \text{charm}_C(K) + \text{charm}_P(K) = -N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{\tau\,\sigma\sqrt{\tau}}$. The put's charm equals the call's (Long Put page), so the straddle's is twice the call's. The call's and the put's charm are derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> and <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> pages.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K) + \text{veta}_P(K) \\ &amp;= 2S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right) \end{aligned}$$</div>
+<p>Typically negative: the long vega shrinks as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its veta is the call's plus the put's: $\;\text{veta} = \text{veta}_C(K) + \text{veta}_P(K) = 2S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right)$. The put's veta equals the call's (Long Put page), so the straddle's is twice the call's. The call's and the put's veta are derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> and <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> pages.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K) + \text{speed}_P(K) \\ &amp;= -\dfrac{2N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right) \end{aligned}$$</div>
+<p>Positive below the gamma peak, which sits slightly below the strike, and negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long straddle is worth $V = C(K) + P(K)$. Greeks add across legs, so its speed is the call's plus the put's: $\;\text{speed} = \text{speed}_C(K) + \text{speed}_P(K) = -\dfrac{2N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right)$. The put's speed equals the call's (Long Put page), so the straddle's is twice the call's. The call's and the put's speed are derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> and <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> pages.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Time decay.</em> The straddle loses most when nothing happens. Desks size it by comparing the move they expect with the breakevens, $K \pm (C_0 + P_0)$, and by the decay they can afford while waiting.</li>
+<li><em>Volatility crush.</em> Around scheduled events, implied volatility is bid up before the date and collapses right after. A straddle held through the event wins only if the realized move beats the move priced in.</li>
+<li><em>Delta hedging.</em> Delta-hedged, the straddle earns about $\tfrac12\Gamma S^2\big(\sigma_{\text{realized}}^2 - \sigma^2\big)\,\delta t$ per period $\delta t$: it gains when the stock moves more than implied volatility predicted, whatever the direction.</li>
+<li><em>Early exercise.</em> Deep in the money, the put can be worth exercising early, even without dividends (see the Long Put page).</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each option is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[2N(d_1) - 1\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

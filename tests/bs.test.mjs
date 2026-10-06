@@ -663,6 +663,20 @@ B3['put-ratio-spread'] = {
 
 B3['put-backspread'] = mirrorOf('put-ratio-spread', B3['put-ratio-spread'], { legs: [['put', +1, 95, 2], ['put', -1, 105]] });
 
+B3['long-straddle'] = {
+  legs: [['call', +1, 100], ['put', +1, 100]],
+  value: 7.975456, be: [92.0245, 107.9755], loss: 7.9755, gain: Infinity,
+  greeks: [0.119235, 0.078896, 39.447933, -15.937097, 0.987021, -0.197240, 1.479297, -0.236688, -77.120709, -0.001972],
+  // D.3: two long calls at K, minus one share, plus a bond paying K.
+  twin: { legs: [['call', +1, 100, 2]], stock: -1, bond: 100 },
+  tags: {
+    delta: 'short below K, long above K', gamma: 'long', vega: 'long', theta: 'short, long far below K',
+    rho: 'short below K, long above K', vanna: 'long below K, short above K', volga: 'long',
+    charm: 'short below K, long above K', veta: 'short', speed: 'long below K, short above K',
+  },
+  sign: { theta: '− · + far below K', delta: '− below K / + above K' },
+};
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });
