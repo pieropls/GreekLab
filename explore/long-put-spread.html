@@ -118,7 +118,7 @@ $$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\
 <p>Negative near $K_2$, where the bought put's decay dominates, positive near and below $K_1$. Time works for the spread once the spot has fallen to the lower strike.</p>
 <details class="derivation"><summary>Derivation</summary>
 <p>The long put spread is worth $V = P(K_2) - P(K_1)$. Greeks add across legs, so its theta is the put's at $K_2$ minus the put's at $K_1$: $\;\Theta = \Theta_P(K_2) - \Theta_P(K_1) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] + re^{-r\tau}\Big[K_2N\big(-d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big]$. The put's theta is derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
-<p><em>Check.</em> By parity, $\Theta$ is the short call spread's plus $r(K_2-K_1)e^{-r\tau}$: $-re^{-r\tau}\big[K_2N(d_2^{(2)}) - K_1N(d_2^{(1)})\big] + r(K_2 - K_1)e^{-r\tau} = re^{-r\tau}\big[K_2N(-d_2^{(2)}) - K_1N(-d_2^{(1)})\big]$.</p>
+<p><em>Check.</em> By parity, $\Theta$ is the short call spread's plus $r(K_2-K_1)e^{-r\tau}$. The decay terms are identical, and the rate terms give $-re^{-r\tau}\big[K_2N(d_2^{(2)}) - K_1N(d_2^{(1)})\big] + r(K_2 - K_1)e^{-r\tau} = re^{-r\tau}\big[K_2N(-d_2^{(2)}) - K_1N(-d_2^{(1)})\big]$.</p>
 </details>
 </article>
 

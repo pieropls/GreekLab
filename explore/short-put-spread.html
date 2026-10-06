@@ -114,7 +114,7 @@ $$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\
 <p>Positive near $K_2$, where the decay of the put sold dominates, negative near and below $K_1$. Time works for the seller while the spot stays at or above the upper strike.</p>
 <details class="derivation"><summary>Derivation</summary>
 <p>The short put spread is worth $V = -\big[P(K_2) - P(K_1)\big]$, minus the long put spread, so its theta is minus the long spread's: $\;\Theta = \Theta_P(K_1) - \Theta_P(K_2) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big]$. The long put spread's theta is derived on the <a href="greek.html?s=long-put-spread&amp;g=theta">Long Put Spread Theta</a> page.</p>
-<p><em>Check.</em> By parity, $\Theta$ is the long call spread's minus $r(K_2-K_1)e^{-r\tau}$: $-re^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(d_2^{(2)}) + K_2 - K_1\big] = re^{-r\tau}\big[K_1N(-d_2^{(1)}) - K_2N(-d_2^{(2)})\big]$.</p>
+<p><em>Check.</em> By parity, $\Theta$ is the long call spread's minus $r(K_2-K_1)e^{-r\tau}$. The decay terms are identical, and the rate terms give $-re^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(d_2^{(2)}) + K_2 - K_1\big] = re^{-r\tau}\big[K_1N(-d_2^{(1)}) - K_2N(-d_2^{(2)})\big]$.</p>
 </details>
 </article>
 

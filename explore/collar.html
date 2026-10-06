@@ -119,7 +119,7 @@ $$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\
 <p>The put's decay is paid and the call's is earned. Theta is negative around the put strike and positive above it, where the call's decay dominates and the bond adds $rK_1e^{-r\tau}$. Far below the put strike it turns positive again, as the put becomes mostly the present value of $K_1$.</p>
 <details class="derivation"><summary>Derivation</summary>
 <p>The collar is worth $V = S + P(K_1) - C(K_2)$, and Greeks add across legs. The share has no theta (see Basics), so $\;\Theta = \Theta_P(K_1) - \Theta_C(K_2) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) - N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) + K_2N\big(d_2^{(2)}\big)\Big]$. The put's and the call's theta are derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> and <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> pages, with $d_1$ and $d_2$ evaluated at each strike.</p>
-<p><em>Check.</em> By parity, $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$, so $\Theta$ is the long call spread's plus $rK_1e^{-r\tau}$: $-re^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(d_2^{(2)})\big] + rK_1e^{-r\tau} = re^{-r\tau}\big[K_1N(-d_2^{(1)}) + K_2N(d_2^{(2)})\big]$.</p>
+<p><em>Check.</em> By parity, $V = C(K_1) - C(K_2) + K_1e^{-r\tau}$, so $\Theta$ is the long call spread's plus $rK_1e^{-r\tau}$. The decay terms are identical, and the rate terms give $-re^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(d_2^{(2)})\big] + rK_1e^{-r\tau} = re^{-r\tau}\big[K_1N(-d_2^{(1)}) + K_2N(d_2^{(2)})\big]$.</p>
 </details>
 </article>
 
