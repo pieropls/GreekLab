@@ -1,7 +1,7 @@
 // Run with: node tests/bs.test.mjs
 // Plain Node, no dependencies. Exits with code 1 on any failure.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
 import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign } from '../assets/js/legs.js';
@@ -621,6 +621,51 @@ section('content contract: GREEKS definitions, Basics rows, one article per Gree
     const keys = [...read(f).matchAll(/<article data-greek="([a-z]+)">/g)].map((m) => m[1]);
     check(`${f}: one article per Greek, in GREEKS order`, keys.join() === GREEKS.map((g) => g.key).join(), keys.join());
   }
+});
+
+// 11. Links (fix 09): every internal href and src of every HTML page, and the section
+// links built in ui.js, resolve to a file, or to a directory with an index.html, relative
+// to the page, so the site works under any subpath (GitHub Pages serves it at /GreekLab/).
+// External http(s), data:, mailto: and same-page #anchors are skipped; links to Greek pages
+// must name a live strategy.
+section('links: internal href and src resolve, relative to the page', () => {
+  const root = new URL('../', import.meta.url);
+  const pages = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(new URL(dir, root))) {
+      if (name.startsWith('.') || name === 'vendor' || name === 'node_modules') continue;
+      const rel = dir + name;
+      if (statSync(new URL(rel, root)).isDirectory()) walk(rel + '/');
+      else if (name.endsWith('.html')) pages.push(rel);
+    }
+  };
+  walk('');
+  const exists = (url) => {
+    if (!existsSync(url)) return false;
+    return !statSync(url).isDirectory() || existsSync(new URL('index.html', url.href.endsWith('/') ? url : url.href + '/'));
+  };
+  const live = new Set(CATALOGUE.filter((e) => e.live).map((e) => e.slug));
+  let n = 0;
+  for (const page of pages) {
+    const html = readFileSync(new URL(page, root), 'utf8');
+    for (const m of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
+      const raw = m[1].replaceAll('&amp;', '&');
+      if (!raw || /^(https?:|data:|mailto:|#)/.test(raw) || raw.includes('${')) continue;
+      check(`${page}: no root-relative link ${raw}`, !raw.startsWith('/'));
+      const url = new URL(raw, new URL(page, root));
+      const target = new URL(url.pathname, url);
+      check(`${page}: ${raw} resolves`, exists(target), target.pathname);
+      const s = url.searchParams.get('s');
+      if (url.pathname.endsWith('/greek.html') && s) check(`${page}: ${raw} names a live strategy`, live.has(s));
+      n++;
+    }
+  }
+  check('links found', n > 100, String(n));
+  // Header links: ui.js builds <ROOT><slug>/ for each section.
+  const ui = readFileSync(new URL('assets/js/ui.js', root), 'utf8');
+  const slugs = [...ui.matchAll(/\['([a-z]+)', '[A-Z][a-z]+'\]/g)].map((m) => m[1]);
+  check('ui.js sections found', slugs.length === 5, slugs.join());
+  for (const slug of slugs) check(`header link ${slug}/ resolves`, existsSync(new URL(`${slug}/index.html`, root)));
 });
 
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);

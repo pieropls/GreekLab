@@ -2,6 +2,8 @@
 
 **The options desk, explained.**
 
+**Live site:** <https://pieropls.github.io/GreekLab/>
+
 GreekLab is an interactive options manual, built as a static HTML site. It explains every option strategy from first principles: what it is, how it is priced, what each Greek does and why, with interactive charts and complete, step-by-step derivations behind expandable boxes.
 
 | # | Section | What it covers | Status |
@@ -22,7 +24,11 @@ No build step, no dependencies. From the repo root:
 python3 -m http.server 8000
 ```
 
-then open <http://localhost:8000> (ES modules do not load from `file://`, so a local server is required). Check pages at 1440px.
+then open `http://localhost:8000` in your browser (ES modules do not load from `file://`, so a local server is required). The link works only while the server above is running on your machine; to browse without it, use the live site. Check pages at 1440px.
+
+## Publish
+
+The site is served by GitHub Pages from `main` (root). Every push to `main` updates it within a minute or two.
 
 ## Test
 
@@ -35,6 +41,7 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 - **Math:** the normal cdf to 1e-14; reference values; desk units; all ten closed-form Greeks (calls and puts) against central finite differences on a grid of spot, maturity and volatility; put-call parity; the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$; the Black-Scholes PDE; no-arbitrage bounds; expiry limits.
 - **Strategies:** aggregation over legs and stock, strikes re-set per distinct strike, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers; per live strategy of batch 02, its value, markers, Greeks at S = 100 and parity twin.
 - **Content:** the catalogue data; Basics rows agree with `GREEKS`; every live strategy file and the template have one `<article>` per Greek, in order.
+- **Links:** every internal `href` and `src` of every page, and the header's section links, resolve relative to the page (so the site works under the Pages subpath).
 
 ## Structure
 
