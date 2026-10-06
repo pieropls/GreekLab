@@ -9,7 +9,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | # | Section | What it covers | Status |
 |---|---|---|---|
 | 00 | Basics | Conventions, notation and the Greeks, in one place. Start here. | live |
-| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue (45 strategies); single options, options with stock and vertical spreads live (11) |
+| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue (45 strategies); single options, options with stock, vertical spreads, ratio spreads and backspreads, straddles and strangles live (21) |
 | 02 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
 | 03 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
 | 04 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
@@ -39,7 +39,7 @@ node tests/bs.test.mjs
 Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 - **Math:** the normal cdf to 1e-14; reference values; desk units; all ten closed-form Greeks (calls and puts) against central finite differences on a grid of spot, maturity and volatility; put-call parity; the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$; the Black-Scholes PDE; no-arbitrage bounds; expiry limits.
-- **Strategies:** aggregation over legs and stock, strikes re-set per distinct strike, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers; per live strategy of batch 02, its value, markers, Greeks at S = 100 and parity twin.
+- **Strategies:** aggregation over legs and stock, strikes re-set per distinct strike, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers; per live strategy of batches 02 and 03, its value, markers, Greeks at S = 100, parity twin or mirror.
 - **Content:** the catalogue data; Basics rows agree with `GREEKS`; every live strategy file and the template have one `<article>` per Greek, in order.
 - **Links:** every internal `href` and `src` of every page, and the header's section links, resolve relative to the page (so the site works under the Pages subpath).
 

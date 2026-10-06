@@ -14,7 +14,7 @@ const LIVE = {
 };
 ```
 
-- `legs`: `type` is `call` or `put`; `side` is `+1` (bought) or `-1` (sold); `qty` is the number of options. Write them at the reference strikes (around 100) and maturity `T = 0.25`.
+- `legs`: `type` is `call` or `put`; `side` is `+1` (bought) or `-1` (sold); `qty` is the number of options (2 for the leg sold twice in a 1×2 ratio spread). Several legs may share a strike (a straddle). Write them at the reference strikes (around 100) and maturity `T = 0.25`.
 - `stock` (optional): the number of shares held. A share adds 1 to delta and nothing to the other Greeks; price, payoff, breakevens, max loss and max gain include it.
 - `CATALOGUE` entries expose `strategy`, `{ name, legs, stock? }` (or `null` when not live). Every consumer (strategy page, Greek pages, tiles, catalogue sparkline, tests) uses `entry.strategy` and never rebuilds it from the legs.
 
@@ -58,7 +58,7 @@ Content only: no headings, wrappers or scripts inside the slots.
 - **Greek pages:** `explore/greek.html?s=<slug>&g=<key>` for all ten Greeks: title, exposure tags, definition chip (links to Basics), closed form with its derivation, chart with controls, navigation. Parameters persist in the URL.
 - **Strike controls:** one slider per distinct strike of the reference legs, defaulting to the reference strikes, range 40 to 200, step 1: `K` for one strike, `K₁` and `K₂` (lower strike, upper strike) for two. Order is kept: moving `K₁` onto or above `K₂` pushes `K₂` to `K₁ + 1`, and the reverse. `withParams(strategy, Ks, T)` gives each leg the value of `Ks` at the index of its reference strike and scales maturities by `T / T₀`. Greek-page URL parameters: `K` (one strike) or `K1`, `K2`, then `sigma`, `r`, `m`. The payoff plot's `S₀` slider is independent of the strikes (default 100).
 - **Plot centre:** m is the midpoint of the lowest and the highest strike (the strike itself for one strike). Payoff plot on `spotGrid(m, 0.5m)`, Greek charts on `spotGrid(m, 0.4m)`; tiles and the exposure classifier on `spotGrid(m, 0.4m)` at the reference legs (not the slider values).
-- **Marker labels:** strike labels sit at the bottom, left of their line (with several strikes, the highest one's right of it); breakeven labels at the top. Where a curve or a max-loss/max-gain line would cross a label, the payoff plot's y-range widens until it clears.
+- **Marker labels:** strike labels sit at the bottom, left of their line (with several strikes, the highest one's right of it); breakeven labels at the top. Every marker label has a halo in the page colour, so no line runs through text. Where a curve or a max-loss/max-gain line would cross a label, the payoff plot's y-range widens until it clears. The payoff grid includes the strikes, so a peak at a strike (a ratio spread's max gain) is drawn and marked exactly.
 - **Exposure tags and Sign column:** one classifier (`exposureTags` and `exposureSign` in `legs.js`):
   1. Evaluate the Greek over the plotted spot grid (0.6m to 1.4m) at the reference legs and the default parameters (σ = 20%, r = 4%), for the 3M and 1W maturities.
   2. Split the grid into zones at the strikes.
@@ -66,7 +66,7 @@ Content only: no headings, wrappers or scripts inside the slots.
   4. Where one maturity is mixed, use the other maturity's sign.
   5. An outer zone (below the lowest strike or above the highest) mixed at both maturities is split at the outermost zero crossing of its 3M curve: the part next to the strike keeps the zone name, the far part is `deep ITM` / `deep OTM` (strike zones: `far below K₁` / `far above Kₙ`). Each part is classified again; a part, or a middle zone, still mixed gets no tag.
   6. Merge adjacent zones with the same sign.
-  7. Wording: one sign everywhere gives `long` or `short`. If every part except the deep one shares one sign, that sign as a plain tag plus the deep part as an exception (`short`, `long deep ITM`). Otherwise one tag per zone, in increasing spot: desk moneyness when the strategy has one option leg, with or without stock (the option's moneyness; call: below K is `OTM`, above K is `ITM`; put: the reverse), strike zones otherwise (`below K₁`, `K₁ to K₂`, `above K₂`).
+  7. Wording: one sign everywhere gives `long` or `short`. If every part except the deep one shares one sign, that sign as a plain tag plus the deep part as an exception (`short`, `long deep ITM`). Otherwise one tag per zone, in increasing spot: desk moneyness when the strategy has one option leg, with or without stock (the option's moneyness; call: below K is `OTM`, above K is `ITM`; put: the reverse), strike zones otherwise (`below K₁`, `K₁ to K₂`, `above K₂`; with several legs on one strike, as in a straddle, `below K` and `above K`).
   8. Sign column: `+` or `−` when constant; a plain sign with its deep exception (`− · + deep ITM`); otherwise the zones (`+ OTM / − ITM`, `+ below K₁ / − above K₂`).
 
 ## 5. Writing conventions
@@ -86,11 +86,12 @@ Content only: no headings, wrappers or scripts inside the slots.
 
 - Put pages derive delta, theta and rho in full, since they differ from the call; vega is derived directly as a check, although it equals the call's. The Greeks identical to the call's are derived from put-call parity.
 
-### Two strikes
+### Several legs
 
 - Notation (Basics): $K_1 < K_2$, $C(K)$ and $P(K)$, $C_0(K)$ and $P_0(K)$, the net premium $D_0$, $d_{1,2}^{(i)}$ at the strike $K_i$, and $X_C(K)$, $X_P(K)$ for the Greek $X$ of one long call or put at $K$.
 - Price slot: the price, then a second display line `$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$`
-- Formula slots: a two-line `aligned` display, line 1 the leg form, line 2 the explicit form. Second-order Greeks are named in the leg form (`\text{vanna}_C(K_1)`); the subscripts $C$ and $P$ name a leg, so they are allowed. One-strike slots stay one line.
+- Formula slots: a two-line `aligned` display, line 1 the leg form, line 2 the explicit form, on every page with more than one option leg, including legs on one strike (straddle: $X_C(K) + X_P(K)$, with $d_1$, $d_2$ unindexed). Quantities appear in the leg form: $X_C(K_1) - 2X_C(K_2)$. Second-order Greeks are named in the leg form (`\text{vanna}_C(K_1)`); the subscripts $C$ and $P$ name a leg, so they are allowed. Pages with one option leg (single options, covered call, protective put) stay one line.
+- Price slot with one strike and several legs (straddle): the price, then the single-option pages' $d_{1,2}$ expression as a second display line.
 
 ```latex
 $$\begin{aligned} \Delta &= \Delta_C(K_1) - \Delta_C(K_2) \\ &= N\big(d_1^{(1)}\big) - N\big(d_1^{(2)}\big) \end{aligned}$$
@@ -104,12 +105,13 @@ $$\begin{aligned} \Delta &= \Delta_C(K_1) - \Delta_C(K_2) \\ &= N\big(d_1^{(1)}\
 
 ## 6. Tests to add (`tests/bs.test.mjs`)
 
-Add an entry to the `B2` table (section 9f), at $S = S_0 = 100$, $\tau = 0.25$, $\sigma = 0.2$, $r = 0.04$; the loop checks it automatically:
+Add an entry to the current batch's table (`B2`, `B3`, …; each entry runs through `checkStrategy`), at $S = S_0 = 100$, $\tau = 0.25$, $\sigma = 0.2$, $r = 0.04$:
 
-- **Legs:** the strategy object, as in `LIVE`.
+- **Legs:** the strategy object, as in `LIVE` (rows `[type, side, K, qty = 1]`, plus `stock`).
 - **Value and markers:** the value at inception, the breakevens, the max loss and the max gain (`Infinity` when unlimited).
 - **Greeks:** the ten Greeks at $S = 100$ in raw units (per unit of spot, $\sigma$, year, $r$), in `GREEKS` order.
-- **Parity twin** (if any): its legs and the bond $B$; checked on the test grid to 1e-12 for the value and all ten Greeks.
+- **Parity twin** (if any): its legs (and stock) and the bond $B$; checked on the test grid to 1e-12 for the value and all ten Greeks.
+- **Mirror** (if the page is minus another live page, such as a short position or a backspread): `mirror: '<slug>'`, checked on the grid; `mirrorOf` builds such an entry from its counterpart.
 - **Exposure tags:** the expected tags for all ten Greeks, and the Sign cells where zones split.
 - **Formulas:** any new formula in `bs.js` with reference values and finite differences.
 - **Content contract** (automatic): every live strategy file has exactly one `<article>` per Greek, in `GREEKS` order.

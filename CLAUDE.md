@@ -39,13 +39,14 @@
   toggle out of the flow, 12px from right and bottom; derivation below a 1px divider,
   left-aligned. No derivation: formula only.
 - Exposure tags: "long"/"short"; if the sign changes, one tag per zone in increasing spot,
-  ITM/OTM for single-option strategies, strike zones (below K₁, K₁ to K₂, above K₂)
-  otherwise. Classifier in legs.js (reference legs), never authored: area share above 1%
+  ITM/OTM for single-option strategies, strike zones (below K₁, K₁ to K₂, above K₂; below K /
+  above K for several legs on one strike) otherwise. Classifier in legs.js (reference legs), never authored: area share above 1%
   per zone, 3M and 1W; mixed at one maturity takes the other's sign; an outer zone mixed at
   both splits at the 3M zero crossing (deep ITM/OTM, far below/above): 'long deep ITM'.
 
 ## Charts
-- Custom D3 SVG; no chart background or border; gridlines and axes in --line.
+- Custom D3 SVG; no chart background or border; gridlines and axes in --line. Marker
+  labels have a halo in the page colour: no line runs through text.
 - Axis titles: y = Greek symbol or name (P&L on payoffs), x = S (S_T on payoffs); never
   over a tick label.
 - One control row everywhere: chips, then sliders (min 160px, 32px gap, 2px #D2D2CC).

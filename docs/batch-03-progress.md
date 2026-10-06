@@ -11,7 +11,7 @@
 - [x] C8  Short Strangle
 - [x] C9  Long Guts
 - [x] C10 Short Guts
-- [ ] D   Screenshots, docs, report
+- [x] D   Screenshots, docs, report
 
 ## Decisions
 
