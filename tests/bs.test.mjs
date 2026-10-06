@@ -692,8 +692,22 @@ B3['long-strangle'] = {
 
 B3['short-strangle'] = mirrorOf('long-strangle', B3['long-strangle'], { legs: [['put', -1, 95], ['call', -1, 105]] });
 
+B3['long-guts'] = {
+  legs: [['call', +1, 95], ['put', +1, 105]],
+  value: 13.891980, be: [91.1080, 108.8920], loss: 3.8920, gain: Infinity,
+  greeks: [0.114032, 0.069705, 34.852349, -13.841388, -0.622197, -0.076356, 43.816257, -0.248276, -85.531684, -0.001547],
+  twin: { legs: [['put', +1, 95], ['call', +1, 105]], bond: 10 },
+  tags: {
+    delta: 'short below K₁, long above K₂', gamma: 'long', vega: 'long', theta: 'short, long far below K₁',
+    rho: 'short below K₁, long above K₂', vanna: 'long below K₁, short above K₂', volga: 'long',
+    charm: 'short below K₁, long above K₂', veta: 'short', speed: 'long below K₁, short above K₂',
+  },
+};
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
+  const premium = (slug) => strategyPrice(CATALOGUE.find((x) => x.slug === slug).strategy, 100, 0.2, 0.04, 0);
+  near('long guts − long strangle = 10 e^{-0.01}', premium('long-guts') - premium('long-strangle'), 10 * Math.exp(-0.01), 1e-12);
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Guts · GreekLab</title>
+<meta name="description" content="Long Guts: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-guts">
+
+<section data-slot="definition">
+<p>A long guts buys a call struck at $K_1$ and a put struck at $K_2 &gt; K_1$, both in the money, with the same expiry. You pay $D_0 = C_0(K_1) + P_0(K_2)$, exactly $(K_2 - K_1)e^{-r\tau}$ more than for the strangle on the same strikes, and receive at least $K_2 - K_1$ at expiry: the strangle's shape, shifted up.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = (S_T - K_1)^+ + (K_2 - S_T)^+, \qquad \text{P\&amp;L}_T = (S_T - K_1)^+ + (K_2 - S_T)^+ - D_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = C(K_1) + P(K_2) = S\Big[N\big(d_1^{(1)}\big) - N\big(-d_1^{(2)}\big)\Big] - e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one call at $K_1$ and one put at $K_2$, so $V = C(K_1) + P(K_2)$. With the prices from the <a href="long-call.html">Long Call</a> and <a href="long-put.html">Long Put</a> pages, each evaluated at its own strike:</p>
+<div class="eq">$$V = S\,N\big(d_1^{(1)}\big) - K_1e^{-r\tau}N\big(d_2^{(1)}\big) + K_2e^{-r\tau}N\big(-d_2^{(2)}\big) - S\,N\big(-d_1^{(2)}\big),$$</div>
+<p>and grouping the terms in $S$ and in $e^{-r\tau}$ gives the formula. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>The guts is a strangle plus a bond</summary>
+<p>By put-call parity at each strike, $C(K_1) = P(K_1) + S - K_1e^{-r\tau}$ and $P(K_2) = C(K_2) - S + K_2e^{-r\tau}$, so</p>
+<div class="eq">$$C(K_1) + P(K_2) = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau} .$$</div>
+<p>The long guts is the long strangle on the same strikes plus a zero-coupon bond paying $K_2 - K_1$: the same Greeks, except theta and rho.</p>
+<p>At expiry the payoff is $K_2 - S_T$ below $K_1$, $K_2 - K_1$ between the strikes, and $S_T - K_1$ above $K_2$. Hence</p>
+<div class="eq">$$\text{Max loss} = D_0 - (K_2 - K_1), \qquad \text{Breakevens} = K_2 - D_0 \;\text{ and }\; K_1 + D_0,$$</div>
+<p>and the gain is unlimited above.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect a large move in either direction, like the strangle buyer.</li>
+<li><em>The strangle's risk, with more cash</em>: by parity the guts is the strangle plus a bond, so every Greek except theta and rho is the strangle's. It costs $(K_2 - K_1)e^{-r\tau}$ more today and pays $K_2 - K_1$ more at expiry.</li>
+<li>The maximum loss is slightly smaller than the strangle's premium, because the extra cash paid today comes back with interest; the plot ignores the financing of premiums (see Basics).</li>
+<li>Traded when the in-the-money options are the more liquid or the better priced of the pair. On listed markets that is rare, which is why the strangle is far more common.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Short below the range, long above it; close to zero between the strikes."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Hedged, the position gains from large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,rK_2e^{-r\\tau})$",
+    "effect": "Loses value as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K_2\\tau e^{-r\\tau},\\,K_1\\tau e^{-r\\tau})$",
+    "effect": "Negative below the range, positive above it; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K_1) + \Delta_P(K_2) \\ &amp;= N\big(d_1^{(1)}\big) + N\big(d_1^{(2)}\big) - 1 \end{aligned}$$</div>
+<p>Identical to the long strangle's: close to zero between the strikes, −1 far below $K_1$ and 1 far above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its delta is the call's at $K_1$ plus the put's at $K_2$: $\;\Delta = \Delta_C(K_1) + \Delta_P(K_2) = N(d_1^{(1)}) + \big(N(d_1^{(2)}) - 1\big) = N\big(d_1^{(1)}\big) + N\big(d_1^{(2)}\big) - 1$. The call's and the put's delta are derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> and <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no delta, so the long guts' delta is the <a href="greek.html?s=long-strangle&amp;g=delta">long strangle's</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K_1) + \Gamma_P(K_2) \\ &amp;= \dfrac{N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Identical to the long strangle's: positive everywhere, with a peak near each strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its gamma is the call's at $K_1$ plus the put's at $K_2$: $\;\Gamma = \Gamma_C(K_1) + \Gamma_P(K_2) = \dfrac{N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}}$. The call's and the put's gamma are derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> and <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no gamma, so the long guts' gamma is the <a href="greek.html?s=long-strangle&amp;g=gamma">long strangle's</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K_1) + \nu_P(K_2) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Identical to the long strangle's: positive, the position gains when implied volatility rises.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its vega is the call's at $K_1$ plus the put's at $K_2$: $\;\nu = \nu_C(K_1) + \nu_P(K_2) = S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big]$. The call's and the put's vega are derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> and <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no vega, so the long guts' vega is the <a href="greek.html?s=long-strangle&amp;g=vega">long strangle's</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K_1) + \Theta_P(K_2) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] - re^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>The long strangle's theta plus $r(K_2 - K_1)e^{-r\tau}$, the bond's carry: negative except far below $K_1$, where the put is mostly the present value of $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its theta is the call's at $K_1$ plus the put's at $K_2$: $\;\Theta = \Theta_C(K_1) + \Theta_P(K_2) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] - re^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big]$. The call's and the put's theta are derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> and <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $\Theta$ is the long strangle's plus $r(K_2 - K_1)e^{-r\tau}$. The decay terms are identical, and the rate terms give $re^{-r\tau}\big[K_1N(-d_2^{(1)}) - K_2N(d_2^{(2)}) + K_2 - K_1\big] = -re^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(-d_2^{(2)})\big]$.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K_1) + \rho_P(K_2) \\ &amp;= \tau e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>The long strangle's rho minus $(K_2 - K_1)\tau e^{-r\tau}$: negative below $K_1$, where the put dominates, positive above $K_2$. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its rho is the call's at $K_1$ plus the put's at $K_2$: $\;\rho = \rho_C(K_1) + \rho_P(K_2) = \tau e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - K_2N\big(-d_2^{(2)}\big)\Big]$. The call's and the put's rho are derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> and <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $\rho$ is the long strangle's minus $(K_2 - K_1)\tau e^{-r\tau}$: $\tau e^{-r\tau}\big[K_2N(d_2^{(2)}) - K_1N(-d_2^{(1)}) - K_2 + K_1\big] = \tau e^{-r\tau}\big[K_1N(d_2^{(1)}) - K_2N(-d_2^{(2)})\big]$.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K_1) + \text{vanna}_P(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma} \end{aligned}$$</div>
+<p>Identical to the long strangle's: positive below $K_1$, negative above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its vanna is the call's at $K_1$ plus the put's at $K_2$: $\;\text{vanna} = \text{vanna}_C(K_1) + \text{vanna}_P(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma}$. The call's and the put's vanna are derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> and <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no vanna, so the long guts' vanna is the <a href="greek.html?s=long-strangle&amp;g=vanna">long strangle's</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K_1) + \text{volga}_P(K_2) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big] \end{aligned}$$</div>
+<p>Identical to the long strangle's: positive except in narrow bands near each strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its volga is the call's at $K_1$ plus the put's at $K_2$: $\;\text{volga} = \text{volga}_C(K_1) + \text{volga}_P(K_2) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big]$. The call's and the put's volga are derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> and <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no volga, so the long guts' volga is the <a href="greek.html?s=long-strangle&amp;g=volga">long strangle's</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K_1) + \text{charm}_P(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) + N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Identical to the long strangle's: delta moves toward −1 below $K_1$, toward 1 above $K_2$, and toward 0 between the strikes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its charm is the call's at $K_1$ plus the put's at $K_2$: $\;\text{charm} = \text{charm}_C(K_1) + \text{charm}_P(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) + N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The call's and the put's charm are derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> and <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no charm, so the long guts' charm is the <a href="greek.html?s=long-strangle&amp;g=charm">long strangle's</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K_1) + \text{veta}_P(K_2) \\ &amp;= S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Identical to the long strangle's: typically negative.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its veta is the call's at $K_1$ plus the put's at $K_2$: $\;\text{veta} = \text{veta}_C(K_1) + \text{veta}_P(K_2) = S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big]$. The call's and the put's veta are derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> and <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no veta, so the long guts' veta is the <a href="greek.html?s=long-strangle&amp;g=veta">long strangle's</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K_1) + \text{speed}_P(K_2) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Identical to the long strangle's: positive below $K_1$, negative above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long guts is worth $V = C(K_1) + P(K_2)$. Greeks add across legs, so its speed is the call's at $K_1$ plus the put's at $K_2$: $\;\text{speed} = \text{speed}_C(K_1) + \text{speed}_P(K_2) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The call's and the put's speed are derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> and <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+<p><em>Check.</em> By parity, $V = P(K_1) + C(K_2) + (K_2 - K_1)e^{-r\tau}$, and the bond has no speed, so the long guts' speed is the <a href="greek.html?s=long-strangle&amp;g=speed">long strangle's</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Same risk, more cash.</em> The guts and the strangle on the same strikes differ by a bond: same Greeks except theta and rho, same P&amp;L up to the interest on $K_2 - K_1$.</li>
+<li><em>Early exercise.</em> Both options are in the money: the put can be worth exercising early when deep in the money (see the Long Put page); the call, only just before an ex-dividend date.</li>
+<li><em>Liquidity.</em> In-the-money options usually trade with wider bid-ask spreads than out-of-the-money ones, which makes the guts more expensive to trade than the strangle.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each option is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[N(d_1^{(1)}) + N(d_1^{(2)}) - 1\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

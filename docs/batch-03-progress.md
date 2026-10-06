@@ -9,7 +9,7 @@
 - [x] C6  Short Straddle
 - [x] C7  Long Strangle
 - [x] C8  Short Strangle
-- [ ] C9  Long Guts
+- [x] C9  Long Guts
 - [ ] C10 Short Guts
 - [ ] D   Screenshots, docs, report
 
