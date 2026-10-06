@@ -446,7 +446,10 @@ export function payoffChart(mount, { strategy }) {
     const premium = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
     const t = state.days / DAYS_PER_YEAR;
     const m = centreOf(strat);
-    const xs = spotGrid(m, 0.5 * m);
+    // The grid plus every strike inside it: the expiry P&L is drawn exactly at its kinks, so a
+    // peak at a strike (a ratio spread's max gain) is neither cut off nor missed by the markers.
+    const grid = spotGrid(m, 0.5 * m);
+    const xs = [...new Set([...grid, ...strikesOf(strat).filter((k) => k > grid[0] && k < grid.at(-1))])].sort((a, b) => a - b);
     const expiry = xs.map((S) => [S, payoffAtExpiry(strat, S) - premium]);
     // Fixed y-range for given parameters, so the convergence reads clearly.
     const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - premium);

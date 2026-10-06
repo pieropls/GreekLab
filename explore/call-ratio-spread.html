@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Ratio Spread · GreekLab</title>
+<meta name="description" content="Call Ratio Spread: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="call-ratio-spread">
+
+<section data-slot="definition">
+<p>A call ratio spread buys one call struck at $K_1$ and sells two calls struck at $K_2 &gt; K_1$, with the same expiry. The second call sold finances most or all of the call bought: you pay the net premium $D_0 = C_0(K_1) - 2C_0(K_2)$, often close to zero or a credit. In exchange, the position is short one naked call above $K_2$.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = (S_T - K_1)^+ - 2(S_T - K_2)^+, \qquad \text{P\&amp;L}_T = (S_T - K_1)^+ - 2(S_T - K_2)^+ - D_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = C(K_1) - 2C(K_2) = S\Big[N\big(d_1^{(1)}\big) - 2N\big(d_1^{(2)}\big)\Big] - e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - 2K_2N\big(d_2^{(2)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is long one call at $K_1$ and short two calls at $K_2$, so $V = C(K_1) - 2C(K_2)$. With the call price from the <a href="long-call.html">Long Call</a> page, evaluated at each strike:</p>
+<div class="eq">$$V = \Big[S\,N\big(d_1^{(1)}\big) - K_1e^{-r\tau}N\big(d_2^{(1)}\big)\Big] - 2\Big[S\,N\big(d_1^{(2)}\big) - K_2e^{-r\tau}N\big(d_2^{(2)}\big)\Big],$$</div>
+<p>and grouping the terms in $S$ and in $e^{-r\tau}$ gives the formula. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds and breakevens</summary>
+<p>At expiry the payoff is $0$ below $K_1$, $S_T - K_1$ between the strikes, and $2K_2 - K_1 - S_T$ above $K_2$: it peaks at $K_2$ and falls one for one above it. Hence</p>
+<div class="eq">$$\text{Max gain} = K_2 - K_1 - D_0, \qquad \text{Breakevens} = K_1 + D_0 \;\text{ and }\; 2K_2 - K_1 - D_0 .$$</div>
+<p>Below $K_1$ the position loses $D_0$ (or keeps the credit $-D_0$ when $D_0 &lt; 0$, and then has only the upper breakeven). Above $2K_2 - K_1 - D_0$ the loss is unlimited: unlike the call spread, the risk is above the strikes.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to rise moderately, to around $K_2$, and not much further, by expiry.</li>
+<li><em>Cheap or free</em>: the extra call sold pays for the call bought. The best outcome, $K_2 - K_1 - D_0$ at $K_2$, costs little or nothing upfront.</li>
+<li>You are <em>short volatility</em> above $K_1$: short gamma and vega, earning time decay while the spot sits near $K_2$.</li>
+<li>The price is the <em>unlimited loss</em> above $2K_2 - K_1 - D_0$: one call is naked, so a sharp rally loses like a short call, and the position needs margin.</li>
+<li>It is most attractive when out-of-the-money calls trade at high implied volatility, as in markets with an upward skew. On equity indices, where upside calls are cheap, the put ratio spread is the more common trade.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Long below $K_2$, short above it, where the second call sold dominates."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity below $K_1$, short above it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains from rising volatility below $K_1$, loses above it."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses value with time below $K_1$, gains above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-(2K_2-K_1)\\tau e^{-r\\tau},\\,K_1\\tau e^{-r\\tau}\\big)$",
+    "effect": "Positive below $K_2$, negative above it, where the net short call dominates."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K_1) - 2\Delta_C(K_2) \\ &amp;= N\big(d_1^{(1)}\big) - 2N\big(d_1^{(2)}\big) \end{aligned}$$</div>
+<p>Between −1 and 1: positive while the call bought dominates, negative above $K_2$, where the net position is one short call. As expiry approaches it sharpens into steps: 0 below $K_1$, 1 between the strikes, −1 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its delta is the call's at $K_1$ minus twice the call's at $K_2$: $\;\Delta = \Delta_C(K_1) - 2\Delta_C(K_2) = N\big(d_1^{(1)}\big) - 2N\big(d_1^{(2)}\big)$. The call's delta is derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K_1) - 2\Gamma_C(K_2) \\ &amp;= \dfrac{N'\big(d_1^{(1)}\big) - 2N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above it: the two calls sold outweigh the call bought once the spot rises past the lower strike. Delta-hedged, the position loses on large moves near and above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its gamma is the call's at $K_1$ minus twice the call's at $K_2$: $\;\Gamma = \Gamma_C(K_1) - 2\Gamma_C(K_2) = \dfrac{N'\big(d_1^{(1)}\big) - 2N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}}$. The call's gamma is derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K_1) - 2\nu_C(K_2) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) - 2N'\big(d_1^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Negative above $K_1$ and most negative near $K_2$, where the two calls sold carry twice the vega of one: the position gains when implied volatility falls. Positive only when the spot is well below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its vega is the call's at $K_1$ minus twice the call's at $K_2$: $\;\nu = \nu_C(K_1) - 2\nu_C(K_2) = S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) - 2N'\big(d_1^{(2)}\big)\Big]$. The call's vega is derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K_1) - 2\Theta_C(K_2) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) - 2N'\big(d_1^{(2)}\big)\Big] - re^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - 2K_2N\big(d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Positive above $K_1$, largest near $K_2$: the two calls sold decay faster than the one bought, and the position earns that decay while the spot sits near the upper strike. Negative below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its theta is the call's at $K_1$ minus twice the call's at $K_2$: $\;\Theta = \Theta_C(K_1) - 2\Theta_C(K_2) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) - 2N'\big(d_1^{(2)}\big)\Big] - re^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - 2K_2N\big(d_2^{(2)}\big)\Big]$. The call's theta is derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K_1) - 2\rho_C(K_2) \\ &amp;= \tau e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - 2K_2N\big(d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_2$, negative above it, where the position is net short one call and a higher rate raises its value. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its rho is the call's at $K_1$ minus twice the call's at $K_2$: $\;\rho = \rho_C(K_1) - 2\rho_C(K_2) = \tau e^{-r\tau}\Big[K_1N\big(d_2^{(1)}\big) - 2K_2N\big(d_2^{(2)}\big)\Big]$. The call's rho is derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K_1) - 2\text{vanna}_C(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} - 2N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma} \end{aligned}$$</div>
+<p>Positive below $K_1$ and above $K_2$, negative between the strikes: each call's vanna changes sign at its strike, and the two calls sold weigh double.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its vanna is the call's at $K_1$ minus twice the call's at $K_2$: $\;\text{vanna} = \text{vanna}_C(K_1) - 2\text{vanna}_C(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} - 2N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma}$. The call's vanna is derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K_1) - 2\text{volga}_C(K_2) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} - 2N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above $K_2$: large volatility moves help when the spot is low and hurt when it is near or above the calls sold.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its volga is the call's at $K_1$ minus twice the call's at $K_2$: $\;\text{volga} = \text{volga}_C(K_1) - 2\text{volga}_C(K_2) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} - 2N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big]$. The call's volga is derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K_1) - 2\text{charm}_C(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) - 2N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward 0 below $K_1$, toward 1 between the strikes, and toward −1 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its charm is the call's at $K_1$ minus twice the call's at $K_2$: $\;\text{charm} = \text{charm}_C(K_1) - 2\text{charm}_C(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) - 2N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The call's charm is derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K_1) - 2\text{veta}_C(K_2) \\ &amp;= S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) - 2N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above it: the short vega of the two calls sold shrinks with time.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its veta is the call's at $K_1$ minus twice the call's at $K_2$: $\;\text{veta} = \text{veta}_C(K_1) - 2\text{veta}_C(K_2) = S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) - 2N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big]$. The call's veta is derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K_1) - 2\text{speed}_C(K_2) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) - 2N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$ and above $K_2$, negative between: gamma rises toward the bought call's peak, falls to the trough of the two calls sold just below $K_2$, and recovers above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call ratio spread is worth $V = C(K_1) - 2C(K_2)$. Greeks add across legs, so its speed is the call's at $K_1$ minus twice the call's at $K_2$: $\;\text{speed} = \text{speed}_C(K_1) - 2\text{speed}_C(K_2) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) - 2N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The call's speed is derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Unlimited loss.</em> Above $2K_2 - K_1 - D_0$ the position loses like a naked short call, and a gap through the upper strike can jump past any stop. It requires margin, which rises in a rally.</li>
+<li><em>Gain at expiry.</em> The maximum gain is earned only if the spot finishes at $K_2$. Before expiry the position is worth much less than its payoff near $K_2$, because the two calls sold still carry time value.</li>
+<li><em>Early assignment.</em> With dividends, the calls sold can be assigned just before an ex-dividend date when deep in the money; the call bought covers only one of them. Without dividends, American calls are not exercised early.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each call is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[N(d_1^{(1)}) - 2N(d_1^{(2)})\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

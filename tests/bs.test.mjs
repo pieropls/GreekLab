@@ -547,59 +547,107 @@ const B2 = {
   },
 };
 
+// One live strategy against its Part D entry: legs (C.0), value at inception, breakevens,
+// max loss and max gain (D.1), Greeks at S = 100 (D.2), parity twin plus bond and mirror on
+// the test grid (D.3), exposure tags and Sign cells (D.4). Legs rows: [type, side, K, qty = 1].
+const relNear = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want) + 1e-6, `got ${got}, want ${want}`);
+const legsOf = (rows) => rows.map(([type, side, K, qty = 1]) => ({ type, side, K, T: 0.25, qty }));
+function checkStrategy(slug, w) {
+  const rel = relNear;
+  const e = CATALOGUE.find((x) => x.slug === slug);
+  check(`${slug} is live`, e && e.live && e.strategy);
+  if (!e?.strategy) return;
+  const st = e.strategy;
+  check(`${slug} legs (C.0)`, JSON.stringify(st.legs) === JSON.stringify(legsOf(w.legs)) && (st.stock || 0) === (w.stock || 0), JSON.stringify(st));
+  // D.1
+  const v = strategyPrice(st, 100, 0.2, 0.04, 0);
+  rel(`${slug} value at inception`, v, w.value);
+  const be = breakevens(st, v);
+  check(`${slug} breakevens: ${w.be.length}`, be.length === w.be.length, JSON.stringify(be));
+  be.forEach((b, i) => rel(`${slug} breakeven ${i + 1}`, b, w.be[i]));
+  const loss = maxLoss(st, v);
+  const gain = maxGain(st, v);
+  if (w.loss === Infinity) check(`${slug} max loss unlimited`, loss === Infinity); else rel(`${slug} max loss`, loss, w.loss);
+  if (w.gain === Infinity) check(`${slug} max gain unlimited`, gain === Infinity); else rel(`${slug} max gain`, gain, w.gain);
+  // D.2
+  const g = strategyGreeks(st, 100, 0.2, 0.04);
+  GREEKS.forEach((x, i) => rel(`${slug} ${x.key} at S = 100`, g[x.key], w.greeks[i]));
+  // D.3: position = twin + bond paying B, on the grid: value differs by B e^{-r tau}, theta
+  // by r B e^{-r tau}, rho by -tau B e^{-r tau}; every other Greek is equal.
+  if (w.twin) {
+    const twin = { legs: legsOf(w.twin.legs), stock: w.twin.stock };
+    const B = w.twin.bond;
+    for (const { S, tau, sigma } of grid()) {
+      const a = withParams(st, strikesOf(st), tau);
+      const b = withParams(twin, strikesOf(twin), tau);
+      const df = B * Math.exp(-r * tau);
+      const at = `S=${S} tau=${tau} sigma=${sigma}`;
+      near(`${slug} twin value ${at}`, strategyPrice(a, S, sigma, r) - strategyPrice(b, S, sigma, r), df, 1e-12);
+      const ga = strategyGreeks(a, S, sigma, r);
+      const gb = strategyGreeks(b, S, sigma, r);
+      const bond = { theta: r * df, rho: -tau * df };
+      for (const x of GREEKS) near(`${slug} twin ${x.key} ${at}`, ga[x.key] - gb[x.key], bond[x.key] || 0, 1e-12);
+    }
+  }
+  // D.4
+  for (const x of GREEKS) {
+    const got = exposureTags(st, x.key).map((t) => t.text).join(', ');
+    check(`${slug} ${x.key}: ${w.tags[x.key]}`, got === w.tags[x.key], got);
+  }
+  for (const [k, want] of Object.entries(w.sign || {})) {
+    const es = exposureSign(st, k);
+    const got = es.parts.map((z) => (z.zone ? `${z.sign} ${z.zone}` : z.sign)).join(es.sep);
+    check(`${slug} ${k} Sign: ${want}`, got === want, got);
+  }
+  // D.3: a mirror is minus another live strategy, value and every Greek.
+  if (w.mirror) {
+    const other = CATALOGUE.find((x) => x.slug === w.mirror).strategy;
+    for (const { S, tau, sigma } of grid()) {
+      const a = withParams(st, strikesOf(st), tau);
+      const b = withParams(other, strikesOf(other), tau);
+      const at = `S=${S} tau=${tau} sigma=${sigma}`;
+      near(`${slug} = −${w.mirror} value ${at}`, strategyPrice(a, S, sigma, r) + strategyPrice(b, S, sigma, r), 0, 1e-12);
+      const ga = strategyGreeks(a, S, sigma, r);
+      const gb = strategyGreeks(b, S, sigma, r);
+      for (const x of GREEKS) near(`${slug} = −${w.mirror} ${x.key} ${at}`, ga[x.key] + gb[x.key], 0, 1e-12);
+    }
+  }
+}
+
 section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposure tags', () => {
-  const rel = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want) + 1e-6, `got ${got}, want ${want}`);
+  const rel = relNear;
   const premium = (slug) => strategyPrice(CATALOGUE.find((x) => x.slug === slug).strategy, 100, 0.2, 0.04, 0);
   near('long call spread + long put spread debits = 10 e^{-0.01}', premium('long-call-spread') + premium('long-put-spread'), 10 * Math.exp(-0.01), 1e-12);
   rel('10 e^{-0.01}', 10 * Math.exp(-0.01), 9.900498);
-  const legsOf = (rows) => rows.map(([type, side, K]) => ({ type, side, K, T: 0.25, qty: 1 }));
-  for (const [slug, w] of Object.entries(B2)) {
-    const e = CATALOGUE.find((x) => x.slug === slug);
-    check(`${slug} is live`, e && e.live && e.strategy);
-    if (!e?.strategy) continue;
-    const st = e.strategy;
-    check(`${slug} legs (C.0)`, JSON.stringify(st.legs) === JSON.stringify(legsOf(w.legs)) && (st.stock || 0) === (w.stock || 0), JSON.stringify(st));
-    // D.1
-    const v = strategyPrice(st, 100, 0.2, 0.04, 0);
-    rel(`${slug} value at inception`, v, w.value);
-    const be = breakevens(st, v);
-    check(`${slug} breakevens: ${w.be.length}`, be.length === w.be.length, JSON.stringify(be));
-    be.forEach((b, i) => rel(`${slug} breakeven ${i + 1}`, b, w.be[i]));
-    const loss = maxLoss(st, v);
-    const gain = maxGain(st, v);
-    if (w.loss === Infinity) check(`${slug} max loss unlimited`, loss === Infinity); else rel(`${slug} max loss`, loss, w.loss);
-    if (w.gain === Infinity) check(`${slug} max gain unlimited`, gain === Infinity); else rel(`${slug} max gain`, gain, w.gain);
-    // D.2
-    const g = strategyGreeks(st, 100, 0.2, 0.04);
-    GREEKS.forEach((x, i) => rel(`${slug} ${x.key} at S = 100`, g[x.key], w.greeks[i]));
-    // D.3: position = twin + bond paying B, on the grid: value differs by B e^{-r tau}, theta
-    // by r B e^{-r tau}, rho by -tau B e^{-r tau}; every other Greek is equal.
-    if (w.twin) {
-      const twin = { legs: legsOf(w.twin.legs) };
-      const B = w.twin.bond;
-      for (const { S, tau, sigma } of grid()) {
-        const a = withParams(st, strikesOf(st), tau);
-        const b = withParams(twin, strikesOf(twin), tau);
-        const df = B * Math.exp(-r * tau);
-        const at = `S=${S} tau=${tau} sigma=${sigma}`;
-        near(`${slug} twin value ${at}`, strategyPrice(a, S, sigma, r) - strategyPrice(b, S, sigma, r), df, 1e-12);
-        const ga = strategyGreeks(a, S, sigma, r);
-        const gb = strategyGreeks(b, S, sigma, r);
-        const bond = { theta: r * df, rho: -tau * df };
-        for (const x of GREEKS) near(`${slug} twin ${x.key} ${at}`, ga[x.key] - gb[x.key], bond[x.key] || 0, 1e-12);
-      }
-    }
-    // D.4
-    for (const x of GREEKS) {
-      const got = exposureTags(st, x.key).map((t) => t.text).join(', ');
-      check(`${slug} ${x.key}: ${w.tags[x.key]}`, got === w.tags[x.key], got);
-    }
-    for (const [k, want] of Object.entries(w.sign || {})) {
-      const es = exposureSign(st, k);
-      const got = es.parts.map((z) => (z.zone ? `${z.sign} ${z.zone}` : z.sign)).join(es.sep);
-      check(`${slug} ${k} Sign: ${want}`, got === want, got);
-    }
-  }
+  for (const [slug, w] of Object.entries(B2)) checkStrategy(slug, w);
+});
+
+// 9g. Batch 03 strategies (docs/batch-03-ratios-straddles-strangles.md, Part D), same checks.
+// Backspreads and short positions: D.2 is minus their counterpart's row, D.4 their tags with
+// long and short swapped (zones unchanged), and D.3 checks them as mirrors.
+const swapTags = (tags) => Object.fromEntries(Object.entries(tags).map(([k, t]) =>
+  [k, t.replace(/\b(long|short)\b/g, (x) => (x === 'long' ? 'short' : 'long'))]));
+const B3 = {};
+const mirrorOf = (slug, w, extra) => ({
+  ...extra, value: -w.value, be: w.be, loss: w.gain, gain: w.loss,
+  greeks: w.greeks.map((x) => -x), tags: swapTags(w.tags), mirror: slug,
+});
+
+B3['call-ratio-spread'] = {
+  legs: [['call', +1, 95], ['call', -1, 105, 2]],
+  value: 2.764117, be: [97.7641, 112.2359], loss: Infinity, gain: 7.2359,
+  greeks: [0.010876, -0.043337, -21.668411, 8.734425, -0.419131, -2.551409, 2.000027, 1.193911, 51.875711, -0.004236],
+  tags: {
+    delta: 'long below K₂, short above K₂', gamma: 'long below K₁, short above K₁', vega: 'long below K₁, short above K₁',
+    theta: 'short below K₁, long above K₁', rho: 'long below K₂, short above K₂',
+    vanna: 'long below K₁, short K₁ to K₂, long above K₂', volga: 'long below K₁, short above K₂',
+    charm: 'short below K₁, long K₁ to K₂, short above K₂', veta: 'short below K₁, long above K₁',
+    speed: 'long below K₁, short K₁ to K₂, long above K₂',
+  },
+};
+
+section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
+  for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });
 
 // 10. Content contract: one source for each Greek's definition and content.
