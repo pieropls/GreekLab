@@ -2,7 +2,7 @@
 
 - [x] A   Batch-02 follow-ups
 - [x] C1  Call Ratio Spread
-- [ ] C2  Call Backspread
+- [x] C2  Call Backspread
 - [ ] C3  Put Ratio Spread
 - [ ] C4  Put Backspread
 - [ ] C5  Long Straddle

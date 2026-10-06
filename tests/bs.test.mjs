@@ -646,6 +646,8 @@ B3['call-ratio-spread'] = {
   },
 };
 
+B3['call-backspread'] = mirrorOf('call-ratio-spread', B3['call-ratio-spread'], { legs: [['call', -1, 95], ['call', +1, 105, 2]] });
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });

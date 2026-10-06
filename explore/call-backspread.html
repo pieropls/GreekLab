@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Backspread · GreekLab</title>
+<meta name="description" content="Call Backspread: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="call-backspread">
+
+<section data-slot="definition">
+<p>A call backspread sells one call struck at $K_1$ and buys two calls struck at $K_2 &gt; K_1$, with the same expiry: the reverse of the call ratio spread. The call sold pays for most or all of the two calls bought, and you receive $D_0 = C_0(K_1) - 2C_0(K_2)$ (a credit when positive, a debit when negative). The position profits from a large rally and loses most if the spot ends at $K_2$.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = 2(S_T - K_2)^+ - (S_T - K_1)^+, \qquad \text{P\&amp;L}_T = D_0 + 2(S_T - K_2)^+ - (S_T - K_1)^+ .$$
+</section>
+
+<section data-slot="price">
+$$V = -\big[C(K_1) - 2C(K_2)\big] = S\Big[2N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big)\Big] - e^{-r\tau}\Big[2K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is the call ratio spread reversed, so $V = -\big[C(K_1) - 2C(K_2)\big]$. The ratio spread's price is derived on the <a href="call-ratio-spread.html">Call Ratio Spread</a> page.</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds and breakevens</summary>
+<p>At expiry the payoff is $0$ below $K_1$, $-(S_T - K_1)$ between the strikes, and $S_T - (2K_2 - K_1)$ above $K_2$. Hence</p>
+<div class="eq">$$\text{Max loss} = K_2 - K_1 - D_0, \qquad \text{Breakevens} = K_1 + D_0 \;\text{ and }\; 2K_2 - K_1 - D_0 .$$</div>
+<p>The maximum loss is reached at $S_T = K_2$. Below $K_1$ the position keeps the credit $D_0$ (or loses the debit $-D_0$ when $D_0 &lt; 0$, and then has only the upper breakeven). Above the upper breakeven the gain is unlimited.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect a large rally, or a jump in volatility, and want unlimited upside at little or no cost.</li>
+<li><em>Credit or small debit</em>: the call sold finances the calls bought. If the spot falls below $K_1$, you keep the credit.</li>
+<li>You are <em>long volatility</em> above $K_1$: long gamma and vega, with time decay against you.</li>
+<li>The worst outcome is a moderate rally that stops at $K_2$: the call sold is in the money and the calls bought expire worthless, for a loss of $K_2 - K_1 - D_0$.</li>
+<li>On equity indices upside calls trade at low implied volatility, so buying two of them is relatively cheap: a common way to buy upside convexity.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Short below $K_2$, long above it, where the second call bought dominates."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity below $K_1$, long above it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility below $K_1$, gains above it."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time below $K_1$, loses above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-K_1\\tau e^{-r\\tau},\\,(2K_2-K_1)\\tau e^{-r\\tau}\\big)$",
+    "effect": "Negative below $K_2$, positive above it, where the net long call dominates."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= 2\Delta_C(K_2) - \Delta_C(K_1) \\ &amp;= 2N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big) \end{aligned}$$</div>
+<p>Between −1 and 1: negative while the call sold dominates, positive above $K_2$, where the net position is one long call. As expiry approaches it sharpens into steps: 0 below $K_1$, −1 between the strikes, 1 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its delta is minus the ratio spread's: $\;\Delta = 2\Delta_C(K_2) - \Delta_C(K_1) = 2N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big)$. The call ratio spread's delta is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=delta">Call Ratio Spread Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= 2\Gamma_C(K_2) - \Gamma_C(K_1) \\ &amp;= \dfrac{2N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above it: the two calls bought outweigh the call sold once the spot rises past the lower strike. Delta-hedged, the position gains from large moves near and above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its gamma is minus the ratio spread's: $\;\Gamma = 2\Gamma_C(K_2) - \Gamma_C(K_1) = \dfrac{2N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}}$. The call ratio spread's gamma is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=gamma">Call Ratio Spread Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= 2\nu_C(K_2) - \nu_C(K_1) \\ &amp;= S\sqrt{\tau}\Big[2N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Positive above $K_1$, largest near $K_2$: the position gains when implied volatility rises. Negative only when the spot is well below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its vega is minus the ratio spread's: $\;\nu = 2\nu_C(K_2) - \nu_C(K_1) = S\sqrt{\tau}\Big[2N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big]$. The call ratio spread's vega is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=vega">Call Ratio Spread Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= 2\Theta_C(K_2) - \Theta_C(K_1) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[2N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] - re^{-r\tau}\Big[2K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative above $K_1$, most negative near $K_2$: the cost of the long convexity. Positive below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its theta is minus the ratio spread's: $\;\Theta = 2\Theta_C(K_2) - \Theta_C(K_1) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[2N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] - re^{-r\tau}\Big[2K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big]$. The call ratio spread's theta is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=theta">Call Ratio Spread Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= 2\rho_C(K_2) - \rho_C(K_1) \\ &amp;= \tau e^{-r\tau}\Big[2K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_2$, positive above it, where the position is net long one call. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its rho is minus the ratio spread's: $\;\rho = 2\rho_C(K_2) - \rho_C(K_1) = \tau e^{-r\tau}\Big[2K_2N\big(d_2^{(2)}\big) - K_1N\big(d_2^{(1)}\big)\Big]$. The call ratio spread's rho is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=rho">Call Ratio Spread Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= 2\text{vanna}_C(K_2) - \text{vanna}_C(K_1) \\ &amp;= -\dfrac{2N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma} \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between the strikes: the mirror image of the call ratio spread's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its vanna is minus the ratio spread's: $\;\text{vanna} = 2\text{vanna}_C(K_2) - \text{vanna}_C(K_1) = -\dfrac{2N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma}$. The call ratio spread's vanna is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=vanna">Call Ratio Spread Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= 2\text{volga}_C(K_2) - \text{volga}_C(K_1) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[2N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above $K_2$: large volatility moves help when the spot is near or above the calls bought.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its volga is minus the ratio spread's: $\;\text{volga} = 2\text{volga}_C(K_2) - \text{volga}_C(K_1) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[2N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big]$. The call ratio spread's volga is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=volga">Call Ratio Spread Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= 2\text{charm}_C(K_2) - \text{charm}_C(K_1) \\ &amp;= -\dfrac{2N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward 0 below $K_1$, toward −1 between the strikes, and toward 1 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its charm is minus the ratio spread's: $\;\text{charm} = 2\text{charm}_C(K_2) - \text{charm}_C(K_1) = -\dfrac{2N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The call ratio spread's charm is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=charm">Call Ratio Spread Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= 2\text{veta}_C(K_2) - \text{veta}_C(K_1) \\ &amp;= S\Big[2N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above it: the long vega of the two calls bought shrinks with time.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its veta is minus the ratio spread's: $\;\text{veta} = 2\text{veta}_C(K_2) - \text{veta}_C(K_1) = S\Big[2N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big]$. The call ratio spread's veta is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=veta">Call Ratio Spread Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= 2\text{speed}_C(K_2) - \text{speed}_C(K_1) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[2N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between: the mirror image of the call ratio spread's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The call backspread is worth $V = -\big[C(K_1) - 2C(K_2)\big]$, minus the call ratio spread, so its speed is minus the ratio spread's: $\;\text{speed} = 2\text{speed}_C(K_2) - \text{speed}_C(K_1) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[2N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The call ratio spread's speed is derived on the <a href="greek.html?s=call-ratio-spread&amp;g=speed">Call Ratio Spread Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Worst case at $K_2$.</em> The maximum loss, $K_2 - K_1 - D_0$, is reached if the spot ends exactly at $K_2$. Before expiry, a slow rise toward $K_2$ also loses through time decay.</li>
+<li><em>Early assignment.</em> With dividends, the call sold can be assigned just before an ex-dividend date when deep in the money; the calls bought cover it. Without dividends, American calls are not exercised early.</li>
+<li><em>Skew.</em> On equity indices implied volatility falls with the strike, so the two calls bought at $K_2$ are priced at a lower volatility than the call sold: the backspread is cheaper than a single Black-Scholes volatility suggests.</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each call is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[2N(d_1^{(2)}) - N(d_1^{(1)})\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
