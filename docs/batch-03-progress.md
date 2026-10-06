@@ -7,7 +7,7 @@
 - [x] C4  Put Backspread
 - [x] C5  Long Straddle
 - [x] C6  Short Straddle
-- [ ] C7  Long Strangle
+- [x] C7  Long Strangle
 - [ ] C8  Short Strangle
 - [ ] C9  Long Guts
 - [ ] C10 Short Guts

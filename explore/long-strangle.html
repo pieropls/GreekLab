@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Strangle · GreekLab</title>
+<meta name="description" content="Long Strangle: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-strangle">
+
+<section data-slot="definition">
+<p>A long strangle buys a put struck at $K_1$ and a call struck at $K_2 &gt; K_1$, both usually out of the money, with the same expiry. You pay $D_0 = P_0(K_1) + C_0(K_2)$, less than for a straddle, but the position needs a larger move to pay: the underlying must leave the range between the strikes.</p>
+</section>
+
+<section data-slot="payoff">
+$$\text{Payoff} = (K_1 - S_T)^+ + (S_T - K_2)^+, \qquad \text{P\&amp;L}_T = (K_1 - S_T)^+ + (S_T - K_2)^+ - D_0 .$$
+</section>
+
+<section data-slot="price">
+$$V = P(K_1) + C(K_2) = S\Big[N\big(d_1^{(2)}\big) - N\big(-d_1^{(1)}\big)\Big] + e^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) - K_2N\big(d_2^{(2)}\big)\Big],$$
+$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one put at $K_1$ and one call at $K_2$, so $V = P(K_1) + C(K_2)$. With the prices from the <a href="long-put.html">Long Put</a> and <a href="long-call.html">Long Call</a> pages, each evaluated at its own strike:</p>
+<div class="eq">$$V = K_1e^{-r\tau}N\big(-d_2^{(1)}\big) - S\,N\big(-d_1^{(1)}\big) + S\,N\big(d_1^{(2)}\big) - K_2e^{-r\tau}N\big(d_2^{(2)}\big),$$</div>
+<p>and grouping the terms in $S$ and in $e^{-r\tau}$ gives the formula. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Breakevens, and the straddle</summary>
+<p>At expiry the payoff is $K_1 - S_T$ below $K_1$, zero between the strikes, and $S_T - K_2$ above $K_2$. Hence</p>
+<div class="eq">$$\text{Max loss} = D_0, \qquad \text{Breakevens} = K_1 - D_0 \;\text{ and }\; K_2 + D_0,$$</div>
+<p>with the maximum loss anywhere between the strikes. The gain is unlimited above, and reaches $K_1 - D_0$ if the stock goes to zero.</p>
+<p>Compared with a straddle struck halfway between the strikes, the strangle costs less and loses less if the spot stays in the middle, but its breakevens are further apart: it needs a larger move to pay.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect a large move in either direction and want a cheaper position than the straddle.</li>
+<li><em>Lower cost, wider breakevens</em>: both options are out of the money, so the premium is smaller, but the underlying must move beyond $K_1 - D_0$ or $K_2 + D_0$ for the position to pay.</li>
+<li>You are <em>long volatility</em>: long gamma and vega, with time decay against you, as for the straddle but with less of each in the middle of the range.</li>
+<li><em>Volatility of volatility</em>: two out-of-the-money options carry large volga, so strangles are the standard trade on large moves in implied volatility itself.</li>
+<li><em>Skew</em>: on equities the put at $K_1$ usually trades at a higher implied volatility than the call at $K_2$, so the downside half of the strangle costs more than a single Black-Scholes volatility suggests.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Short below the range, long above it; close to zero between the strikes."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Hedged, the position gains from large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,rK_1e^{-r\\tau})$",
+    "effect": "Loses value as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K_1\\tau e^{-r\\tau},\\,K_2\\tau e^{-r\\tau})$",
+    "effect": "Negative below the range, positive above it; small for short maturities."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_P(K_1) + \Delta_C(K_2) \\ &amp;= N\big(d_1^{(1)}\big) + N\big(d_1^{(2)}\big) - 1 \end{aligned}$$</div>
+<p>Between −1 and 1: the put's delta plus the call's. Close to zero between the strikes, where both options are out of the money; −1 far below $K_1$ and 1 far above $K_2$. As expiry approaches: −1 below $K_1$, 0 between the strikes, 1 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its delta is the put's at $K_1$ plus the call's at $K_2$: $\;\Delta = \Delta_P(K_1) + \Delta_C(K_2) = \big(N(d_1^{(1)}) - 1\big) + N(d_1^{(2)}) = N\big(d_1^{(1)}\big) + N\big(d_1^{(2)}\big) - 1$. The put's and the call's delta are derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> and <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_P(K_1) + \Gamma_C(K_2) \\ &amp;= \dfrac{N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Positive everywhere, with a peak near each strike: the position is long convexity on both sides. Near expiry the two peaks separate, and gamma falls between the strikes, where neither option is close to the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its gamma is the put's at $K_1$ plus the call's at $K_2$: $\;\Gamma = \Gamma_P(K_1) + \Gamma_C(K_2) = \dfrac{N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)}{S\sigma\sqrt{\tau}}$. The put's and the call's gamma are derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> and <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_P(K_1) + \nu_C(K_2) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Positive: the position gains when implied volatility rises. In the middle of the range it is smaller than the straddle's, since both options are out of the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its vega is the put's at $K_1$ plus the call's at $K_2$: $\;\nu = \nu_P(K_1) + \nu_C(K_2) = S\sqrt{\tau}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big]$. The put's and the call's vega are derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> and <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_P(K_1) + \Theta_C(K_2) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) - K_2N\big(d_2^{(2)}\big)\Big] \end{aligned}$$</div>
+<p>Negative except far below $K_1$: the cost of the long convexity, smaller than the straddle's in the middle of the range. Far below $K_1$ the put is mostly the present value of $K_1$, and theta turns positive.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its theta is the put's at $K_1$ plus the call's at $K_2$: $\;\Theta = \Theta_P(K_1) + \Theta_C(K_2) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big) + N'\big(d_1^{(2)}\big)\Big] + re^{-r\tau}\Big[K_1N\big(-d_2^{(1)}\big) - K_2N\big(d_2^{(2)}\big)\Big]$. The put's and the call's theta are derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> and <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_P(K_1) + \rho_C(K_2) \\ &amp;= \tau e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, where the put dominates, positive above $K_2$, where the call does. Small for short-dated options.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its rho is the put's at $K_1$ plus the call's at $K_2$: $\;\rho = \rho_P(K_1) + \rho_C(K_2) = \tau e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) - K_1N\big(-d_2^{(1)}\big)\Big]$. The put's and the call's rho are derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> and <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_P(K_1) + \text{vanna}_C(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma} \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above $K_2$: as for the straddle, a rise in volatility pulls the delta toward zero on both sides.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its vanna is the put's at $K_1$ plus the call's at $K_2$: $\;\text{vanna} = \text{vanna}_P(K_1) + \text{vanna}_C(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\,d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_2^{(2)}}{\sigma}$. The put's and the call's vanna are derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> and <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_P(K_1) + \text{volga}_C(K_2) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big] \end{aligned}$$</div>
+<p>Positive except in narrow bands near each strike, and much larger than the straddle's between the strikes: two out-of-the-money options gain more from large volatility moves than vega alone suggests.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its volga is the put's at $K_1$ plus the call's at $K_2$: $\;\text{volga} = \text{volga}_P(K_1) + \text{volga}_C(K_2) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)} + N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)}\Big]$. The put's and the call's volga are derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> and <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_P(K_1) + \text{charm}_C(K_2) \\ &amp;= -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) + N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward −1 below $K_1$, toward 1 above $K_2$, and toward 0 between the strikes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its charm is the put's at $K_1$ plus the call's at $K_2$: $\;\text{charm} = \text{charm}_P(K_1) + \text{charm}_C(K_2) = -\dfrac{N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big) + N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The put's and the call's charm are derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> and <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_P(K_1) + \text{veta}_C(K_2) \\ &amp;= S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Typically negative: the long vega shrinks as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its veta is the put's at $K_1$ plus the call's at $K_2$: $\;\text{veta} = \text{veta}_P(K_1) + \text{veta}_C(K_2) = S\Big[N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big)\Big]$. The put's and the call's veta are derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> and <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_P(K_1) + \text{speed}_C(K_2) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above $K_2$, changing sign between the strikes as gamma moves from one peak to the other.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long strangle is worth $V = P(K_1) + C(K_2)$. Greeks add across legs, so its speed is the put's at $K_1$ plus the call's at $K_2$: $\;\text{speed} = \text{speed}_P(K_1) + \text{speed}_C(K_2) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big) + N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The put's and the call's speed are derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> and <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Time decay.</em> If the spot stays between the strikes, both options expire worthless and the loss is the full premium $D_0$.</li>
+<li><em>Skew.</em> The cost of a strangle depends on the implied volatility at both strikes, not on a single volatility: on equities the put is the expensive half.</li>
+<li><em>Early exercise.</em> Deep in the money, the put can be worth exercising early, even without dividends (see the Long Put page).</li>
+<li><em>Dividends.</em> With a continuous dividend yield $q$, each option is priced with $Se^{-q\tau}$ in place of $S$ and $r$ replaced by $r-q$ in $d_1$ and $d_2$, and the delta becomes $e^{-q\tau}\big[N(d_1^{(1)}) + N(d_1^{(2)}) - 1\big]$.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

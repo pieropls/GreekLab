@@ -280,6 +280,7 @@ const LIVE = {
   'put-backspread': { legs: [{ type: 'put', side: +1, K: 95, T: 0.25, qty: 2 }, { type: 'put', side: -1, K: 105, T: 0.25, qty: 1 }] },
   'long-straddle': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }] },
   'short-straddle': { legs: [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }] },
+  'long-strangle': { legs: [{ type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.25, qty: 1 }] },
 };
 
 const GROUPS = [

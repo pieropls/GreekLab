@@ -679,6 +679,17 @@ B3['long-straddle'] = {
 
 B3['short-straddle'] = mirrorOf('long-straddle', B3['long-straddle'], { legs: [['call', -1, 100], ['put', -1, 100]], twin: null, sign: null });
 
+B3['long-strangle'] = {
+  legs: [['put', +1, 95], ['call', +1, 105]],
+  value: 3.991482, be: [91.0085, 108.9915], loss: 3.9915, gain: Infinity,
+  greeks: [0.114032, 0.069705, 34.852349, -14.237408, 1.852927, -0.076356, 43.816257, -0.248276, -85.531684, -0.001547],
+  tags: {
+    delta: 'short below K₁, long above K₂', gamma: 'long', vega: 'long', theta: 'short, long far below K₁',
+    rho: 'short below K₁, long above K₂', vanna: 'long below K₁, short above K₂', volga: 'long',
+    charm: 'short below K₁, long above K₂', veta: 'short', speed: 'long below K₁, short above K₂',
+  },
+};
+
 section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
 });
