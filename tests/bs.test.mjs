@@ -1003,6 +1003,19 @@ B4['double-calendar'] = {
   },
 };
 
+B4['diagonal'] = {
+  legs: [['call', -1, 105, 1, 0.25], ['call', +1, 100, 1, 0.5]],
+  value: 4.236201, be: [99.5478], loss: 4.2362, gain: 3.5115,
+  greeks: [0.216279, -0.010099, 8.741600, 1.324061, 17.291113, -0.962927, -11.870104, 0.397984, 19.461795, -0.001586],
+  tags: {
+    delta: 'long, short far above K₂', gamma: 'long below K₁, short above K₁, long far above K₂', vega: 'long',
+    theta: 'short below K₁, long above K₁', rho: 'long',
+    vanna: 'long far below K₁, short below K₂, short far above K₂', volga: 'long far below K₁, short below K₁, long above K₂',
+    charm: 'short far below K₁, long below K₂', veta: 'long, short far below K₁, short far above K₂',
+    speed: 'long far below K₁, short below K₂, long above K₂',
+  },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });

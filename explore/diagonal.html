@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagonal · GreekLab</title>
+<meta name="description" content="Diagonal: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="diagonal">
+
+<section data-slot="definition">
+<p>A diagonal buys a far-dated call struck at $K_1$ and sells a near-dated call struck at $K_2 &gt; K_1$: a calendar and a vertical spread at once. You pay $D_0 = C_0(K_1, \tau_2) - C_0(K_2, \tau_1)$. With the far call deep enough in the money it behaves like a covered call in which the far call replaces the share, at a fraction of its cost.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$V_{T_1} = C\big(S_{T_1}, K_1, \tau_2 - \tau_1\big) - (S_{T_1} - K_2)^+, \qquad \text{P\&amp;L}_{T_1} = V_{T_1} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= C(K_1, \tau_2) - C(K_2, \tau_1) \\ &amp;= S\Big[N\big(d_1(K_1,\tau_2)\big) - N\big(d_1(K_2,\tau_1)\big)\Big] - \Big[K_1e^{-r\tau_2}N\big(d_2(K_1,\tau_2)\big) - K_2e^{-r\tau_1}N\big(d_2(K_2,\tau_1)\big)\Big], \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}(K, \tau) = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad \tau = \tau_1, \tau_2 .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is long one call struck at $K_1$ expiring at $T_2$ and short one call struck at $K_2$ expiring at $T_1$, so $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Each call is priced as on the <a href="long-call.html">Long Call</a> page, at its own strike and time to expiry, and the terms in $S$ are grouped. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>The value at the near expiry</summary>
+<p>The value peaks at $K_2$, where the near call expires worthless and the far call is in the money. Far above $K_2$ it tends to $K_2 - K_1e^{-r(\tau_2 - \tau_1)}$, so the gain is bounded; far below $K_1$ both calls are worthless and the loss is the debit. Max gain, max loss and breakeven are found numerically.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You are moderately bullish up to $K_2$ by the near expiry, and want to earn the near call's decay while holding a cheaper, longer-dated position.</li>
+<li><em>Covered call without the share</em>: the far call bought stands in for the stock, so the capital tied up is small; desks call it a poor man's covered call.</li>
+<li>Long vega through the far call; the near call sold is rolled at each expiry.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Long, except far above $K_2$."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long below $K_1$, short above it, near the call sold."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises over the plotted range."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses value with time below $K_1$, gains above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(0,\\,K_1\\tau_2e^{-r\\tau_2})$",
+    "effect": "Gains when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K_1, \tau_2) - \Delta_C(K_2, \tau_1) \\ &amp;= N\big(d_1(K_1,\tau_2)\big) - N\big(d_1(K_2,\tau_1)\big) \end{aligned}$$</div>
+<p>Positive over most of the range, highest between the strikes; negative far above $K_2$, where the near call sold has more delta than the far call bought.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\Delta = \Delta_C(K_1, \tau_2) - \Delta_C(K_2, \tau_1) = N\big(d_1(K_1,\tau_2)\big) - N\big(d_1(K_2,\tau_1)\big)$. The call's delta is derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K_1, \tau_2) - \Gamma_C(K_2, \tau_1) \\ &amp;= \dfrac{1}{S\sigma}\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K_2,\tau_1)\big)}{\sqrt{\tau_1}}\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above it, most negative near $K_2$, where the near call sold has the most gamma.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\Gamma = \Gamma_C(K_1, \tau_2) - \Gamma_C(K_2, \tau_1) = \dfrac{1}{S\sigma}\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K_2,\tau_1)\big)}{\sqrt{\tau_1}}\Big]$. The call's gamma is derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K_1, \tau_2) - \nu_C(K_2, \tau_1) \\ &amp;= S\Big[\sqrt{\tau_2}\,N'\big(d_1(K_1,\tau_2)\big) - \sqrt{\tau_1}\,N'\big(d_1(K_2,\tau_1)\big)\Big] \end{aligned}$$</div>
+<p>Positive over the plotted range: the far call bought carries more vega than the near call sold.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\nu = \nu_C(K_1, \tau_2) - \nu_C(K_2, \tau_1) = S\Big[\sqrt{\tau_2}\,N'\big(d_1(K_1,\tau_2)\big) - \sqrt{\tau_1}\,N'\big(d_1(K_2,\tau_1)\big)\Big]$. The call's vega is derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K_1, \tau_2) - \Theta_C(K_2, \tau_1) \\ &amp;= -\dfrac{S\sigma}{2}\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K_2,\tau_1)\big)}{\sqrt{\tau_1}}\Big] - r\Big[K_1e^{-r\tau_2}N\big(d_2(K_1,\tau_2)\big) - K_2e^{-r\tau_1}N\big(d_2(K_2,\tau_1)\big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above it: the near call sold decays faster than the far one once the spot is near $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\Theta = \Theta_C(K_1, \tau_2) - \Theta_C(K_2, \tau_1) = -\dfrac{S\sigma}{2}\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K_2,\tau_1)\big)}{\sqrt{\tau_1}}\Big] - r\Big[K_1e^{-r\tau_2}N\big(d_2(K_1,\tau_2)\big) - K_2e^{-r\tau_1}N\big(d_2(K_2,\tau_1)\big)\Big]$. The call's theta is derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K_1, \tau_2) - \rho_C(K_2, \tau_1) \\ &amp;= K_1\tau_2e^{-r\tau_2}N\big(d_2(K_1,\tau_2)\big) - K_2\tau_1e^{-r\tau_1}N\big(d_2(K_2,\tau_1)\big) \end{aligned}$$</div>
+<p>Positive: the far call's rho, proportional to $\tau_2$, exceeds the near call's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\rho = \rho_C(K_1, \tau_2) - \rho_C(K_2, \tau_1) = K_1\tau_2e^{-r\tau_2}N\big(d_2(K_1,\tau_2)\big) - K_2\tau_1e^{-r\tau_1}N\big(d_2(K_2,\tau_1)\big)$. The call's rho is derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K_1, \tau_2) - \text{vanna}_C(K_2, \tau_1) \\ &amp;= -\dfrac{1}{\sigma}\Big[N'\big(d_1(K_1,\tau_2)\big)\,d_2(K_1,\tau_2) - N'\big(d_1(K_2,\tau_1)\big)\,d_2(K_2,\tau_1)\Big] \end{aligned}$$</div>
+<p>Negative near and above the strikes, positive far below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\text{vanna} = \text{vanna}_C(K_1, \tau_2) - \text{vanna}_C(K_2, \tau_1) = -\dfrac{1}{\sigma}\Big[N'\big(d_1(K_1,\tau_2)\big)\,d_2(K_1,\tau_2) - N'\big(d_1(K_2,\tau_1)\big)\,d_2(K_2,\tau_1)\Big]$. The call's vanna is derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K_1, \tau_2) - \text{volga}_C(K_2, \tau_1) \\ &amp;= \dfrac{S}{\sigma}\Big[\sqrt{\tau_2}\,N'\big(d_1(K_1,\tau_2)\big)\,d_1(K_1,\tau_2)d_2(K_1,\tau_2) - \sqrt{\tau_1}\,N'\big(d_1(K_2,\tau_1)\big)\,d_1(K_2,\tau_1)d_2(K_2,\tau_1)\Big] \end{aligned}$$</div>
+<p>Negative just below $K_1$, positive above $K_2$ and far below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\text{volga} = \text{volga}_C(K_1, \tau_2) - \text{volga}_C(K_2, \tau_1) = \dfrac{S}{\sigma}\Big[\sqrt{\tau_2}\,N'\big(d_1(K_1,\tau_2)\big)\,d_1(K_1,\tau_2)d_2(K_1,\tau_2) - \sqrt{\tau_1}\,N'\big(d_1(K_2,\tau_1)\big)\,d_1(K_2,\tau_1)d_2(K_2,\tau_1)\Big]$. The call's volga is derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K_1, \tau_2) - \text{charm}_C(K_2, \tau_1) \\ &amp;= -\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)\big(2r\tau_2 - d_2(K_1,\tau_2)\sigma\sqrt{\tau_2}\big)}{2\tau_2\,\sigma\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K_2,\tau_1)\big)\big(2r\tau_1 - d_2(K_2,\tau_1)\sigma\sqrt{\tau_1}\big)}{2\tau_1\,\sigma\sqrt{\tau_1}}\Big] \end{aligned}$$</div>
+<p>Delta rises between the strikes and falls far below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\text{charm} = \text{charm}_C(K_1, \tau_2) - \text{charm}_C(K_2, \tau_1) = -\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)\big(2r\tau_2 - d_2(K_1,\tau_2)\sigma\sqrt{\tau_2}\big)}{2\tau_2\,\sigma\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K_2,\tau_1)\big)\big(2r\tau_1 - d_2(K_2,\tau_1)\sigma\sqrt{\tau_1}\big)}{2\tau_1\,\sigma\sqrt{\tau_1}}\Big]$. The call's charm is derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K_1, \tau_2) - \text{veta}_C(K_2, \tau_1) \\ &amp;= S\Big[N'\big(d_1(K_1,\tau_2)\big)\Big(\dfrac{r\,d_1(K_1,\tau_2)}{\sigma} - \dfrac{1 + d_1(K_1,\tau_2)d_2(K_1,\tau_2)}{2\sqrt{\tau_2}}\Big) - N'\big(d_1(K_2,\tau_1)\big)\Big(\dfrac{r\,d_1(K_2,\tau_1)}{\sigma} - \dfrac{1 + d_1(K_2,\tau_1)d_2(K_2,\tau_1)}{2\sqrt{\tau_1}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive near the strikes, negative far from them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\text{veta} = \text{veta}_C(K_1, \tau_2) - \text{veta}_C(K_2, \tau_1) = S\Big[N'\big(d_1(K_1,\tau_2)\big)\Big(\dfrac{r\,d_1(K_1,\tau_2)}{\sigma} - \dfrac{1 + d_1(K_1,\tau_2)d_2(K_1,\tau_2)}{2\sqrt{\tau_2}}\Big) - N'\big(d_1(K_2,\tau_1)\big)\Big(\dfrac{r\,d_1(K_2,\tau_1)}{\sigma} - \dfrac{1 + d_1(K_2,\tau_1)d_2(K_2,\tau_1)}{2\sqrt{\tau_1}}\Big)\Big]$. The call's veta is derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K_1, \tau_2) - \text{speed}_C(K_2, \tau_1) \\ &amp;= -\dfrac{1}{S^2\sigma}\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)}{\sqrt{\tau_2}}\Big(1 + \dfrac{d_1(K_1,\tau_2)}{\sigma\sqrt{\tau_2}}\Big) - \dfrac{N'\big(d_1(K_2,\tau_1)\big)}{\sqrt{\tau_1}}\Big(1 + \dfrac{d_1(K_2,\tau_1)}{\sigma\sqrt{\tau_1}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_2$, positive above it, as gamma falls into the near call's trough and recovers.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The diagonal is worth $V = C(K_1, \tau_2) - C(K_2, \tau_1)$. Greeks add across legs, each evaluated at its own strike and time to expiry: $\text{speed} = \text{speed}_C(K_1, \tau_2) - \text{speed}_C(K_2, \tau_1) = -\dfrac{1}{S^2\sigma}\Big[\dfrac{N'\big(d_1(K_1,\tau_2)\big)}{\sqrt{\tau_2}}\Big(1 + \dfrac{d_1(K_1,\tau_2)}{\sigma\sqrt{\tau_2}}\Big) - \dfrac{N'\big(d_1(K_2,\tau_1)\big)}{\sqrt{\tau_1}}\Big(1 + \dfrac{d_1(K_2,\tau_1)}{\sigma\sqrt{\tau_1}}\Big)\Big]$. The call's speed is derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Flat volatility.</em> This page prices both expiries at one volatility. In markets each expiry has its own implied volatility, and a calendar is above all a trade on the gap between them, which a single $\sigma$ cannot show.</li>
+<li><em>Rolling.</em> At each near expiry the call sold is replaced, and the far call is rolled before its own expiry.</li>
+<li><em>Early assignment.</em> The near call sold can be assigned before an ex-dividend date when deep in the money.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
