@@ -265,6 +265,11 @@ table.replica-legs tr.total td { font-weight: 700; }
 .replica-caption { margin: -12px 0 6px; }
 .replica-caption + .replica-caption { margin-top: 0; }
 
+/* How barriers work: 2 x 2 payoff sketches. */
+.sketches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 8px 0 24px; }
+.sketch { margin: 0; }
+.sketch figcaption { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+
 /* Autocall pages: payoff panel (value, simulated paths, outcomes) and replication pieces. */
 .panel-title { font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
 .panel-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 4px; }

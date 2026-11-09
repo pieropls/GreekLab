@@ -4,7 +4,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
+import { strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
 import { instruments, replicaValue } from './replica.js';
 import { maturityValue } from './mc.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
@@ -892,6 +892,34 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
   }
 
   update(false);
+}
+
+// ---------------------------------------------------------------------------
+// Barrier sketch (How barriers work): the payoff at expiry of one knock-out leg, from the
+// engine: the vanilla payoff in light grey, the live-side payoff in black, the barrier as a
+// dashed line, the knocked-out side shaded in --neg at 8%. Small, no controls.
+
+export function barrierSketch(mount, leg) {
+  const plot = new Plot(mount, { height: 200, highlight: false, ariaLabel: 'Barrier payoff sketch' });
+  const xs = linspace(50, 150, 401);
+  const levels = [...new Set([...xs, leg.K, leg.H, leg.H * (barrierDir(leg) === 'down' ? 1 + 1e-9 : 1 - 1e-9)])].sort((a, b) => a - b);
+  const vanilla = { legs: [{ ...leg, style: undefined, dir: undefined, knock: undefined, H: undefined }] };
+  const live = (S) => (barrierDir(leg) === 'down' ? S > leg.H : S < leg.H);
+  const out = levels.filter((S) => !live(S));
+  const shade = (y) => out.map((S) => [S, y]);
+  plot.render({
+    x: { domain: [50, 150], tex: 'S_T' },
+    y: { domain: [0, 50], label: 'payoff' },
+    tip: { head: (v) => `payoff · S<sub>T</sub> = ${v.toFixed(2)}`, val: (v) => fmt(v, 2) },
+    series: [
+      { id: 'vanilla', label: 'vanilla', color: '#C9C9C4', width: 2, points: levels.map((S) => [S, payoffAtExpiry(vanilla, S)]) },
+      { id: 'live', label: 'live side', color: C.ink, width: 2, points: levels.filter((S) => live(S) || S === leg.H).map((S) => [S, payoffAtExpiry({ legs: [leg] }, S === leg.H ? S * (barrierDir(leg) === 'down' ? 1 + 1e-9 : 1 - 1e-9) : S)]) },
+      { id: 'top', label: '', color: C.neg, points: shade(1e4), tipOnly: true, noTip: true },
+      { id: 'bottom', label: '', color: C.neg, points: shade(-1e4), tipOnly: true, noTip: true },
+    ],
+    band: { a: 'top', b: 'bottom', color: C.neg, opacity: 0.08 },
+    markers: [barrierMarker(leg, leg.H, `barrier ${leg.H}`)],
+  }, false);
 }
 
 // ---------------------------------------------------------------------------

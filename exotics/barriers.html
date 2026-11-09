@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How barriers work · GreekLab</title>
+<meta name="description" content="The eight barrier options, the one rule that prices them, regular and reverse barriers, and monitoring.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<div class="container doc">
+  <nav class="toc" aria-label="On this page"></nav>
+  <main class="doc-main">
+    <header class="strat-head">
+      <h1>How barriers work</h1>
+    </header>
+<section id="eight">
+<h2><span class="n">01</span>Eight barriers</h2>
+<p>A barrier option is a call or a put that is switched off (<em>knock-out</em>) or switched on (<em>knock-in</em>) the first time the spot touches a level $H$ before expiry. The barrier is either below the spot (<em>down</em>) or above it (<em>up</em>). Calls and puts, in and out, up and down: eight options.</p>
+<p>The barrier is checked at every moment (continuous monitoring). Nothing is paid when an option knocks out, unless the contract adds a rebate; the options on this site have none.</p>
+</section>
+<section id="rule">
+<h2><span class="n">02</span>One rule prices all of them</h2>
+<p>A knock-out pays the European payoff on the paths that never touch $H$. Write $f$ for the price of that payoff restricted to the <em>live side</em> at expiry (above $H$ for a down barrier, below for an up barrier). Then</p>
+<div class="eq">$$V_{\text{out}}(S) = f(S) - \Big(\frac{H}{S}\Big)^{\alpha} f\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2} - 1 .$$</div>
+<p>The second term is $f$ reflected through the barrier: it solves the same Black-Scholes equation, equals $f$ at $S = H$ (so the knock-out is worth zero there), and pays nothing on the live side at expiry. A knock-in is the rest of the vanilla:</p>
+<div class="eq">$$V_{\text{in}} = V_{\text{vanilla}} - V_{\text{out}} \qquad \text{(in-out parity).}$$</div>
+<p>Holding the knock-in and the knock-out is holding the vanilla: exactly one of the two is alive at expiry.</p>
+</section>
+<section id="map">
+<h2><span class="n">03</span>The map</h2>
+<p>Whether the barrier sits below or above the strike changes everything. A barrier is <em>regular</em> when the payoff is zero at the barrier, so the knock-out removes only paths that would have paid little. It is <em>reverse</em> when the payoff is positive at the barrier: the option can die deep in the money. Four of the sixteen cases are degenerate and are never traded.</p>
+<div class="table-wrap">
+<table class="c2 c3 barrier-map">
+<colgroup><col style="width: 28%"><col style="width: 36%"><col style="width: 36%"></colgroup>
+<thead><tr><th></th><th>Barrier below the strike, $H &lt; K$</th><th>Barrier above the strike, $H &gt; K$</th></tr></thead>
+<tbody>
+<tr><td><a href="down-and-out-call.html">Down-and-out call</a></td><td>regular</td><td>reverse</td></tr>
+<tr><td>Down-and-in call</td><td>regular</td><td>reverse</td></tr>
+<tr><td>Up-and-out call</td><td class="muted"><em>worthless: to end above $K$ the spot must cross $H$</em></td><td>reverse</td></tr>
+<tr><td>Up-and-in call</td><td class="muted"><em>the vanilla call, for the same reason</em></td><td>reverse</td></tr>
+<tr><td>Down-and-out put</td><td>reverse</td><td class="muted"><em>worthless: to end below $K$ the spot must cross $H$</em></td></tr>
+<tr><td>Down-and-in put</td><td>reverse</td><td class="muted"><em>the vanilla put, for the same reason</em></td></tr>
+<tr><td><a href="up-and-out-put.html">Up-and-out put</a></td><td>reverse</td><td>regular</td></tr>
+<tr><td>Up-and-in put</td><td>reverse</td><td>regular</td></tr>
+</tbody>
+</table>
+</div>
+<p>The pages of this section use a strike of 100, down barriers at 90 and up barriers at 110: four of the options are regular and four reverse.</p>
+<div class="sketches" aria-label="Payoffs at expiry of the four knock-outs"></div>
+</section>
+<section id="reverse">
+<h2><span class="n">04</span>Why reverse barriers are hard</h2>
+<p>On the live side, a reverse knock-out pays a payoff that is still large at the barrier. Written with vanillas, it contains a digital at $H$: the up-and-out call's live-side payoff is a call spread from $K$ to $H$ minus a digital paying $H - K$ above $H$. Close to expiry and near the barrier, that digital makes delta and gamma very large, and vega changes sign. Desks price reverse barriers with the barrier shifted a little toward the spot, a reserve for the hedge they cannot execute exactly at $H$.</p>
+</section>
+<section id="monitoring">
+<h2><span class="n">05</span>Monitoring</h2>
+<p>Real contracts check the barrier at fixings, often daily closes. A discretely monitored barrier is touched less often than a continuous one; the standard correction moves the barrier away from the spot by the factor $e^{0.5826\,\sigma\sqrt{\Delta t}}$ (Broadie, Glasserman and Kou, 1997), with $\Delta t$ the time between fixings.</p>
+</section>
+  </main>
+</div>
+<script type="module">
+  import { injectHeader, renderMath, toc } from '../assets/js/ui.js';
+  import { barrierRegime } from '../assets/js/legs.js';
+  import { barrierSketch } from '../assets/js/charts.js';
+  injectHeader();
+  // The four knock-outs at the reference strike and barriers, from the engine.
+  const sketches = document.querySelector('.sketches');
+  for (const [name, type, dir, H] of [['Down-and-out call', 'call', 'down', 90], ['Up-and-out call', 'call', 'up', 110], ['Down-and-out put', 'put', 'down', 90], ['Up-and-out put', 'put', 'up', 110]]) {
+    const leg = { type, side: 1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir, knock: 'out', H };
+    const fig = document.createElement('figure');
+    fig.className = 'sketch';
+    fig.innerHTML = `<figcaption>${name} · ${barrierRegime(leg)}</figcaption>`;
+    sketches.appendChild(fig);
+    barrierSketch(fig, leg);
+  }
+  renderMath();
+  toc(document.querySelector('.toc'), [{ id: 'eight', n: '01', label: 'Eight barriers' }, { id: 'rule', n: '02', label: 'One rule prices all of them' }, { id: 'map', n: '03', label: 'The map' }, { id: 'reverse', n: '04', label: 'Why reverse barriers are hard' }, { id: 'monitoring', n: '05', label: 'Monitoring' }]);
+</script>
+</body>
+</html>
