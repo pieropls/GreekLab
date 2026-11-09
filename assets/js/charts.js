@@ -4,7 +4,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, REF_SPOT } from './legs.js';
+import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, hasAsianLeg, REF_SPOT } from './legs.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
@@ -67,6 +67,23 @@ export function orderStrikes(state, keys, moved) {
 const keepOrder = (ctl, state, keys, key) => {
   if (keys.includes(key)) for (const k of orderStrikes(state, keys, key)) ctl.set(k, { value: state[k] });
 };
+
+// Level controls of a strategy: its strike keys, plus 'H' for a barrier leg, kept on the
+// knocked-out side of the strike (below it for a down-and-out call, above it for an
+// up-and-out put) by the same push rule. order lists the keys in increasing level.
+export function levelControls(strategy) {
+  const ref = strikesOf(strategy);
+  const keys = strikeKeys(ref.length);
+  const b = barrierLeg(strategy);
+  const order = !b ? keys : b.type === 'call' ? ['H', ...keys] : [...keys, 'H'];
+  const specs = [...strikeSpecs(ref.length), ...(b ? [{ key: 'H', label: 'H', title: 'barrier', min: STRIKE_RANGE[0], max: STRIKE_RANGE[1], step: 1 }] : [])];
+  const defaults = { ...Object.fromEntries(keys.map((k, i) => [k, ref[i]])), ...(b ? { H: b.H } : {}) };
+  const build = (st, T) => withParams(strategy, keys.map((k) => st[k]), T, b ? st.H : undefined);
+  return { keys, order, specs, defaults, barrier: b, build };
+}
+
+// A barrier level: dashed vertical line in --neg, its label on the knocked-out side.
+const barrierMarker = (type, H, label) => ({ id: 'H', axis: 'x', value: H, label, pos: 'top', anchor: type === 'call' ? 'end' : 'start', cls: 'barrier' });
 
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Hovering brings the nearest series forward
@@ -229,8 +246,10 @@ class Plot {
     const mg = this.gMarkers.selectAll('g.mk').data(markers, (mk) => mk.id);
     mg.exit().remove();
     const mEnter = mg.enter().append('g').attr('class', 'mk');
-    mEnter.append('line').attr('class', 'marker');
-    mEnter.append('text').attr('class', 'marker-label');
+    mEnter.append('line');
+    mEnter.append('text');
+    mEnter.merge(mg).select('line').attr('class', (mk) => `marker${mk.cls ? ` ${mk.cls}` : ''}`);
+    mEnter.merge(mg).select('text').attr('class', (mk) => `marker-label${mk.cls ? ` ${mk.cls}` : ''}`);
     const fresh = new Set(mEnter.nodes());
     mEnter.merge(mg).style('display', (mk) => (mk.inside ? null : 'none')).each(function (mk) {
       const sel = d3.select(this);
@@ -411,15 +430,15 @@ export function payoffChart(mount, { strategy }) {
   fig.appendChild(controls);
   const plot = new Plot(fig, { right: 62, highlight: false, endLabels: true, clearLabels: true, ariaLabel: 'Payoff and P&L chart' });
 
-  const ref = strikesOf(strategy);
-  const keys = strikeKeys(ref.length);
-  const state = { S0: 100, ...Object.fromEntries(keys.map((k, i) => [k, ref[i]])), sigma: 20, r: 4, T: 91, days: 0 };
+  const lv = levelControls(strategy);
+  const asian = hasAsianLeg(strategy); // the expiry P&L is drawn against the average G_T
+  const state = { S0: 100, ...lv.defaults, sigma: 20, r: 4, T: 91, days: 0 };
   let theo = true;
   const ctl = controlRow(
     controls,
     [
       { key: 'S0', label: 'S₀', title: 'spot at purchase', min: 40, max: 200, step: 0.5 },
-      ...strikeSpecs(ref.length),
+      ...lv.specs,
       { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
       { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
       { key: 'T', label: 'T', title: 'days to expiry at purchase', min: 1, max: 730, step: 1, unit: 'd' },
@@ -428,7 +447,7 @@ export function payoffChart(mount, { strategy }) {
     state,
     (key) => {
       if (key === 'T') ctl.set('days', { max: state.T, value: Math.min(state.days, state.T) });
-      keepOrder(ctl, state, keys, key);
+      keepOrder(ctl, state, lv.order, key);
       render();
     },
   );
@@ -442,7 +461,7 @@ export function payoffChart(mount, { strategy }) {
 
   function render(animate = true) {
     const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
-    const strat = withParams(strategy, keys.map((k) => state[k]), p.T);
+    const strat = lv.build(state, p.T);
     const near = severalExpiries(strat); // legs expire on different dates: plot the near expiry
     const premium = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
     const t = state.days / DAYS_PER_YEAR;
@@ -483,12 +502,18 @@ export function payoffChart(mount, { strategy }) {
       ...breakevens(strat, premium, p.sigma, p.r).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
       ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
+      ...(lv.barrier ? [barrierMarker(lv.barrier.type, state.H, `barrier ${state.H}`)] : []),
     ];
     plot.render(
       {
-        x: { domain: [xs[0], xs.at(-1)], tex: near ? 'S_{T_1}' : 'S_T' },
+        x: { domain: [xs[0], xs.at(-1)], tex: asian ? 'G_T' : near ? 'S_{T_1}' : 'S_T' },
         y: { domain: [d3.min(ys), d3.max(ys)], label: 'P&L' },
-        tip: { head: (v) => `P&amp;L · S<sub>T${near ? '<sub>1</sub>' : ''}</sub> = ${v.toFixed(2)}`, val: (v) => fmtSigned(v, 2), order: ['today', 'expiry'] },
+        tip: {
+          head: asian
+            ? (v) => `P&amp;L · G<sub>T</sub> = ${v.toFixed(2)} (expiry), S = ${v.toFixed(2)} (today)`
+            : (v) => `P&amp;L · S<sub>T${near ? '<sub>1</sub>' : ''}</sub> = ${v.toFixed(2)}`,
+          val: (v) => fmtSigned(v, 2), order: ['today', 'expiry'],
+        },
         series,
         fill: 'expiry',
         markers,
@@ -544,7 +569,8 @@ function thumbnail(xs, ys, w = 160, h = 90) {
 // writes it to the URL).
 
 export function greekChart(mount, greek, { strategy, state, onChange }) {
-  const keys = strikeKeys(strikesOf(strategy).length);
+  const lv = levelControls(strategy);
+  const keys = lv.keys;
   // A Greek identically zero (B1 rule, at the reference legs): the curve is the zero line.
   const zero = isZeroGreek(strategy, greek.key);
   const controls = el('div', 'controls');
@@ -564,13 +590,13 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
   const ctl = controlRow(
     controls,
     [
-      ...strikeSpecs(keys.length),
+      ...lv.specs,
       { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
       { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
     ],
     state,
     (key) => {
-      keepOrder(ctl, state, keys, key);
+      keepOrder(ctl, state, lv.order, key);
       update();
     },
   );
@@ -590,13 +616,16 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
         y: { ...(greek.symbol ? { tex: greek.symbol } : { label: greek.name.toLowerCase() }), ...(zero ? { domain: [-1, 1] } : {}) },
         tip: { head: (v) => `${head} · S = ${v.toFixed(2)}`, val: zero ? () => '0' : fmtValue },
         series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => {
-          const strat = withParams(strategy, Ks, mt.tau);
+          const strat = lv.build(state, mt.tau);
           return {
             id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
             points: xs.map((S) => [S, zero ? 0 : toDesk(strategyGreeks(strat, S, sigma, r))[greek.key]]),
           };
         }),
-        markers: Ks.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: strikeLabel(i, Ks.length), pos: 'top' })),
+        markers: [
+          ...Ks.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: strikeLabel(i, Ks.length), pos: 'top' })),
+          ...(lv.barrier ? [barrierMarker(lv.barrier.type, state.H, 'H')] : []),
+        ],
       },
       animate,
     );

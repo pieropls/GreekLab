@@ -3,15 +3,29 @@
 // on different dates (calendars): the earliest is the near expiry T1.
 // t is the time elapsed since inception, so each leg has tau = max(T - t, 0).
 // Greeks are additive across legs; a stock leg has delta = qty and nothing else.
+// A leg may have a style: 'vanilla' (default), 'digital' (pays Q), 'barrier' (knock-out at
+// H: down-and-out call, up-and-out put) or 'asian' (geometric average, call).
 
-import { price, greeks } from './bs.js';
+import { price, greeks, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from './bs.js';
 import { GREEK_KEYS } from './greeks.js';
+
+function legPrice(L, S, tau, sigma, r) {
+  if (L.style === 'digital') return digitalPrice(L.type, S, L.K, tau, sigma, r, L.Q);
+  if (L.style === 'barrier') return barrierPrice(L.type, S, L.K, L.H, tau, sigma, r);
+  if (L.style === 'asian') return asianPrice(S, L.K, tau, sigma, r);
+  return price(L.type, S, L.K, tau, sigma, r);
+}
+
+function legGreeks(L, S, tau, sigma, r) {
+  if (L.style === 'digital') return digitalGreeks(L.type, S, L.K, tau, sigma, r, L.Q);
+  if (L.style === 'barrier') return barrierGreeks(L.type, S, L.K, L.H, tau, sigma, r);
+  if (L.style === 'asian') return asianGreeks(S, L.K, tau, sigma, r);
+  return greeks(L.type, S, L.K, tau, sigma, r);
+}
 
 export function strategyPrice(strategy, S, sigma, r, t = 0) {
   let v = (strategy.stock || 0) * S;
-  for (const L of strategy.legs) {
-    v += L.side * L.qty * price(L.type, S, L.K, Math.max(L.T - t, 0), sigma, r);
-  }
+  for (const L of strategy.legs) v += L.side * L.qty * legPrice(L, S, Math.max(L.T - t, 0), sigma, r);
   return v;
 }
 
@@ -19,14 +33,19 @@ export function strategyGreeks(strategy, S, sigma, r, t = 0) {
   const out = Object.fromEntries(GREEK_KEYS.map((k) => [k, 0]));
   out.delta = strategy.stock || 0;
   for (const L of strategy.legs) {
-    const g = greeks(L.type, S, L.K, Math.max(L.T - t, 0), sigma, r);
+    const g = legGreeks(L, S, Math.max(L.T - t, 0), sigma, r);
     for (const k of GREEK_KEYS) out[k] += L.side * L.qty * g[k];
   }
   return out;
 }
 
-// Payoff of one leg at its own expiry.
+// Payoff of one leg at its own expiry. A digital pays Q in the money; a barrier leg is
+// plotted as the vanilla payoff where S_T is on the live side of H and 0 beyond it; an
+// Asian leg pays (G_T - K)^+, plotted against the average G_T.
 function legPayoff(L, ST) {
+  const itm = L.type === 'call' ? ST > L.K : ST < L.K;
+  if (L.style === 'digital') return itm ? L.Q : 0;
+  if (L.style === 'barrier' && (L.type === 'call' ? ST <= L.H : ST >= L.H)) return 0;
   return L.type === 'call' ? Math.max(ST - L.K, 0) : Math.max(L.K - ST, 0);
 }
 
@@ -41,6 +60,9 @@ export function payoffAtExpiry(strategy, ST) {
 const nearExpiry = (strategy) => Math.min(...strategy.legs.map((L) => L.T));
 const EPS_T = 1e-9;
 export const severalExpiries = (strategy) => strategy.legs.some((L) => L.T > nearExpiry(strategy) + EPS_T);
+// The P&L at the near expiry is piecewise linear unless legs expire at different dates or a
+// digital leg makes it a step: then the markers are found numerically.
+const numericMarkers = (strategy) => severalExpiries(strategy) || strategy.legs.some((L) => L.style === 'digital');
 
 // Value at the near expiry T1, spot S: the legs expiring at T1 pay their payoff, later legs
 // are priced by Black-Scholes at their remaining time (sigma and r unchanged). With one
@@ -49,12 +71,13 @@ export function valueAtFirstExpiry(strategy, S, sigma, r) {
   const T1 = nearExpiry(strategy);
   let v = (strategy.stock || 0) * S;
   for (const L of strategy.legs) {
-    v += L.side * L.qty * (L.T > T1 + EPS_T ? price(L.type, S, L.K, L.T - T1, sigma, r) : legPayoff(L, S));
+    v += L.side * L.qty * (L.T > T1 + EPS_T ? legPrice(L, S, L.T - T1, sigma, r) : legPayoff(L, S));
   }
   return v;
 }
 
-// Markers when the P&L at the near expiry is not piecewise linear (several expiries): a
+// Markers when the P&L at the near expiry is not piecewise linear (several expiries, or a
+// digital's step, whose breakeven is the strike when the P&L changes sign across it): a
 // uniform grid of 20,001 points on [0, 4 max K]; breakevens are its sign changes refined
 // by bisection to 1e-8; max loss and max gain are its extremes (and the values at the
 // strikes), unbounded when the slope
@@ -76,29 +99,33 @@ function numericShape(strategy, premium, sigma, r) {
       if (fa * fc <= 0) b = c;
       else [a, fa] = [c, fc];
     }
-    roots.push((a + b) / 2);
+    const root = (a + b) / 2;
+    // A sign change across a digital's jump is the strike itself.
+    const jump = strategy.legs.find((L) => L.style === 'digital' && Math.abs(L.K - root) < 1e-6);
+    roots.push(jump ? jump.K : root);
   }
   // The extremes sit at kinks (strikes of the legs expiring at T1): include them exactly.
   const at = [...ys, ...strategy.legs.map((L) => f(L.K))];
   return { roots, min: Math.min(...at), max: Math.max(...at), slope: netSlope(strategy) };
 }
 
-// Slope of the P&L above every strike: calls contribute side * qty, stock its quantity.
+// Slope of the P&L above every strike: calls contribute side * qty, stock its quantity; a
+// digital pays a fixed amount, so it adds no slope.
 const netSlope = (strategy) =>
-  (strategy.stock || 0) + strategy.legs.reduce((s, L) => s + (L.type === 'call' ? L.side * L.qty : 0), 0);
+  (strategy.stock || 0) + strategy.legs.reduce((s, L) => s + (L.type === 'call' && L.style !== 'digital' ? L.side * L.qty : 0), 0);
 
 // P&L at expiry is piecewise linear in S_T, with kinks at the strikes. Breakevens,
 // max loss and max gain follow exactly from its values at 0 and at each strike and
 // from its slope beyond the last strike. premium = net amount paid at inception.
 function expiryShape(strategy) {
-  const kinks = [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
+  const kinks = [...new Set(strategy.legs.flatMap((L) => (L.style === 'barrier' ? [L.K, L.H] : [L.K])))].sort((a, b) => a - b);
   return { points: [0, ...kinks], slope: netSlope(strategy) };
 }
 
 // Breakevens, max loss and max gain of the P&L at the (near) expiry. sigma and r price the
 // legs still alive at the near expiry; they are not used when every leg expires together.
 export function breakevens(strategy, premium, sigma = 0.2, r = 0.04) {
-  if (severalExpiries(strategy)) return numericShape(strategy, premium, sigma, r).roots;
+  if (numericMarkers(strategy)) return numericShape(strategy, premium, sigma, r).roots;
   const { points, slope } = expiryShape(strategy);
   const f = (S) => payoffAtExpiry(strategy, S) - premium;
   const out = [];
@@ -119,7 +146,7 @@ export function breakevens(strategy, premium, sigma = 0.2, r = 0.04) {
 
 // Largest possible loss (positive number), or Infinity when the loss is unbounded.
 export function maxLoss(strategy, premium, sigma = 0.2, r = 0.04) {
-  if (severalExpiries(strategy)) {
+  if (numericMarkers(strategy)) {
     const { min, slope } = numericShape(strategy, premium, sigma, r);
     return slope < 0 ? Infinity : -min;
   }
@@ -130,7 +157,7 @@ export function maxLoss(strategy, premium, sigma = 0.2, r = 0.04) {
 
 // Largest possible gain, or Infinity when the gain is unbounded.
 export function maxGain(strategy, premium, sigma = 0.2, r = 0.04) {
-  if (severalExpiries(strategy)) {
+  if (numericMarkers(strategy)) {
     const { max, slope } = numericShape(strategy, premium, sigma, r);
     return slope > 0 ? Infinity : max;
   }
@@ -336,15 +363,23 @@ export function exposureSign(strategy, key, opts) {
 // Same structure, re-struck and re-dated (used by the chart controls). Ks holds the
 // distinct strikes in increasing order: each leg takes the value at the index of its
 // reference strike. T sets the near expiry: every leg's maturity shifts by T - T0, T0 the
-// earliest reference maturity, so the gap between expiries is kept.
-export function withParams(strategy, Ks, T) {
+// earliest reference maturity, so the gap between expiries is kept. H, when given, is the
+// barrier level of barrier legs.
+export function withParams(strategy, Ks, T, H) {
   const ref = strikesOf(strategy);
   const T0 = nearExpiry(strategy);
   return {
     ...strategy,
-    legs: strategy.legs.map((L) => ({ ...L, K: Ks[ref.indexOf(L.K)], T: L.T + (T - T0) })),
+    legs: strategy.legs.map((L) => ({
+      ...L, K: Ks[ref.indexOf(L.K)], T: L.T + (T - T0), ...(L.style === 'barrier' && H != null ? { H } : {}),
+    })),
   };
 }
+
+// The barrier leg of a strategy, if any (its H gets a slider and a marker).
+export const barrierLeg = (strategy) => strategy.legs.find((L) => L.style === 'barrier') || null;
+// An Asian leg: the expiry P&L is drawn against the average G_T.
+export const hasAsianLeg = (strategy) => strategy.legs.some((L) => L.style === 'asian');
 
 export const LONG_CALL = { name: 'Long Call', legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }] };
 

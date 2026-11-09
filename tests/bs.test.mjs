@@ -3,7 +3,7 @@
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
-import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
+import { normCdf, normPdf, d1d2, price, greeks, toDesk, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from '../assets/js/bs.js';
 import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
@@ -758,6 +758,81 @@ section('batch 04 engine: several expiries (T shift, value at the near expiry, m
   check('calendar: two breakevens', be.length === 2 && Math.abs(be[0] - 94.8629) < 1e-3 && Math.abs(be[1] - 107.7255) < 1e-3, JSON.stringify(be));
   near('calendar max loss = debit', maxLoss(cal, D0, 0.2, 0.04), D0, 1e-9);
   near('calendar max gain C(K, K, 0.25) − D0', maxGain(cal, D0, 0.2, 0.04), price('call', 100, 100, 0.25, 0.2, 0.04) - D0, 1e-9);
+});
+
+// 9j. Batch 04 engine, B3: digital, barrier and Asian legs. Every Greek against central
+// finite differences of the price function, Richardson-extrapolated (second- and
+// third-order Greeks too), on S 80 to 125, tau 0.05 to 1, sigma 15% and 30%, r 2% and 6%.
+section('batch 04 engine: digital, barrier and Asian Greeks against finite differences', () => {
+  const rich = (D, h) => (4 * D(h / 2) - D(h)) / 3;
+  const d1 = (f, x, h) => rich((h) => (f(x + h) - f(x - h)) / (2 * h), h);
+  const d2 = (f, x, h) => rich((h) => (f(x + h) - 2 * f(x) + f(x - h)) / (h * h), h);
+  const d3 = (f, x, h) => rich((h) => (f(x + 2 * h) - 2 * f(x + h) + 2 * f(x - h) - f(x - 2 * h)) / (2 * h ** 3), h);
+  const dxy = (f, x, y, h, k) => rich((s) => (f(x + s * h, y + s * k) - f(x + s * h, y - s * k) - f(x - s * h, y + s * k) + f(x - s * h, y - s * k)) / (4 * s * s * h * k), 1);
+  // Barrier levels away from the tested spots (80 to 125), so every point is alive.
+  const products = {
+    'digital call': [(S, t, v, q) => digitalPrice('call', S, 100, t, v, q, 10), (S, t, v, q) => digitalGreeks('call', S, 100, t, v, q, 10)],
+    'digital put': [(S, t, v, q) => digitalPrice('put', S, 100, t, v, q, 10), (S, t, v, q) => digitalGreeks('put', S, 100, t, v, q, 10)],
+    'barrier call': [(S, t, v, q) => barrierPrice('call', S, 100, 70, t, v, q), (S, t, v, q) => barrierGreeks('call', S, 100, 70, t, v, q)],
+    'barrier put': [(S, t, v, q) => barrierPrice('put', S, 100, 140, t, v, q), (S, t, v, q) => barrierGreeks('put', S, 100, 140, t, v, q)],
+    'asian call': [(S, t, v, q) => asianPrice(S, 100, t, v, q), (S, t, v, q) => asianGreeks(S, 100, t, v, q)],
+  };
+  for (const [name, [V, G]] of Object.entries(products)) {
+    for (const S of [80, 92, 100, 110, 125]) for (const tau of [0.05, 0.25, 1]) for (const sigma of [0.15, 0.3]) for (const rr of [0.02, 0.06]) {
+      const g = G(S, tau, sigma, rr);
+      const hS = 2e-3 * S;
+      const hv = 2e-3;
+      const ht = Math.min(1e-3, tau / 20);
+      const hr = 1e-3;
+      // dV/dt = -dV/dtau.
+      const fd = {
+        delta: d1((x) => V(x, tau, sigma, rr), S, hS),
+        gamma: d2((x) => V(x, tau, sigma, rr), S, hS),
+        speed: d3((x) => V(x, tau, sigma, rr), S, hS),
+        vega: d1((x) => V(S, tau, x, rr), sigma, hv),
+        volga: d2((x) => V(S, tau, x, rr), sigma, hv),
+        theta: -d1((x) => V(S, x, sigma, rr), tau, ht),
+        rho: d1((x) => V(S, tau, sigma, x), rr, hr),
+        vanna: dxy((x, y) => V(x, tau, y, rr), S, sigma, hS, hv),
+        charm: -dxy((x, y) => V(x, y, sigma, rr), S, tau, hS, ht),
+        veta: -dxy((x, y) => V(S, y, x, rr), sigma, tau, hv, ht),
+      };
+      const scale = 1e-6 * (1 + Math.abs(V(S, tau, sigma, rr)));
+      for (const k of Object.keys(fd)) {
+        const tol = 1e-4 * Math.abs(fd[k]) + scale;
+        check(`${name} ${k} S=${S} tau=${tau} sigma=${sigma} r=${rr}`, Math.abs(g[k] - fd[k]) <= tol, `closed ${g[k]}, fd ${fd[k]}`);
+      }
+    }
+  }
+  // Reference values at S = K = 100, tau = 0.25, sigma = 0.2, r = 0.04 (D.1, D.2).
+  const rel = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want) + 1e-6, `got ${got}, want ${want}`);
+  const ref = {
+    'digital call': [digitalPrice('call', 100, 100, 0.25, 0.2, 0.04, 10), digitalGreeks('call', 100, 100, 0.25, 0.2, 0.04, 10), 5.147653,
+      [0.394479, -0.005917, -2.958595, -0.188573, 8.575070, -1.957604, 19.613019, 0.806710, 5.784053, -0.003797]],
+    'barrier call': [barrierPrice('call', 100, 100, 90, 0.25, 0.2, 0.04), barrierGreeks('call', 100, 100, 90, 0.25, 0.2, 0.04), 4.424887,
+      [0.577333, 0.034566, 17.669139, -9.113965, 12.789433, 0.361753, -44.552321, -0.309083, -15.914024, 0.000253]],
+    'barrier put': [barrierPrice('put', 100, 100, 110, 0.25, 0.2, 0.04), barrierGreeks('put', 100, 100, 110, 0.25, 0.2, 0.04), 3.379736,
+      [-0.467281, 0.034075, 16.407955, -4.698656, -11.653291, -0.688787, -60.302428, 0.103599, -8.495725, -0.001763]],
+    'asian call': [asianPrice(100, 100, 0.25, 0.2, 0.04), asianGreeks(100, 100, 0.25, 0.2, 0.04), 2.497456,
+      [0.537097, 0.068347, 10.943616, -5.351742, 6.089348, -0.146866, -1.795138, -0.067206, -20.437700, -0.001880]],
+  };
+  for (const [name, [v, g, wv, wg]] of Object.entries(ref)) {
+    rel(`${name} price`, v, wv);
+    GREEKS.forEach((x, i) => rel(`${name} ${x.key}`, g[x.key], wg[i]));
+  }
+  // Digital put + digital call = Q e^{-r tau}; a barrier leg is worth 0 at the barrier and
+  // beyond it, with every Greek 0; as H -> 0 the barrier call tends to the call.
+  for (const { S, tau, sigma } of grid()) {
+    near(`digital put + call = Q e^{-r tau} S=${S} tau=${tau}`, digitalPrice('put', S, 100, tau, sigma, r, 10) + digitalPrice('call', S, 100, tau, sigma, r, 10), 10 * Math.exp(-r * tau), 1e-12);
+  }
+  near('barrier call at S = H', barrierPrice('call', 90, 100, 90, 0.25, 0.2, 0.04), 0, 1e-12);
+  near('barrier put at S = H', barrierPrice('put', 110, 100, 110, 0.25, 0.2, 0.04), 0, 1e-12);
+  check('barrier call knocked out: every Greek 0', Object.values(barrierGreeks('call', 85, 100, 90, 0.25, 0.2, 0.04)).every((x) => x === 0));
+  check('barrier put knocked out: every Greek 0', Object.values(barrierGreeks('put', 115, 100, 110, 0.25, 0.2, 0.04)).every((x) => x === 0));
+  near('barrier call with H = 1 is the call', barrierPrice('call', 100, 100, 1, 0.25, 0.2, 0.04), price('call', 100, 100, 0.25, 0.2, 0.04), 1e-10);
+  // Reflection: V = C(S) - (H/S)^alpha C(H^2/S).
+  const alpha = (2 * 0.04) / 0.04;
+  near('barrier call reflection', barrierPrice('call', 105, 100, 90, 0.25, 0.2, 0.04), price('call', 105, 100, 0.25, 0.2, 0.04) - (90 / 105) ** alpha * price('call', 90 * 90 / 105, 100, 0.25, 0.2, 0.04), 1e-12);
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

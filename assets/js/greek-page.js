@@ -2,26 +2,26 @@
 // One renderer for every strategy and every Greek. The content (closed form,
 // paragraph, derivation) is the <article data-greek> slot of explore/<slug>.html,
 // fetched at load: the strategy file stays the single source. Chart parameters
-// live in the URL (&K= or &K1=&K2=, &sigma=&r=&m=), so they persist from one Greek to
-// the next.
+// live in the URL (&K= or &K1=…&K4=, &H= for a barrier, &sigma=&r=&m=), so they persist
+// from one Greek to the next.
 
 import { injectHeader, renderMath, formulaBox } from './ui.js';
-import { CATALOGUE, exposureTags, strikesOf } from './legs.js';
+import { CATALOGUE, exposureTags } from './legs.js';
 import { GREEKS } from './greeks.js';
-import { greekChart, strikeKeys, orderStrikes, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
+import { greekChart, levelControls, orderStrikes, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
 
 const DEFAULTS = { sigma: 20, r: 4 };
 const LIMITS = { K: [40, 200], sigma: [5, 80], r: [0, 10] };
 
-// One strike parameter per distinct strike of the reference legs (K, or K1, K2),
-// defaulting to the reference strikes and kept in increasing order.
-function readState(q, keys, ref) {
+// One level parameter per distinct strike of the reference legs (K, or K1 … K4), plus H
+// for a barrier, defaulting to the reference levels and kept in increasing order.
+function readState(q, lv) {
   const num = (k, lim, def) => {
     const v = parseFloat(q.get(k));
     return Number.isFinite(v) ? Math.min(lim[1], Math.max(lim[0], v)) : def;
   };
-  const st = Object.fromEntries(keys.map((k, i) => [k, num(k, LIMITS.K, ref[i])]));
-  orderStrikes(st, keys, keys[0]);
+  const st = Object.fromEntries(lv.order.map((k) => [k, num(k, LIMITS.K, lv.defaults[k])]));
+  orderStrikes(st, lv.order, lv.order[0]);
   const ids = (q.get('m') || '').split(',').filter((id) => MATURITIES.some((m) => m.id === id));
   return { ...st, sigma: num('sigma', LIMITS.sigma, DEFAULTS.sigma), r: num('r', LIMITS.r, DEFAULTS.r), on: new Set(ids.length ? ids : DEFAULT_MATURITIES) };
 }
@@ -83,10 +83,10 @@ async function render() {
   const text = parts.filter((n) => n !== formula && !derivations.includes(n));
 
   const strategy = entry.strategy;
-  const keys = strikeKeys(strikesOf(strategy).length);
-  const state = readState(q, keys, strikesOf(strategy));
+  const lv = levelControls(strategy);
+  const state = readState(q, lv);
   const params = (st) =>
-    `${keys.map((k) => `${k}=${st[k]}`).join('&')}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
+    `${lv.order.map((k) => `${k}=${st[k]}`).join('&')}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
   const pageUrl = (slug, key, st) => `greek.html?s=${slug}&g=${key}&${params(st)}`;
 
   const crumbs = el('nav', 'crumbs');

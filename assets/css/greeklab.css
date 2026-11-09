@@ -386,6 +386,8 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .series { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
 .series-label { font-size: 12px; }
 .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.marker.barrier { stroke: var(--neg); }
+.marker-label.barrier { fill: var(--neg); }
 /* Halo in the page colour: no line ever runs through a marker label. */
 .marker-label { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .crosshair { stroke: var(--ink); stroke-width: 1; opacity: 0.35; }
