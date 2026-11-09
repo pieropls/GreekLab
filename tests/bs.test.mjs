@@ -1060,6 +1060,16 @@ B4['barrier-put'] = {
   },
 };
 
+B4['asian-call'] = {
+  legs: [['call', +1, 100, 1, 0.25, { style: 'asian' }]],
+  value: 2.497456, be: [102.4975], loss: 2.4975, gain: Infinity,
+  greeks: [0.537097, 0.068347, 10.943616, -5.351742, 6.089348, -0.146866, -1.795138, -0.067206, -20.437700, -0.001880],
+  tags: {
+    delta: 'long', gamma: 'long', vega: 'long, short deep ITM', theta: 'short', rho: 'long', vanna: 'long OTM, short ITM',
+    volga: 'long, short deep ITM', charm: 'short OTM, long ITM', veta: 'short, long deep ITM', speed: 'long OTM, short ITM',
+  },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
