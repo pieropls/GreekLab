@@ -911,6 +911,8 @@ B4['long-synthetic'] = {
   sign: { gamma: '0', delta: '+' },
 };
 
+B4['short-synthetic'] = mirrorOf('long-synthetic', B4['long-synthetic'], { legs: [['call', -1, 100], ['put', +1, 100]], twin: null, sign: null });
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
