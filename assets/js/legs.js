@@ -425,6 +425,7 @@ const LIVE = {
   'long-call-calendar': { legs: [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.5, qty: 1 }] },
   'short-call-calendar': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 100, T: 0.5, qty: 1 }] },
   'long-put-calendar': { legs: [{ type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 100, T: 0.5, qty: 1 }] },
+  'short-put-calendar': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 100, T: 0.5, qty: 1 }] },
 };
 
 const GROUPS = [

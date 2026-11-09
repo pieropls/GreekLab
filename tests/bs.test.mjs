@@ -986,6 +986,8 @@ B4['long-put-calendar'] = {
   }, rho: 'short' },
 };
 
+B4['short-put-calendar'] = mirrorOf('long-put-calendar', B4['long-put-calendar'], { legs: [['put', +1, 100, 1, 0.25], ['put', -1, 100, 1, 0.5]], twin: null });
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
