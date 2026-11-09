@@ -22,6 +22,17 @@
 <p>A digital put pays $Q$ at expiry if the underlying ends below the strike $K$, and nothing otherwise. You pay $D_0 = Qe^{-r\tau}N(-d_2)$.</p>
 </section>
 
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, spot 100"],
+  ["Type", "cash-or-nothing put"],
+  ["Strike", "K = 100"],
+  ["Payout", "Q = 10"],
+  ["Maturity", "3 months"],
+  ["Payoff", "Q if S_T < K, else 0"]
+]
+</script>
+
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = Q\,\mathbf{1}_{\{S_T &lt; K\}}, \qquad \text{P\&amp;L}_T = Q\,\mathbf{1}_{\{S_T &lt; K\}} - D_0 .$$</div>
 </section>
@@ -41,12 +52,45 @@
 </details>
 </section>
 
-<section data-slot="when">
+<section data-slot="who">
 <ul>
 <li>You want a fixed payout if the underlying ends below a level: a bounded bet on a fall.</li>
 <li>Digital puts sit inside many structured products as the barrier or knock-in leg.</li>
 </ul>
 </section>
+
+<section data-slot="replication">
+<p>A desk that sells a digital cannot hedge the jump at the strike, so it buys a put spread that pays at least as much: long $Q/h$ puts struck at $K + h$, short $Q/h$ puts struck at $K$. The spread pays $Q$ below $K$ and climbs from 0 to $Q$ between $K + h$ and $K$, where the digital pays nothing: it always pays at least the digital, an <em>overhedge</em>. Its cost exceeds the digital's by the shaded area below. As $h \to 0$ the spread converges to the digital, and its size $Q/h$ grows without bound: desks choose $h$ to trade off the extra cost against the size of the hedge.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "put spread",
+  "instruments": [
+    {
+      "type": "put",
+      "K": "K + h",
+      "qty": "Q / h"
+    },
+    {
+      "type": "put",
+      "K": "K",
+      "qty": "-Q / h"
+    }
+  ],
+  "controls": [
+    {
+      "key": "h",
+      "label": "h",
+      "title": "spread width",
+      "min": 0.5,
+      "max": 10,
+      "step": 0.5,
+      "value": 2
+    }
+  ]
+}
+</script>
 
 <script type="application/json" data-slot="exposure">
 [
