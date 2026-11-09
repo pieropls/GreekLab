@@ -913,6 +913,21 @@ B4['long-synthetic'] = {
 
 B4['short-synthetic'] = mirrorOf('long-synthetic', B4['long-synthetic'], { legs: [['call', -1, 100], ['put', +1, 100]], twin: null, sign: null });
 
+// D.3: calls (-1 at 95, +1 at 105) plus one share plus a bond paying -95.
+B4['risk-reversal'] = {
+  legs: [['put', -1, 95], ['call', +1, 105]],
+  value: 0.790272, be: [105.7903], loss: 95.7903, gain: Infinity,
+  greeks: [0.621405, 0.005656, 2.828157, -3.585274, 15.337567, 1.726391, -15.938770, -0.713182, -6.073246, 0.003340],
+  twin: { legs: [['call', -1, 95], ['call', +1, 105]], stock: 1, bond: -95 },
+  tags: {
+    delta: 'long', gamma: 'short below K₁, long above K₂', vega: 'short below K₁, long above K₂',
+    theta: 'short far below K₁, long below K₁, short above K₁', rho: 'long',
+    vanna: 'short below K₁, long K₁ to K₂, short above K₂', volga: 'short below K₁, long above K₂',
+    charm: 'long below K₁, short K₁ to K₂, long above K₂', veta: 'long below K₁, short above K₂',
+    speed: 'short below K₁, long K₁ to K₂, short above K₂',
+  },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });

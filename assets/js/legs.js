@@ -419,6 +419,7 @@ const LIVE = {
   'short-iron-condor': { legs: [{ type: 'put', side: +1, K: 90, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 110, T: 0.25, qty: 1 }] },
   'long-synthetic': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }] },
   'short-synthetic': { legs: [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }] },
+  'risk-reversal': { legs: [{ type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.25, qty: 1 }] },
 };
 
 const GROUPS = [

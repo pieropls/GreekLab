@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risk Reversal · GreekLab</title>
+<meta name="description" content="Risk Reversal: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="risk-reversal">
+
+<section data-slot="definition">
+<p>A risk reversal sells an out-of-the-money put struck at $K_1$ and buys an out-of-the-money call struck at $K_2 &gt; K_1$, with the same expiry. You pay $D_0 = C_0(K_2) - P_0(K_1)$, often close to zero, and hold a bullish position with no exposure between the strikes. Desks also use the name for the price of this trade in volatility terms, the market's standard measure of skew.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (S_T - K_2)^+ - (K_1 - S_T)^+, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= C(K_2) - P(K_1) \\ &amp;= S\Big[N\big(d_1^{(2)}\big) + N\big(-d_1^{(1)}\big)\Big] - e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) + K_1N\big(-d_2^{(1)}\big)\Big], \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is long one call at $K_2$ and short one put at $K_1$, so $V = C(K_2) - P(K_1)$. With the call and put prices from the <a href="long-call.html">Long Call</a> and <a href="long-put.html">Long Put</a> pages, each evaluated at its own strike, the terms in $S$ and in $e^{-r\tau}$ are grouped. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the skew</summary>
+<p>At expiry the payoff is $-(K_1 - S_T)$ below $K_1$, zero between the strikes and $S_T - K_2$ above $K_2$:</p>
+<div class="eq">$$\text{Breakeven} = K_2 + D_0 \;(D_0 &gt; 0) \text{ or } K_1 + D_0 \;(D_0 &lt; 0), \qquad \text{Max loss} = K_1 + D_0 \text{ (if the stock goes to zero)},$$</div>
+<p>and the gain is unlimited. In volatility terms, the 25-delta risk reversal is $\sigma_{25\Delta\,\text{call}} - \sigma_{25\Delta\,\text{put}}$, the implied volatility of the 25-delta call minus that of the 25-delta put. On equity indices it is negative: puts are dearer than calls. A single Black-Scholes volatility, as on this page, sets it to zero.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You are bullish and want upside through the call, paid for by selling downside through the put.</li>
+<li><em>Zero-cost</em>: the strikes are chosen so that $D_0 \approx 0$; the price of the trade is the downside you accept below $K_1$.</li>
+<li><em>Skew trade</em>: buying the risk reversal is long the call's implied volatility and short the put's; it gains when the skew flattens.</li>
+<li>In currencies, the risk reversal is quoted every day and read as the market's directional bias.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Long everywhere: close to 1 outside the strikes, small between them."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity near the put sold, long near the call bought."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility near the put strike, gains near the call strike."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Earns the put's decay near $K_1$, pays the call's above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(0,\\,K_2\\tau e^{-r\\tau})$",
+    "effect": "Gains when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K_2) - \Delta_P(K_1) \\ &amp;= N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big) + 1 \end{aligned}$$</div>
+<p>The call's delta minus the put's, between 0 and 1: close to 1 far below $K_1$ (the put sold behaves like a long share) and far above $K_2$, small between the strikes. As expiry approaches: 1 below $K_1$, 0 between, 1 above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\Delta = \Delta_C(K_2) - \Delta_P(K_1) = N\big(d_1^{(2)}\big) - N\big(d_1^{(1)}\big) + 1$. The call's and the put's delta are derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> and <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K_2) - \Gamma_P(K_1) \\ &amp;= \dfrac{N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Negative near the put strike, positive near the call strike: short convexity on the downside, long on the upside.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\Gamma = \Gamma_C(K_2) - \Gamma_P(K_1) = \dfrac{N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)}{S\sigma\sqrt{\tau}}$. The call's and the put's gamma are derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> and <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K_2) - \nu_P(K_1) \\ &amp;= S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Negative near $K_1$, positive near $K_2$, close to zero in the middle: the position is a bet on the skew more than on the level of volatility.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\nu = \nu_C(K_2) - \nu_P(K_1) = S\sqrt{\tau}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big]$. The call's and the put's vega are derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> and <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K_2) - \Theta_P(K_1) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] - re^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) + K_1N\big(-d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Positive near the put strike, where the decay of the put sold dominates; negative above it, and again far below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\Theta = \Theta_C(K_2) - \Theta_P(K_1) = -\dfrac{S\sigma}{2\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big) - N'\big(d_1^{(1)}\big)\Big] - re^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) + K_1N\big(-d_2^{(1)}\big)\Big]$. The call's and the put's theta are derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> and <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K_2) - \rho_P(K_1) \\ &amp;= \tau e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) + K_1N\big(-d_2^{(1)}\big)\Big] \end{aligned}$$</div>
+<p>Positive: a higher rate raises the call bought and lowers the put sold.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\rho = \rho_C(K_2) - \rho_P(K_1) = \tau e^{-r\tau}\Big[K_2N\big(d_2^{(2)}\big) + K_1N\big(-d_2^{(1)}\big)\Big]$. The call's and the put's rho are derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> and <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K_2) - \text{vanna}_P(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma} \end{aligned}$$</div>
+<p>Positive between the strikes, negative outside them: in the middle, a rise in volatility raises the delta. The risk reversal is the standard vanna trade.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\text{vanna} = \text{vanna}_C(K_2) - \text{vanna}_P(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\,d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_2^{(1)}}{\sigma}$. The call's and the put's vanna are derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> and <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K_2) - \text{volga}_P(K_1) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$, positive above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\text{volga} = \text{volga}_C(K_2) - \text{volga}_P(K_1) = \dfrac{S\sqrt{\tau}}{\sigma}\Big[N'\big(d_1^{(2)}\big)\,d_1^{(2)}d_2^{(2)} - N'\big(d_1^{(1)}\big)\,d_1^{(1)}d_2^{(1)}\Big]$. The call's and the put's volga are derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> and <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K_2) - \text{charm}_P(K_1) \\ &amp;= -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward 0 between the strikes and toward 1 outside them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\text{charm} = \text{charm}_C(K_2) - \text{charm}_P(K_1) = -\dfrac{N'\big(d_1^{(2)}\big)\big(2r\tau - d_2^{(2)}\sigma\sqrt{\tau}\big) - N'\big(d_1^{(1)}\big)\big(2r\tau - d_2^{(1)}\sigma\sqrt{\tau}\big)}{2\tau\,\sigma\sqrt{\tau}}$. The call's and the put's charm are derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> and <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K_2) - \text{veta}_P(K_1) \\ &amp;= S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Positive below $K_1$, negative above $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\text{veta} = \text{veta}_C(K_2) - \text{veta}_P(K_1) = S\Big[N'\big(d_1^{(2)}\big)\Big(\dfrac{r\,d_1^{(2)}}{\sigma} - \dfrac{1 + d_1^{(2)}d_2^{(2)}}{2\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(\dfrac{r\,d_1^{(1)}}{\sigma} - \dfrac{1 + d_1^{(1)}d_2^{(1)}}{2\sqrt{\tau}}\Big)\Big]$. The call's and the put's veta are derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> and <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K_2) - \text{speed}_P(K_1) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big] \end{aligned}$$</div>
+<p>Negative below $K_1$ and above $K_2$, positive between the strikes.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The risk reversal is worth $V = C(K_2) - P(K_1)$. Greeks add across legs: $\text{speed} = \text{speed}_C(K_2) - \text{speed}_P(K_1) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\Big[N'\big(d_1^{(2)}\big)\Big(1 + \dfrac{d_1^{(2)}}{\sigma\sqrt{\tau}}\Big) - N'\big(d_1^{(1)}\big)\Big(1 + \dfrac{d_1^{(1)}}{\sigma\sqrt{\tau}}\Big)\Big]$. The call's and the put's speed are derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> and <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Downside.</em> Below $K_1$ the position loses like a long share; a zero-cost risk reversal is not a free trade.</li>
+<li><em>Skew.</em> With equity skew, the put sold is rich and the call bought cheap in volatility terms, which is why a zero-cost risk reversal needs a call strike closer to the spot than the put strike.</li>
+<li><em>Early assignment.</em> The put sold can be assigned early when deep in the money.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
