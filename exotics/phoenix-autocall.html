@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phoenix Autocall · GreekLab</title>
+<meta name="description" content="Phoenix Autocall: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="phoenix-autocall">
+
+<section data-slot="definition">
+<p>A Phoenix autocall pays a coupon on every observation date when the underlying is at or above a coupon barrier, and repays early the first time it is at or above its initial level. With the memory feature, coupons missed on earlier dates are paid at the next date the barrier is met. If it is never called, the notional comes back at maturity, unless the underlying ends below the capital barrier.</p>
+</section>
+
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, initial level S₀ = 100"],
+  ["Notional", "100"],
+  ["Maturity", "3 years"],
+  ["Observations", "quarterly (12 dates)"],
+  ["Autocall trigger", "100% of S₀, from the first date"],
+  ["Coupon", "1.25% per quarter (5% a year), paid if S ≥ 70% of S₀, with memory"],
+  ["Capital barrier", "60% of S₀, at maturity only"],
+  ["Redemption if never called", "100 if S_T ≥ 60, else 100·S_T/S₀"]
+]
+</script>
+
+<section data-slot="payoff">
+<p>At each date $t_i$: if $S_{t_i} \ge 70$, pay $1.25$ times the number of quarters since the last coupon paid; if also $S_{t_i} \ge 100$, repay 100 and end. If never called, at $t_{12}$: $100$ if $S_{t_{12}} \ge 60$, $100\,S_{t_{12}}/S_0$ otherwise.</p>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = \mathbb{E}^{\mathbb{Q}}\Big[\sum_{i \le \nu} e^{-rt_i}\,c_i + e^{-rt_\nu}R_\nu\Big],$$</div>
+<p>with $\nu$ the call date (or 12), $c_i$ the coupon paid at $t_i$ (memory included) and $R_\nu$ the redemption; estimated by Monte Carlo, with its standard error (50,000 paths): $V = $ <span data-live="mc-price"></span>.</p>
+<details class="derivation"><summary>Why Monte Carlo</summary>
+<p>Being called at $t_i$ means being below the trigger at every earlier date and above it at $t_i$: a joint condition on the spot at several dates. These probabilities are multivariate normal integrals with no simple closed form. Simulating $\ln S$ exactly on the twelve dates gives an unbiased estimate; its standard error falls as $1/\sqrt{N}$. With the memory, each coupon depends on the whole path.</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<p>Compared with the Athena, the investor is paid while waiting: coupons arrive on every date above 70, called or not. In exchange the coupon is lower, and the quarterly trigger shortens the expected life of the note.</p>
+</section>
+
+<section data-slot="who">
+<ul>
+<li>Investors who want a regular income and accept capital risk below 60%.</li>
+<li>Popular when markets are expected to stay range-bound: coupons keep coming between 70 and 100.</li>
+</ul>
+</section>
+
+<section data-slot="replication">
+<p>As for the Athena, the value splits into pieces priced on the same paths: a strip of coupon digitals at 70 (with memory, each depends on the earlier dates), a strip of autocall digitals at 100 paying the notional back, the notional repaid at maturity on paths never called, and a short down-and-in put at 60 observed at maturity. The coupon barrier adds digital risk at 70 to the issuer's book.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "the pieces",
+  "pieces": [
+    {
+      "key": "coupons",
+      "label": "coupon digitals at 70, with memory",
+      "qty": 1
+    },
+    {
+      "key": "calls",
+      "label": "autocall digitals at 100, paying the notional back",
+      "qty": 1
+    },
+    {
+      "key": "notional",
+      "label": "notional at maturity, on paths never called",
+      "qty": 1
+    },
+    {
+      "key": "put",
+      "label": "down-and-in put, strike 100, barrier 60 at maturity, on paths never called",
+      "qty": -1
+    }
+  ]
+}
+</script>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "",
+    "effect": "Gains when the spot rises; almost none above the trigger, where a call at the next quarter is nearly certain."
+  },
+  {
+    "greek": "gamma",
+    "range": "",
+    "effect": "Short convexity."
+  },
+  {
+    "greek": "vega",
+    "range": "",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "",
+    "effect": "Gains as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "",
+    "effect": "Loses when rates rise, except far below the capital barrier."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \dfrac{\partial V}{\partial S} \\ \Delta &amp;\approx \big[V(S + 1) - V(S - 1)\big]/2 \quad \text{on the same simulated paths} \end{aligned}$$</div>
+<p>Positive, and close to zero above the trigger: there the note is almost certainly called at the next quarter and is worth about 100 plus one coupon. Below the capital barrier it exceeds 1.</p>
+<details class="derivation"><summary>Common random numbers</summary>
+<p>Both prices use the same random numbers, so their noise mostly cancels in the difference; with independent draws the noise would swamp the bump.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \dfrac{\partial^2 V}{\partial S^2} \\ \Gamma &amp;\approx V(S + 1) - 2V(S) + V(S - 1) \quad \text{on the same simulated paths} \end{aligned}$$</div>
+<p>Negative over most of the range, most between the capital and the coupon barriers.</p>
+<details class="derivation"><summary>Common random numbers</summary>
+<p>Both prices use the same random numbers, so their noise mostly cancels in the difference; with independent draws the noise would swamp the bump.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \dfrac{\partial V}{\partial \sigma} \\ \nu &amp;\approx \big[V(\sigma + 0.01) - V(\sigma - 0.01)\big]/0.02 \quad \text{on the same simulated paths} \end{aligned}$$</div>
+<p>Negative, most around the coupon barrier: more volatility raises both the chance of missing coupons and the chance of a loss at maturity.</p>
+<details class="derivation"><summary>Common random numbers</summary>
+<p>Both prices use the same random numbers, so their noise mostly cancels in the difference; with independent draws the noise would swamp the bump.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \dfrac{\partial V}{\partial t} \\ \Theta &amp;\approx \big[V(t + \tfrac{1}{365}) - V(t)\big]\big/\tfrac{1}{365} \quad \text{on the same simulated paths} \end{aligned}$$</div>
+<p>Positive: each quarter brings a coupon or the redemption closer.</p>
+<details class="derivation"><summary>Common random numbers</summary>
+<p>Both prices use the same random numbers, so their noise mostly cancels in the difference; with independent draws the noise would swamp the bump.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \dfrac{\partial V}{\partial r} \\ \rho &amp;\approx \big[V(r + 0.0001) - V(r - 0.0001)\big]/0.0002 \quad \text{on the same simulated paths} \end{aligned}$$</div>
+<p>Negative over most of the range; close to zero or positive far below the capital barrier.</p>
+<details class="derivation"><summary>Common random numbers</summary>
+<p>Both prices use the same random numbers, so their noise mostly cancels in the difference; with independent draws the noise would swamp the bump.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>The issuer's book.</em> The issuer is long the down-and-in put and hedges by selling downside volatility: heavy autocall issuance pushes long-dated implied volatility and skew down.</li>
+<li><em>Dividends.</em> A higher dividend lowers the forward, the chance of a call and the value of the note. Issuers are left long dividends, which they sell in the dividend futures market.</li>
+<li><em>Memory.</em> With memory, a coupon missed in a dip is recovered later if the underlying comes back above 70: the coupon strip behaves partly like a single digital at maturity.</li>
+<li><em>Issuer credit.</em> A note is unsecured debt of the issuing bank. Its bond leg is discounted at the bank's funding rate, not at $r$: a higher funding spread pays for part of the coupon, and the investor carries the bank's credit risk.</li>
+</ul>
+</section>
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
