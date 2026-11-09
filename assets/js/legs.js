@@ -429,6 +429,7 @@ const LIVE = {
   'double-calendar': { legs: [{ type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 95, T: 0.5, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.5, qty: 1 }] },
   'diagonal': { legs: [{ type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.5, qty: 1 }] },
   'digital-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
+  'digital-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
 };
 
 const GROUPS = [

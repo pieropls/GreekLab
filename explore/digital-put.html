@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Put · GreekLab</title>
+<meta name="description" content="Digital Put: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="digital-put">
+
+<section data-slot="definition">
+<p>A digital put pays $Q$ at expiry if the underlying ends below the strike $K$, and nothing otherwise. You pay $D_0 = Qe^{-r\tau}N(-d_2)$.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = Q\,\mathbf{1}_{\{S_T &lt; K\}}, \qquad \text{P\&amp;L}_T = Q\,\mathbf{1}_{\{S_T &lt; K\}} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = Qe^{-r\tau}N(-d_2), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}} .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The price is the discounted risk-neutral expectation of the payoff: $V = e^{-r\tau}\,\mathbb{E}^{\mathbb{Q}}\big[Q\mathbf{1}_{\{S_T &lt; K\}}\big] = Qe^{-r\tau}\,\mathbb{Q}(S_T &lt; K)$. Under $\mathbb{Q}$, $\ln S_T = \ln S + (r - \tfrac12\sigma^2)\tau + \sigma\sqrt{\tau}Z$ with $Z$ standard normal, so $S_T &lt; K \iff Z &lt; -d_2$, which has probability $N(-d_2)$. $\blacksquare$</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the digital call</summary>
+<p>Adigital call and a digital put on the same strike pay $Q$ in every state, so their prices add up to a bond: $Qe^{-r\tau}N(d_2) + Qe^{-r\tau}N(-d_2) = Qe^{-r\tau}$. Every Greek of the digital put is minus the digital call's, except theta and rho, which add the bond's.</p>
+<div class="eq">$$\text{Max loss} = D_0 \;(S_T \ge K), \qquad \text{Max gain} = Q - D_0, \qquad \text{Breakeven} = K .$$</div>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You want a fixed payout if the underlying ends below a level: a bounded bet on a fall.</li>
+<li>Digital puts sit inside many structured products as the barrier or knock-in leg.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Negative, concentrated near the strike."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity below the strike, long above it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility below the strike, gains above it."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time below the strike, loses above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = -\dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Negative, a dip centred near the strike. As expiry approaches the dip narrows and deepens without bound at the strike: a digital close to expiry and at the money cannot be hedged in practice, the main risk of the product.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\Delta = -\Delta_{\text{digital call}} = -\dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}$. The digital call's delta is derived on the <a href="greek.html?s=digital-call&amp;g=delta">Digital Call Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = \dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{S^2\sigma^2\tau}$$</div>
+<p>Negative below the strike, positive above it: the digital put is a put spread of zero width, short convexity where the payout is to be kept, long where it is still to be won.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\Gamma = -\Gamma_{\text{digital call}} = \dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{S^2\sigma^2\tau}$. The digital call's gamma is derived on the <a href="greek.html?s=digital-call&amp;g=gamma">Digital Call Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = \dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{\sigma}$$</div>
+<p>Negative below the strike, where more volatility raises the chance of finishing back above it; positive above the strike, where it raises the chance of falling below it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\nu = -\nu_{\text{digital call}} = \dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{\sigma}$. The digital call's vega is derived on the <a href="greek.html?s=digital-call&amp;g=vega">Digital Call Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = rQe^{-r\tau}N(-d_2) + Qe^{-r\tau}N'(d_2)\dfrac{2r\tau - d_1\sigma\sqrt\tau}{2\tau\sigma\sqrt\tau}$$</div>
+<p>Positive below the strike, where the payout becomes more certain; negative above it, where time running out lowers the chance of falling below it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\Theta = rQe^{-r\tau} - \Theta_{\text{digital call}} = rQe^{-r\tau}N(-d_2) + Qe^{-r\tau}N'(d_2)\dfrac{2r\tau - d_1\sigma\sqrt\tau}{2\tau\sigma\sqrt\tau}$. The digital call's theta is derived on the <a href="greek.html?s=digital-call&amp;g=theta">Digital Call Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -\tau Qe^{-r\tau}N(-d_2) - \dfrac{Qe^{-r\tau}N'(d_2)\sqrt\tau}{\sigma}$$</div>
+<p>Negative everywhere: a higher rate both discounts the payout more and lifts the forward away from the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\rho = -\tau Qe^{-r\tau} - \rho_{\text{digital call}} = -\tau Qe^{-r\tau}N(-d_2) - \dfrac{Qe^{-r\tau}N'(d_2)\sqrt\tau}{\sigma}$. The digital call's rho is derived on the <a href="greek.html?s=digital-call&amp;g=rho">Digital Call Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = \dfrac{Qe^{-r\tau}N'(d_2)\,(1 - d_1d_2)}{S\sigma^2\sqrt{\tau}}$$</div>
+<p>Positive around the strike, negative far from it on both sides.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\text{vanna} = -\text{vanna}_{\text{digital call}} = \dfrac{Qe^{-r\tau}N'(d_2)\,(1 - d_1d_2)}{S\sigma^2\sqrt{\tau}}$. The digital call's vanna is derived on the <a href="greek.html?s=digital-call&amp;g=vanna">Digital Call Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = \dfrac{Qe^{-r\tau}N'(d_2)\,(d_1^2d_2 - d_1 - d_2)}{\sigma^2}$$</div>
+<p>Negative just above the strike and far below it, positive far above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\text{volga} = -\text{volga}_{\text{digital call}} = \dfrac{Qe^{-r\tau}N'(d_2)\,(d_1^2d_2 - d_1 - d_2)}{\sigma^2}$. The digital call's volga is derived on the <a href="greek.html?s=digital-call&amp;g=volga">Digital Call Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = -\dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}\left(r + \dfrac{1}{2\tau} + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\right)$$</div>
+<p>Negative around the strike: with no move in the spot, delta deepens as the dip narrows. Positive far from the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\text{charm} = -\text{charm}_{\text{digital call}} = -\dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}\left(r + \dfrac{1}{2\tau} + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\right)$. The digital call's charm is derived on the <a href="greek.html?s=digital-call&amp;g=charm">Digital Call Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -\dfrac{Qe^{-r\tau}N'(d_2)}{\sigma}\left(\dfrac{2r\tau - d_2\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}} - d_1\Big(r + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\Big)\right)$$</div>
+<p>Positive far below the strike, negative just below it and far above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\text{veta} = -\text{veta}_{\text{digital call}} = -\dfrac{Qe^{-r\tau}N'(d_2)}{\sigma}\left(\dfrac{2r\tau - d_2\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}} - d_1\Big(r + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\Big)\right)$. The digital call's veta is derived on the <a href="greek.html?s=digital-call&amp;g=veta">Digital Call Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = -\dfrac{Qe^{-r\tau}N'(d_2)}{S^3\sigma^2\tau}\left(2d_1 + \dfrac{d_1d_2 - 1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Positive around the strike, negative far from it on both sides.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The digital put is worth $V = Qe^{-r\tau} - Qe^{-r\tau}N(d_2)$, a bond minus the digital call. The bond has delta, gamma, vega and the second-order Greeks zero, theta $rQe^{-r\tau}$ and rho $-\tau Qe^{-r\tau}$ (Basics), so $\text{speed} = -\text{speed}_{\text{digital call}} = -\dfrac{Qe^{-r\tau}N'(d_2)}{S^3\sigma^2\tau}\left(2d_1 + \dfrac{d_1d_2 - 1}{\sigma\sqrt{\tau}}\right)$. The digital call's speed is derived on the <a href="greek.html?s=digital-call&amp;g=speed">Digital Call Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Pin risk.</em> As for the digital call, the hedge cannot follow the payout's jump at the strike close to expiry.</li>
+<li><em>Skew.</em> With equity skew, the digital put is worth less than $Qe^{-r\tau}N(-d_2)$: the digital call is worth more, and the two add up to the bond.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

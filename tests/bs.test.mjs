@@ -1027,6 +1027,19 @@ B4['digital-call'] = {
   },
 };
 
+// D.3: a bond paying Q minus the digital call.
+B4['digital-put'] = {
+  legs: [['put', +1, 100, 1, 0.25, { style: 'digital', Q: 10 }]],
+  value: 4.752845, be: [100], loss: 4.7528, gain: 5.2472,
+  greeks: [-0.394479, 0.005917, 2.958595, 0.584593, -11.050195, 1.957604, -19.613019, -0.806710, -5.784053, 0.003797],
+  twin: { legs: [['call', -1, 100, 1, 0.25, { style: 'digital', Q: 10 }]], bond: 10 },
+  tags: {
+    delta: 'short', gamma: 'short ITM, long OTM', vega: 'short ITM, long OTM', theta: 'long ITM, short OTM',
+    rho: 'short', vanna: 'long, short deep ITM, short deep OTM', volga: 'short deep ITM, short OTM, long deep OTM',
+    charm: 'short, long deep ITM, long deep OTM', veta: 'long deep ITM, short ITM, short deep OTM', speed: 'long, short deep ITM, short deep OTM',
+  },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
