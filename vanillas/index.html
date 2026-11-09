@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Explore · GreekLab</title>
-<meta name="description" content="Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations.">
+<title>Vanillas · GreekLab</title>
+<meta name="description" content="Calls and puts, and the strategies built from them. Forty pages, ten Greeks each.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/greeklab.css">
@@ -14,8 +14,8 @@
 <main class="container">
   <div class="page-head">
     <div class="num">01</div>
-    <h1>Explore</h1>
-    <p>Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations.</p>
+    <h1>Vanillas</h1>
+    <p>Calls and puts, and the strategies built from them. Forty pages, ten Greeks each.</p>
     <span class="tag live">live</span>
   </div>
   <div class="catalogue"></div>
@@ -26,7 +26,8 @@
   import { sparkline } from '../assets/js/charts.js';
   injectHeader();
 
-  const groups = [...new Set(CATALOGUE.map((e) => e.group))];
+  const entries = CATALOGUE.filter((e) => e.section === 'vanillas');
+  const groups = [...new Set(entries.map((e) => e.group))];
   const card = (e) => {
     const spark = e.strategy ? sparkline(e.strategy) : '<span></span>';
     const foot = `<span class="tags">${tagsHTML(e)}</span>` + (e.live ? '<span class="arrow">→</span>' : '<span class="tag">in progress</span>');
@@ -35,7 +36,7 @@
       : `<div class="cat-card off">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></div>`;
   };
   document.querySelector('.catalogue').innerHTML = groups
-    .map((g) => `<section class="cat-group"><h2>${g}</h2><div class="cat-grid">${CATALOGUE.filter((e) => e.group === g).map(card).join('')}</div></section>`)
+    .map((g) => `<section class="cat-group"><h2>${g}</h2><div class="cat-grid">${entries.filter((e) => e.group === g).map(card).join('')}</div></section>`)
     .join('');
 </script>
 </body>

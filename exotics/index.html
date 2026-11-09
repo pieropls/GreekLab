@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exotics · GreekLab</title>
+<meta name="description" content="Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head">
+    <div class="num">02</div>
+    <h1>Exotics</h1>
+    <p>Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it.</p>
+    <span class="tag live">live</span>
+  </div>
+  <div class="catalogue"></div>
+</main>
+<script type="module">
+  import { injectHeader, tagsHTML } from '../assets/js/ui.js';
+  import { CATALOGUE } from '../assets/js/legs.js';
+  import { sparkline } from '../assets/js/charts.js';
+  injectHeader();
+
+  const entries = CATALOGUE.filter((e) => e.section === 'exotics');
+  // One muted line under each group title.
+  const NOTES = {
+    Digitals: 'Pay a fixed amount if the spot ends beyond the strike.',
+    Barriers: 'Switched off or on when the spot touches a level.',
+    Averages: 'Pay on the average of the spot, not its last value.',
+    'Structured notes': 'What banks sell to investors, built from the options above.',
+  };
+  const groups = [...new Set(entries.map((e) => e.group))];
+  const card = (e) => {
+    const spark = e.strategy ? sparkline(e.strategy) : '<span></span>';
+    const foot = `<span class="tags">${tagsHTML(e)}</span>` + (e.live ? '<span class="arrow">→</span>' : '<span class="tag">in progress</span>');
+    return e.live
+      ? `<a class="cat-card" href="${e.slug}.html">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></a>`
+      : `<div class="cat-card off">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></div>`;
+  };
+  document.querySelector('.catalogue').innerHTML = groups
+    .map((g) => `<section class="cat-group"><h2>${g}</h2><p class="cat-note">${NOTES[g]}</p><div class="cat-grid">${entries.filter((e) => e.group === g).map(card).join('')}</div></section>`)
+    .join('');
+</script>
+</body>
+</html>

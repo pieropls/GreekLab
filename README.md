@@ -9,10 +9,11 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | # | Section | What it covers | Status |
 |---|---|---|---|
 | 00 | Basics | Conventions, notation and the Greeks, in one place. Start here. | live |
-| 01 | Explore | Every strategy a desk trades, explained: payoff, pricing, Greeks, derivations. | Catalogue of 45 strategies, all live |
-| 02 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
-| 03 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
-| 04 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
+| 01 | Vanillas | Calls and puts, and the strategies built from them. Forty pages, ten Greeks each. | 40 pages, all live |
+| 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 5 of 15 pages live |
+| 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
+| 04 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
+| 05 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
 
 Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), under the supervision of Prof. Dmitry Livdan.
 
@@ -48,10 +49,11 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 ```
 index.html                 landing page
 basics/index.html          conventions, notation, moneyness, Black-Scholes, the Greeks (defined once)
-explore/index.html         strategy catalogue, rendered from CATALOGUE
-explore/<slug>.html        one file per live strategy: content slots only
-explore/_template.html     empty strategy page: copy it to add a strategy
-explore/greek.html         one Greek of one strategy: greek.html?s=<slug>&g=<greek>
+vanillas/index.html        vanilla catalogue, rendered from CATALOGUE
+vanillas/<slug>.html       one file per vanilla page: content slots only
+vanillas/_template.html    empty strategy page: copy it to add a strategy
+vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>
+exotics/                   the same for exotic products (index, pages, greek.html)
 price/ trade/ volatility/  placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)

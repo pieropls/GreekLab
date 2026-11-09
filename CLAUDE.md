@@ -17,7 +17,9 @@
   <details class="derivation">, shown collapsed.
 
 ## Strategy pages
-- assets/js/strategy.js renders every page from the content slots of explore/<slug>.html
+- Two product sections: vanillas/ (strategies on calls and puts) and exotics/. Each page is
+  <section>/<slug>.html; CATALOGUE entries carry their section.
+- assets/js/strategy.js renders every page from the content slots of <section>/<slug>.html
   (contract: docs/strategy-template.md). No per-strategy layout or chart code.
 - 01 Introduction (Definition, Payoff, Black-Scholes price, Plot) · 02 Tradability (When to
   use it, Greek exposure) · 03 Greeks (ten tiles) · 04 Practical notes. Sticky TOC; header
@@ -30,11 +32,12 @@
 - Plot: controls above the chart; strike, breakeven, max-loss and max-gain markers from the
   legs, only inside the plotted range. Exposure table: Sign computed, Range, Effect authored.
 - Tiles: 5 × 2 in GREEKS order; name + symbol, definition, thumbnail (3M, reference strikes,
-  σ 20%, r 4%); each links to explore/greek.html?s=<slug>&g=<key>.
+  σ 20%, r 4%); each links to greek.html?s=<slug>&g=<key> in the page's own folder.
 
 ## Greek pages
 - assets/js/greek-page.js renders every strategy and Greek from the <article data-greek>
-  slot fetched from explore/<slug>.html (the strategy file is the only source).
+  slot fetched from <section>/<slug>.html (the page file is the only source).
+  exotics/greek.html is a thin copy of vanillas/greek.html.
 - Breadcrumb · title · chips (exposure tags + definition chip to Basics) · Introduction ·
   Closed form · Plot · bottom nav (prev · ten Greeks · next, Back to the strategy).
   Unnumbered h3 subtitles. Arrow keys navigate; K (or K1…K4), H, σ, r, maturities in URL.

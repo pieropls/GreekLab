@@ -1,6 +1,6 @@
 # Adding a strategy
 
-Every strategy page is rendered by `assets/js/strategy.js` from the content slots of `explore/<slug>.html`, and every Greek page by `assets/js/greek-page.js` from the same file. A new strategy needs **no layout or chart code**: a strategy object in `LIVE`, a filled copy of the template, and its tests. If something would need strategy-specific code, flag it instead of writing it.
+Every strategy page is rendered by `assets/js/strategy.js` from the content slots of `vanillas/<slug>.html`, and every Greek page by `assets/js/greek-page.js` from the same file. A new strategy needs **no layout or chart code**: a strategy object in `LIVE`, a filled copy of the template, and its tests. If something would need strategy-specific code, flag it instead of writing it.
 
 ## 1. Strategy object
 
@@ -22,7 +22,7 @@ const LIVE = {
 
 ## 2. Page
 
-Copy `explore/_template.html` to `explore/<slug>.html`, then set `data-slug="<slug>"`, the `<title>` (`<Name> · GreekLab`) and the meta description. The catalogue links to `<slug>.html` as soon as the strategy is in `LIVE`.
+Copy `vanillas/_template.html` to `vanillas/<slug>.html`, then set `data-slug="<slug>"`, the `<title>` (`<Name> · GreekLab`) and the meta description. The catalogue links to `<slug>.html` as soon as the strategy is in `LIVE`.
 
 ## 3. Slots (markup contract)
 
@@ -57,7 +57,7 @@ Content only: no headings, wrappers or scripts inside the slots.
 
 - **Header and catalogue:** name and direction/vol tags from `CATALOGUE`; the catalogue card with its payoff sparkline (premium paid at `REF_SPOT = 100`, plotted on 0.5m to 1.5m).
 - **Strategy page:** section numbering, subsection titles, TOC, the plot and its controls, markers for each strike, each breakeven, and the max loss and max gain when they lie inside the plotted range (all from the strategy object), the exposure table's `Sign` column, and the ten Greek tiles with their thumbnails.
-- **Greek pages:** `explore/greek.html?s=<slug>&g=<key>` for all ten Greeks: title, exposure tags, definition chip (links to Basics), closed form with its derivation, chart with controls, navigation. Parameters persist in the URL.
+- **Greek pages:** `vanillas/greek.html?s=<slug>&g=<key>` (or `exotics/`) for all ten Greeks: title, exposure tags, definition chip (links to Basics), closed form with its derivation, chart with controls, navigation. Parameters persist in the URL.
 - **Strike controls:** one slider per distinct strike of the reference legs (up to four), defaulting to the reference strikes, range 40 to 200, step 1: `K` for one strike; `K₁ … Kₙ` for several, titled `lower strike`, `strike 2`, `strike 3`, `upper strike`. Order is kept: moving a strike onto or past a neighbour pushes the neighbour 1 beyond it. A barrier leg adds an `H` slider (title `barrier`), kept on the knocked-out side of the strike by the same rule, and a dashed `--neg` marker. `withParams(strategy, Ks, T, H)` gives each leg the value of `Ks` at the index of its reference strike, sets barrier levels to `H`, and shifts every maturity by `T − T₀` (`T₀` the earliest reference maturity), so the gap between expiries is kept: the `T` slider and the maturity chips set the near expiry. Greek-page URL parameters: `K` (one strike) or `K1` … `K4`, `H` for a barrier, then `sigma`, `r`, `m`. The payoff plot's `S₀` slider is independent of the strikes (default 100).
 - **Several expiries:** the payoff plot shows the value at the near expiry, `valueAtFirstExpiry` (legs expiring at $T_1$ pay their payoff, later legs are priced at their remaining time, σ and r unchanged), labelled `near expiry`, on an $S_{T_1}$ axis. Breakevens, max loss and max gain are then found numerically (20,001 points on $[0, 4\max K]$, bisection to $10^{-8}$, the values at the strikes included); the same numerical method serves digital legs, whose P&L is a step. With one expiry the exact piecewise-linear method is used. An Asian leg puts the expiry curve on a $G_T$ axis.
 - **Plot centre:** m is the midpoint of the lowest and the highest strike (the strike itself for one strike). Payoff plot on `spotGrid(m, 0.5m)`, Greek charts on `spotGrid(m, 0.4m)`; tiles and the exposure classifier on `spotGrid(m, 0.4m)` at the reference legs (not the slider values).
@@ -130,7 +130,7 @@ Add an entry to the current batch's table (`B2`, `B3`, …; each entry runs thro
 
 ```sh
 node tests/bs.test.mjs
-python3 -m http.server 8000   # open http://localhost:8000/explore/<slug>.html
+python3 -m http.server 8000   # open http://localhost:8000/vanillas/<slug>.html
 ```
 
 Check the strategy page and its Greek pages at 1440px against the Long Call reference: same layout and spacing, no overlapping labels, the strike sliders and markers, breakeven, max-loss and max-gain markers where inside the range. Save screenshots to `docs/screenshots/<batch-name>/`. A wrong or missing slug shows a red message on the page instead of the layout.

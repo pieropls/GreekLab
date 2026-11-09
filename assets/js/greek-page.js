@@ -1,7 +1,7 @@
-// Renders one Greek of one strategy: explore/greek.html?s=<slug>&g=<greek>.
-// One renderer for every strategy and every Greek. The content (closed form,
-// paragraph, derivation) is the <article data-greek> slot of explore/<slug>.html,
-// fetched at load: the strategy file stays the single source. Chart parameters
+// Renders one Greek of one page: <section>/greek.html?s=<slug>&g=<greek>, section vanillas
+// or exotics. One renderer for every page and every Greek. The content (closed form,
+// paragraph, derivation) is the <article data-greek> slot of <section>/<slug>.html,
+// fetched at load: the page file stays the single source. Chart parameters
 // live in the URL (&K= or &K1=…&K4=, &H= for a barrier, &sigma=&r=&m=), so they persist
 // from one Greek to the next.
 
@@ -11,6 +11,7 @@ import { GREEKS } from './greeks.js';
 import { greekChart, levelControls, orderStrikes, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
 
 const DEFAULTS = { sigma: 20, r: 4 };
+const SECTION_NAMES = { vanillas: 'Vanillas', exotics: 'Exotics' };
 const LIMITS = { K: [40, 200], sigma: [5, 80], r: [0, 10] };
 
 // One level parameter per distinct strike of the reference legs (K, or K1 … K4), plus H
@@ -45,7 +46,9 @@ async function render() {
   const q = new URLSearchParams(location.search);
   const slug = q.get('s') || '';
   const key = q.get('g') || '';
-  const entry = /^[a-z0-9-]+$/.test(slug) ? CATALOGUE.find((e) => e.slug === slug && e.live) : null;
+  // The folder of this page: a page is found only in its own section.
+  const folder = location.pathname.split('/').at(-2);
+  const entry = /^[a-z0-9-]+$/.test(slug) ? CATALOGUE.find((e) => e.slug === slug && e.live && e.section === folder) : null;
   const i = GREEKS.findIndex((g) => g.key === key);
 
   const fail = (msg) => {
@@ -54,7 +57,7 @@ async function render() {
     main.replaceChildren(p);
     main.classList.add('ready');
   };
-  if (!entry) return fail(`No live strategy "${slug}" in CATALOGUE.`);
+  if (!entry) return fail(`No live page "${slug}" in ${SECTION_NAMES[folder] || 'this section'}.`);
   if (i < 0) return fail(`No Greek "${key}". Expected one of: ${GREEKS.map((g) => g.key).join(', ')}.`);
   const greek = GREEKS[i];
   const prev = GREEKS[(i - 1 + GREEKS.length) % GREEKS.length];
@@ -91,7 +94,7 @@ async function render() {
 
   const crumbs = el('nav', 'crumbs');
   crumbs.setAttribute('aria-label', 'Breadcrumb');
-  crumbs.innerHTML = `<a href="./">Explore</a> / <a href="${slug}.html">${entry.name}</a> / <a href="${pageUrl(slug, greek.key, state)}" aria-current="page">${greek.name}</a>`;
+  crumbs.innerHTML = `<a href="./">${SECTION_NAMES[folder]}</a> / <a href="${slug}.html">${entry.name}</a> / <a href="${pageUrl(slug, greek.key, state)}" aria-current="page">${greek.name}</a>`;
 
   // Title, then one line of chips: exposure tags (computed from the legs) and the
   // definition chip linking to Basics.

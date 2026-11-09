@@ -383,10 +383,13 @@ export const hasAsianLeg = (strategy) => strategy.legs.some((L) => L.style === '
 
 export const LONG_CALL = { name: 'Long Call', legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }] };
 
-// The Explore catalogue: [{group, name, slug, dir, vol, live, strategy}]. Groups pair
-// each long position with its short counterpart. dir: bullish | bearish | neutral;
-// vol: 'long vol' | 'short vol' | null. Live pages have a strategy object, {legs, stock?},
-// at the reference strikes and maturity; the catalogue adds its name.
+// The catalogue: [{section, group, name, slug, dir, vol, extra, live, strategy}], section
+// 'vanillas' or 'exotics' (the folder of the page). Vanilla groups pair each long
+// position with its short counterpart. dir: bullish | bearish | neutral; vol: 'long vol' |
+// 'short vol' | null, authored for vanillas and computed for exotics (the sign of the
+// engine's vega at the reference point, S = 100, sigma 20%, r 4%); extra: further outlined
+// grey tags (a barrier's regime, a note's 'capital at risk'). Live pages have a strategy
+// object, {legs, stock?}, at the reference strikes and maturity; the catalogue adds its name.
 const LIVE = {
   'long-call': { legs: LONG_CALL.legs },
   'short-call': { legs: [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }] },
@@ -430,12 +433,12 @@ const LIVE = {
   'diagonal': { legs: [{ type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.5, qty: 1 }] },
   'digital-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
   'digital-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
-  'barrier-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 90 }] },
-  'barrier-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 110 }] },
+  'down-and-out-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 90 }] },
+  'up-and-out-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 110 }] },
   'asian-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'asian' }] },
 };
 
-const GROUPS = [
+const VANILLA_GROUPS = [
   ['Single options', [
     ['Long Call', 'bullish', 'long vol'], ['Short Call', 'bearish', 'short vol'],
     ['Long Put', 'bearish', 'long vol'], ['Short Put', 'bullish', 'short vol']]],
@@ -463,16 +466,47 @@ const GROUPS = [
   ['Synthetics and skew', [
     ['Long Synthetic', 'bullish'], ['Short Synthetic', 'bearish'], ['Risk Reversal', 'bullish'],
     ['Seagull', 'bullish'], ['Put Spread Collar', 'bullish']]],
-  ['Light exotics', [
-    ['Digital Call', 'bullish'], ['Digital Put', 'bearish'], ['Barrier Call', 'bullish'],
-    ['Barrier Put', 'bearish'], ['Asian Call', 'bullish']]],
 ];
+
+// Exotics: direction authored (calls and notes bullish, puts bearish), vol computed.
+const EXOTIC_GROUPS = [
+  ['Digitals', [['Digital Call', 'bullish'], ['Digital Put', 'bearish']]],
+  ['Barriers', [
+    ['Down-and-Out Call', 'bullish'], ['Down-and-In Call', 'bullish'], ['Up-and-Out Call', 'bullish'], ['Up-and-In Call', 'bullish'],
+    ['Down-and-Out Put', 'bearish'], ['Down-and-In Put', 'bearish'], ['Up-and-Out Put', 'bearish'], ['Up-and-In Put', 'bearish']]],
+  ['Averages', [['Asian Call', 'bullish']]],
+  ['Structured notes', [
+    ['Reverse Convertible', 'bullish'], ['Barrier Reverse Convertible', 'bullish'],
+    ['Athena Autocall', 'bullish'], ['Phoenix Autocall', 'bullish']]],
+];
+
+// A barrier is regular when the payoff is zero at the barrier (call: H <= K; put: H >= K),
+// reverse when it is positive there.
+export const barrierRegime = (L) => ((L.type === 'call' ? L.H <= L.K : L.H >= L.K) ? 'regular' : 'reverse');
+
+// Sign of the vega at the reference point, as a vol tag.
+const volTag = (strategy) => {
+  const v = strategyGreeks(strategy, REF_SPOT, 0.2, 0.04).vega;
+  return v > 0 ? 'long vol' : v < 0 ? 'short vol' : null;
+};
 
 const slugify = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-export const CATALOGUE = GROUPS.flatMap(([group, items]) =>
+const entries = (section, groups) => groups.flatMap(([group, items]) =>
   items.map(([name, dir, vol = null]) => {
     const slug = slugify(name);
-    return { group, name, slug, dir, vol, live: slug in LIVE, strategy: slug in LIVE ? { name, ...LIVE[slug] } : null };
+    const strategy = slug in LIVE ? { name, ...LIVE[slug] } : null;
+    const e = { section, group, name, slug, dir, vol, extra: [], live: !!strategy, strategy };
+    if (section === 'exotics') {
+      // Computed once, on first use (the catalogue and the page header).
+      let memo;
+      Object.defineProperty(e, 'vol', { enumerable: true, get: () => (memo === undefined ? (memo = strategy ? volTag(strategy) : null) : memo) });
+      const b = strategy && barrierLeg(strategy);
+      if (group === 'Barriers' && b) e.extra.push(barrierRegime(b));
+      if (group === 'Structured notes') e.extra.push('capital at risk');
+    }
+    return e;
   }),
 );
+
+export const CATALOGUE = [...entries('vanillas', VANILLA_GROUPS), ...entries('exotics', EXOTIC_GROUPS)];

@@ -270,9 +270,19 @@ section('expiry markers: breakevens, max loss, max gain', () => {
 });
 
 // 9. Catalogue data.
-section('catalogue: 9 groups, unique slugs, valid tags, Long Call live with its strategy', () => {
-  const groups = [...new Set(CATALOGUE.map((e) => e.group))];
-  check('9 groups', groups.length === 9, groups.join(', '));
+section('catalogue: two sections, 8 + 4 groups, unique slugs, valid tags, Long Call live with its strategy', () => {
+  const groups = (sec) => [...new Set(CATALOGUE.filter((e) => e.section === sec).map((e) => e.group))];
+  check('every entry in vanillas or exotics', CATALOGUE.every((e) => e.section === 'vanillas' || e.section === 'exotics'));
+  check('8 vanilla groups', groups('vanillas').length === 8, groups('vanillas').join(', '));
+  check('4 exotic groups', groups('exotics').join() === 'Digitals,Barriers,Averages,Structured notes', groups('exotics').join(', '));
+  const vanillas = CATALOGUE.filter((e) => e.section === 'vanillas');
+  check('40 vanilla pages, all live', vanillas.length === 40 && vanillas.every((e) => e.live), String(vanillas.length));
+  check('15 exotic entries', CATALOGUE.filter((e) => e.section === 'exotics').length === 15);
+  // Barrier cards carry their regime, structured notes 'capital at risk'; other entries no extra tag.
+  for (const e of CATALOGUE) {
+    const want = e.group === 'Barriers' ? (e.live ? 1 : 0) : e.group === 'Structured notes' ? 1 : 0;
+    check(`${e.slug}: extra tags`, e.extra.length === want && e.extra.every((t) => ['regular', 'reverse', 'capital at risk'].includes(t)), e.extra.join());
+  }
   check('unique slugs', new Set(CATALOGUE.map((e) => e.slug)).size === CATALOGUE.length);
   check('valid dir', CATALOGUE.every((e) => ['bullish', 'bearish', 'neutral'].includes(e.dir)));
   check('valid vol', CATALOGUE.every((e) => [null, 'long vol', 'short vol'].includes(e.vol)));
@@ -1040,7 +1050,7 @@ B4['digital-put'] = {
   },
 };
 
-B4['barrier-call'] = {
+B4['down-and-out-call'] = {
   legs: [['call', +1, 100, 1, 0.25, { style: 'barrier', H: 90 }]],
   value: 4.418182, be: [104.4182], loss: 4.4182, gain: Infinity,
   greeks: [0.578631, 0.034417, 17.440825, -9.021222, 12.780578, 0.390075, -49.584762, -0.321002, -13.397765, 0.000228],
@@ -1050,7 +1060,7 @@ B4['barrier-call'] = {
   },
 };
 
-B4['barrier-put'] = {
+B4['up-and-out-put'] = {
   legs: [['put', +1, 100, 1, 0.25, { style: 'barrier', H: 110 }]],
   value: 3.389780, be: [96.6102], loss: 3.3898, gain: 96.6102,
   greeks: [-0.465840, 0.034074, 16.709411, -4.815909, -11.674093, -0.665281, -54.753148, 0.095147, -11.228873, -0.001839],
@@ -1088,7 +1098,7 @@ section('content contract: GREEKS definitions, Basics rows, one article per Gree
     check(`Basics row for ${g.key} matches GREEKS.definition`, tex.startsWith(g.definition), tex);
   }
   // Every live strategy file, and the template, has exactly one article per Greek.
-  const files = [...CATALOGUE.filter((e) => e.live).map((e) => `explore/${e.slug}.html`), 'explore/_template.html'];
+  const files = [...CATALOGUE.filter((e) => e.live).map((e) => `${e.section}/${e.slug}.html`), 'vanillas/_template.html'];
   for (const f of files) {
     const keys = [...read(f).matchAll(/<article data-greek="([a-z]+)">/g)].map((m) => m[1]);
     check(`${f}: one article per Greek, in GREEKS order`, keys.join() === GREEKS.map((g) => g.key).join(), keys.join());
@@ -1116,7 +1126,8 @@ section('links: internal href and src resolve, relative to the page', () => {
     if (!existsSync(url)) return false;
     return !statSync(url).isDirectory() || existsSync(new URL('index.html', url.href.endsWith('/') ? url : url.href + '/'));
   };
-  const live = new Set(CATALOGUE.filter((e) => e.live).map((e) => e.slug));
+  // A Greek page link names a live page of the folder it points into.
+  const live = new Set(CATALOGUE.filter((e) => e.live).map((e) => `${e.section}/${e.slug}`));
   let n = 0;
   for (const page of pages) {
     const html = readFileSync(new URL(page, root), 'utf8');
@@ -1128,7 +1139,7 @@ section('links: internal href and src resolve, relative to the page', () => {
       const target = new URL(url.pathname, url);
       check(`${page}: ${raw} resolves`, exists(target), target.pathname);
       const s = url.searchParams.get('s');
-      if (url.pathname.endsWith('/greek.html') && s) check(`${page}: ${raw} names a live strategy`, live.has(s));
+      if (url.pathname.endsWith('/greek.html') && s) check(`${page}: ${raw} names a live page of its section`, live.has(`${url.pathname.split('/').at(-2)}/${s}`));
       n++;
     }
   }
@@ -1136,7 +1147,7 @@ section('links: internal href and src resolve, relative to the page', () => {
   // Header links: ui.js builds <ROOT><slug>/ for each section.
   const ui = readFileSync(new URL('assets/js/ui.js', root), 'utf8');
   const slugs = [...ui.matchAll(/\['([a-z]+)', '[A-Z][a-z]+'\]/g)].map((m) => m[1]);
-  check('ui.js sections found', slugs.length === 5, slugs.join());
+  check('ui.js sections found', slugs.join() === 'basics,vanillas,exotics,price,trade,volatility', slugs.join());
   for (const slug of slugs) check(`header link ${slug}/ resolves`, existsSync(new URL(`${slug}/index.html`, root)));
 });
 

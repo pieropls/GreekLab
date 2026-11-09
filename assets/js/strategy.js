@@ -1,4 +1,4 @@
-// Renders every strategy page from its content slots. The page (explore/<slug>.html)
+// Renders every strategy page from its content slots. The page (vanillas/<slug>.html)
 // holds content only, in the markup contract of docs/strategy-template.md:
 //
 //   <main class="strategy" data-slug="...">
@@ -9,7 +9,7 @@
 //
 // Everything else (header, tags, TOC, numbering, plot, exposure table, Greek tiles)
 // is built here, identically for every strategy, from CATALOGUE and GREEKS. The
-// <article> slots are not shown here: each tile links to explore/greek.html, which
+// <article> slots are not shown here: each tile links to greek.html (same folder), which
 // reads its article from this same file.
 
 import { injectHeader, renderMath, toc, tagsHTML, wrapDerivations } from './ui.js';

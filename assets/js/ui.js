@@ -4,7 +4,8 @@ const ROOT = new URL('../../', import.meta.url);
 
 const SECTIONS = [
   ['basics', 'Basics'],
-  ['explore', 'Explore'],
+  ['vanillas', 'Vanillas'],
+  ['exotics', 'Exotics'],
   ['price', 'Price'],
   ['trade', 'Trade'],
   ['volatility', 'Volatility'],
@@ -100,9 +101,11 @@ export function fmtSigned(x, dp = 2) {
   return x > 0 && Number(Math.abs(x).toFixed(dp)) !== 0 ? '+' + s : s;
 }
 
-// Direction tag filled, volatility tag outlined.
+// Direction tag filled, volatility tag outlined, further tags (a barrier's regime, a
+// note's capital at risk) outlined in grey.
 export function tagsHTML(entry) {
-  return `<span class="tag dir ${entry.dir}">${entry.dir}</span>` + (entry.vol ? `<span class="tag vol">${entry.vol}</span>` : '');
+  return `<span class="tag dir ${entry.dir}">${entry.dir}</span>` + (entry.vol ? `<span class="tag vol">${entry.vol}</span>` : '') +
+    (entry.extra || []).map((t) => `<span class="tag kind">${t}</span>`).join('');
 }
 
 function slider({ min, max, step, value, label, onInput }) {

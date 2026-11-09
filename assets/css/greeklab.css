@@ -170,6 +170,7 @@ code {
 .tag.bearish { background: var(--neg); }
 .tag.neutral { background: var(--muted); }
 .tag.vol { color: var(--ink); border-color: var(--ink); background: transparent; }
+.tag.kind { color: var(--muted); border-color: var(--muted); background: transparent; }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; }
 /* Exposure tags on Greek pages: long filled green, short filled red. */
 .tag.exp { color: #fff; border-color: transparent; }
@@ -182,7 +183,8 @@ code {
 .landing { max-width: 860px; margin: 0 auto; text-align: center; padding-top: 104px; padding-bottom: 88px; }
 .landing h1 { font-size: 88px; letter-spacing: -0.04em; line-height: 1; }
 .landing .slogan { color: var(--muted); font-size: 17px; margin: 20px 0 64px; }
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: left; margin-bottom: 72px; }
+/* Six columns: Basics across, the two product sections in halves, the placeholders in thirds. */
+.cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; text-align: left; margin-bottom: 72px; }
 .card {
   display: flex;
   flex-direction: column;
@@ -194,6 +196,8 @@ code {
   color: var(--ink);
   transition: border-color 150ms;
 }
+.card { grid-column: span 3; }
+.card.third { grid-column: span 2; }
 .card.wide { grid-column: 1 / -1; min-height: 0; }
 .card:hover { border-color: var(--accent); text-decoration: none; }
 .card .num { color: var(--muted); font-size: 13px; }
@@ -221,6 +225,8 @@ code {
 .catalogue { padding-bottom: 72px; }
 .cat-group { margin-bottom: 36px; }
 .cat-group h2 { font-size: 15px; margin-bottom: 12px; }
+.cat-group h2 + .cat-note { margin: -8px 0 12px; }
+.cat-note { color: var(--muted); font-size: 13px; }
 .cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .cat-card {
   display: grid;
