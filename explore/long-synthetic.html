@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Synthetic · GreekLab</title>
+<meta name="description" content="Long Synthetic: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-synthetic">
+
+<section data-slot="definition">
+<p>A long synthetic buys a call and sells a put with the same strike $K$ and expiry. Whatever the stock does, one of the two is exercised at expiry and you buy the share at $K$: the position is a share bought forward, built from options. You pay $D_0 = C_0 - P_0$ today, close to zero at the money.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (S_T - K)^+ - (K - S_T)^+ = S_T - K, \qquad \text{P\&amp;L}_T = S_T - K - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = C - P = S - Ke^{-r\tau}.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>By put-call parity (see Basics), $C - P = S - Ke^{-r\tau}$. With the prices of the <a href="long-call.html">Long Call</a> and <a href="long-put.html">Long Put</a> pages: $S N(d_1) - Ke^{-r\tau}N(d_2) - Ke^{-r\tau}N(-d_2) + SN(-d_1) = S - Ke^{-r\tau}$, since $N(x) + N(-x) = 1$. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>A share bought forward</summary>
+<p>The payoff $S_T - K$ is a straight line: the synthetic behaves exactly like a share bought today for $Ke^{-r\tau}$ paid at expiry. At expiry</p>
+<div class="eq">$$\text{Breakeven} = K + D_0, \qquad \text{Max loss} = K + D_0 \text{ (if the stock goes to zero)},$$</div>
+<p>and the gain is unlimited. Its price, $S - Ke^{-r\tau}$, does not depend on volatility: the only Greeks that are not zero are delta, theta and rho.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You want the stock's exposure without buying the stock: the synthetic costs $D_0$ instead of $S$, and the strike is paid at expiry.</li>
+<li><em>Leverage</em>: one unit of delta for almost no cash, with margin on the put sold.</li>
+<li><em>Hard-to-borrow stocks</em>: the synthetic short (the reverse position) is the standard way to short a stock that is expensive to borrow, and its price reveals the borrow cost.</li>
+<li><em>Parity check</em>: a synthetic priced away from $S - Ke^{-r\tau}$ (after dividends) is an arbitrage, closed with the stock: a conversion or a reversal.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$1$",
+    "effect": "Moves one for one with the stock, like a share."
+  },
+  {
+    "greek": "gamma",
+    "range": "$0$",
+    "effect": "No convexity: the call's gamma and the put's cancel."
+  },
+  {
+    "greek": "vega",
+    "range": "$0$",
+    "effect": "No volatility exposure."
+  },
+  {
+    "greek": "theta",
+    "range": "$-rKe^{-r\\tau}$",
+    "effect": "Loses the interest on the strike as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$K\\tau e^{-r\\tau}$",
+    "effect": "Gains when rates rise: the strike is paid later."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K) - \Delta_P(K) \\ &amp;= N(d_1) - \big(N(d_1) - 1\big) = 1 \end{aligned}$$</div>
+<p>Exactly 1 at every spot and maturity: the position moves one for one with the stock.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\Delta = \dfrac{\partial V}{\partial S} = 1$.</p>
+<p><em>Check.</em> From the legs, $N(d_1) - \big(N(d_1) - 1\big) = 1$: the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> minus the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a>, which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K) - \Gamma_P(K) \\ &amp;= 0 \end{aligned}$$</div>
+<p>Zero: the call bought and the put sold have the same gamma at the same strike, so they cancel. The position has no convexity.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\Gamma = \dfrac{\partial^2 V}{\partial S^2} = 0$, since $V$ is linear in $S$.</p>
+<p><em>Check.</em> From the legs, $\Gamma_C(K) - \Gamma_P(K) = 0$: the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> minus the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a>, the call's and the put's being equal at the same strike (Long Put page), which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K) - \nu_P(K) \\ &amp;= 0 \end{aligned}$$</div>
+<p>Zero: the price $S - Ke^{-r\tau}$ does not depend on volatility.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\nu = \dfrac{\partial V}{\partial \sigma} = 0$: $S - Ke^{-r\tau}$ does not depend on $\sigma$.</p>
+<p><em>Check.</em> From the legs, $\nu_C(K) - \nu_P(K) = 0$: the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> minus the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a>, the call's and the put's being equal at the same strike (Long Put page), which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K) - \Theta_P(K) \\ &amp;= -rKe^{-r\tau} \end{aligned}$$</div>
+<p>Constant in the spot: the strike owed at expiry has present value $Ke^{-r\tau}$, which grows toward $K$ as time passes, so the position loses the interest on the strike every day.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\Theta = \dfrac{\partial V}{\partial t} = -rKe^{-r\tau}$, since $\partial\tau/\partial t = -1$.</p>
+<p><em>Check.</em> From the legs, $\Big[-\dfrac{S\sigma N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(d_2)\Big] - \Big[-\dfrac{S\sigma N'(d_1)}{2\sqrt{\tau}} + rKe^{-r\tau}N(-d_2)\Big] = -rKe^{-r\tau}$: the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> minus the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a>, which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K) - \rho_P(K) \\ &amp;= K\tau e^{-r\tau} \end{aligned}$$</div>
+<p>Positive: a higher rate lowers the present value of the strike owed at expiry, which raises the position's value.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\rho = \dfrac{\partial V}{\partial r} = K\tau e^{-r\tau}$.</p>
+<p><em>Check.</em> From the legs, $K\tau e^{-r\tau}N(d_2) + K\tau e^{-r\tau}N(-d_2) = K\tau e^{-r\tau}$: the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> minus the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a>, which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K) - \text{vanna}_P(K) \\ &amp;= 0 \end{aligned}$$</div>
+<p>Zero, like every Greek that differentiates gamma or vega, or delta in time: delta is the constant 1.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\text{vanna} = \dfrac{\partial \Delta}{\partial \sigma} = 0$, since $\Delta = 1$.</p>
+<p><em>Check.</em> From the legs, $\text{vanna}_C(K) - \text{vanna}_P(K) = 0$: the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> minus the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a>, the call's and the put's being equal at the same strike (Long Put page), which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K) - \text{volga}_P(K) \\ &amp;= 0 \end{aligned}$$</div>
+<p>Zero, like every Greek that differentiates gamma or vega, or delta in time: delta is the constant 1.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\text{volga} = \dfrac{\partial \nu}{\partial \sigma} = 0$, since $\nu = 0$.</p>
+<p><em>Check.</em> From the legs, $\text{volga}_C(K) - \text{volga}_P(K) = 0$: the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> minus the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a>, the call's and the put's being equal at the same strike (Long Put page), which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K) - \text{charm}_P(K) \\ &amp;= 0 \end{aligned}$$</div>
+<p>Zero, like every Greek that differentiates gamma or vega, or delta in time: delta is the constant 1.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\text{charm} = \dfrac{\partial \Delta}{\partial t} = 0$, since $\Delta = 1$.</p>
+<p><em>Check.</em> From the legs, $\text{charm}_C(K) - \text{charm}_P(K) = 0$: the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> minus the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a>, the call's and the put's being equal at the same strike (Long Put page), which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K) - \text{veta}_P(K) \\ &amp;= 0 \end{aligned}$$</div>
+<p>Zero, like every Greek that differentiates gamma or vega, or delta in time: delta is the constant 1.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\text{veta} = \dfrac{\partial \nu}{\partial t} = 0$, since $\nu = 0$.</p>
+<p><em>Check.</em> From the legs, $\text{veta}_C(K) - \text{veta}_P(K) = 0$: the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> minus the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a>, the call's and the put's being equal at the same strike (Long Put page), which gives the same result.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K) - \text{speed}_P(K) \\ &amp;= 0 \end{aligned}$$</div>
+<p>Zero, like every Greek that differentiates gamma or vega, or delta in time: delta is the constant 1.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long synthetic is worth $V = C(K) - P(K) = S - Ke^{-r\tau}$ (put-call parity). Differentiating, $\;\text{speed} = \dfrac{\partial \Gamma}{\partial S} = 0$, since $\Gamma = 0$.</p>
+<p><em>Check.</em> From the legs, $\text{speed}_C(K) - \text{speed}_P(K) = 0$: the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> minus the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a>, the call's and the put's being equal at the same strike (Long Put page), which gives the same result.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Dividends and borrow.</em> With a dividend yield $q$, $C - P = Se^{-q\tau} - Ke^{-r\tau}$: the synthetic does not receive dividends. Desks read the implied dividend, or the cost of borrowing the stock, from the synthetic's price.</li>
+<li><em>American options.</em> An American put can be exercised early, so parity holds only as bounds for American options, and listed synthetics can trade slightly away from $S - Ke^{-r\tau}$.</li>
+<li><em>Pin risk.</em> If the stock ends exactly at $K$, neither option may be exercised, and the expected share position does not appear.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

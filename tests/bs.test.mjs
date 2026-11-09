@@ -901,6 +901,16 @@ B4['long-iron-condor'] = {
 
 B4['short-iron-condor'] = mirrorOf('long-iron-condor', B4['long-iron-condor'], { legs: [['put', +1, 90], ['put', -1, 95], ['call', -1, 105], ['call', +1, 110]], twin: null });
 
+// D.3: one share plus a bond paying -K = -100.
+B4['long-synthetic'] = {
+  legs: [['call', +1, 100], ['put', -1, 100]],
+  value: 0.995017, be: [100.9950], loss: 100.9950, gain: Infinity,
+  greeks: [1, 0, 0, -3.960199, 24.751246, 0, 0, 0, 0, 0],
+  twin: { legs: [], stock: 1, bond: -100 },
+  tags: { delta: 'long', gamma: 'zero', vega: 'zero', theta: 'short', rho: 'long', vanna: 'zero', volga: 'zero', charm: 'zero', veta: 'zero', speed: 'zero' },
+  sign: { gamma: '0', delta: '+' },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
