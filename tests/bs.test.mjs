@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
-import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
 let passed = 0;
@@ -736,6 +736,28 @@ section('batch 04 engine: three and four strikes, zero Greeks', () => {
     if (e.slug === 'long-synthetic' || e.slug === 'short-synthetic') continue;
     check(`${e.slug}: no zero Greek`, GREEKS.every((g) => !isZeroGreek(e.strategy, g.key)));
   }
+});
+
+// 9i. Batch 04 engine, B2: legs that expire on different dates.
+section('batch 04 engine: several expiries (T shift, value at the near expiry, markers)', () => {
+  const leg = (type, side, K, T) => ({ type, side, K, T, qty: 1 });
+  const cal = { legs: [leg('call', -1, 100, 0.25), leg('call', +1, 100, 0.5)] };
+  check('calendar has several expiries', severalExpiries(cal) && !severalExpiries(LONG_CALL));
+  const w = withParams(cal, [100], 0.1);
+  check('withParams shifts every maturity by T − T0', Math.abs(w.legs[0].T - 0.1) < 1e-15 && Math.abs(w.legs[1].T - 0.35) < 1e-15, JSON.stringify(w.legs));
+  // Value at the near expiry: the near call pays its payoff, the far call has 0.25 left.
+  for (const S of [80, 100, 120]) {
+    near(`calendar value at T1, S=${S}`, valueAtFirstExpiry(cal, S, 0.2, 0.04), price('call', S, 100, 0.25, 0.2, 0.04) - Math.max(S - 100, 0), 1e-12);
+  }
+  // One expiry: the payoff, unchanged.
+  for (const S of [80, 100, 120]) near(`one expiry: payoff, S=${S}`, valueAtFirstExpiry(LONG_CALL, S, 0.2, 0.04), Math.max(S - 100, 0), 0);
+  // Markers at the near expiry (D.1, breakevens to 1e-3).
+  const D0 = strategyPrice(cal, 100, 0.2, 0.04);
+  near('calendar debit', D0, 2.141842, 1e-6);
+  const be = breakevens(cal, D0, 0.2, 0.04);
+  check('calendar: two breakevens', be.length === 2 && Math.abs(be[0] - 94.8629) < 1e-3 && Math.abs(be[1] - 107.7255) < 1e-3, JSON.stringify(be));
+  near('calendar max loss = debit', maxLoss(cal, D0, 0.2, 0.04), D0, 1e-9);
+  near('calendar max gain C(K, K, 0.25) − D0', maxGain(cal, D0, 0.2, 0.04), price('call', 100, 100, 0.25, 0.2, 0.04) - D0, 1e-9);
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

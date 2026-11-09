@@ -4,7 +4,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, strategyGreeks, payoffAtExpiry, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, REF_SPOT } from './legs.js';
+import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, REF_SPOT } from './legs.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
@@ -443,6 +443,7 @@ export function payoffChart(mount, { strategy }) {
   function render(animate = true) {
     const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
     const strat = withParams(strategy, keys.map((k) => state[k]), p.T);
+    const near = severalExpiries(strat); // legs expire on different dates: plot the near expiry
     const premium = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
     const t = state.days / DAYS_PER_YEAR;
     const m = centreOf(strat);
@@ -450,16 +451,18 @@ export function payoffChart(mount, { strategy }) {
     // peak at a strike (a ratio spread's max gain) is neither cut off nor missed by the markers.
     const grid = spotGrid(m, 0.5 * m);
     const xs = [...new Set([...grid, ...strikesOf(strat).filter((k) => k > grid[0] && k < grid.at(-1))])].sort((a, b) => a - b);
-    const expiry = xs.map((S) => [S, payoffAtExpiry(strat, S) - premium]);
+    // P&L at expiry; with legs expiring on different dates, at the near expiry, the later
+    // legs priced at their remaining time.
+    const expiry = xs.map((S) => [S, valueAtFirstExpiry(strat, S, p.sigma, p.r) - premium]);
     // Fixed y-range for given parameters, so the convergence reads clearly.
     const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - premium);
     // Max loss and max gain are marked when they are reached inside the plotted spot range.
-    const loss = maxLoss(strat, premium);
+    const loss = maxLoss(strat, premium, p.sigma, p.r);
     const showLoss = Number.isFinite(loss) && Math.abs(d3.min(expiry, (q) => q[1]) + loss) < 1e-9 * (1 + loss);
-    const gain = maxGain(strat, premium);
+    const gain = maxGain(strat, premium, p.sigma, p.r);
     const showGain = Number.isFinite(gain) && Math.abs(d3.max(expiry, (q) => q[1]) - gain) < 1e-9 * (1 + Math.abs(gain));
     const ys = [...expiry.map((q) => q[1]), ...start];
-    const series = [{ id: 'expiry', label: 'expiry', color: C.ink, width: 2, points: expiry }];
+    const series = [{ id: 'expiry', label: near ? 'near expiry' : 'expiry', color: C.ink, width: 2, points: expiry }];
     const dots = [];
     if (theo) {
       const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - premium]);
@@ -477,15 +480,15 @@ export function payoffChart(mount, { strategy }) {
         id: `K${i}`, axis: 'x', value: k, label: `${strikeLabel(i, strikes.length)} ${+k.toFixed(2)}`, pos: 'bottom',
         anchor: i > 0 && i === strikes.length - 1 ? 'start' : 'end',
       })),
-      ...breakevens(strat, premium).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
+      ...breakevens(strat, premium, p.sigma, p.r).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
       ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
     ];
     plot.render(
       {
-        x: { domain: [xs[0], xs.at(-1)], tex: 'S_T' },
+        x: { domain: [xs[0], xs.at(-1)], tex: near ? 'S_{T_1}' : 'S_T' },
         y: { domain: [d3.min(ys), d3.max(ys)], label: 'P&L' },
-        tip: { head: (v) => `P&amp;L · S<sub>T</sub> = ${v.toFixed(2)}`, val: (v) => fmtSigned(v, 2), order: ['today', 'expiry'] },
+        tip: { head: (v) => `P&amp;L · S<sub>T${near ? '<sub>1</sub>' : ''}</sub> = ${v.toFixed(2)}`, val: (v) => fmtSigned(v, 2), order: ['today', 'expiry'] },
         series,
         fill: 'expiry',
         markers,
@@ -611,7 +614,7 @@ export function sparkline(strategy, { w = 64, h = 24, sigma = 0.2, r = 0.04 } = 
   const m = centreOf(strategy);
   const premium = strategyPrice(strategy, REF_SPOT, sigma, r, 0);
   const xs = linspace(0.5 * m, 1.5 * m, 41);
-  const ys = xs.map((S) => payoffAtExpiry(strategy, S) - premium);
+  const ys = xs.map((S) => valueAtFirstExpiry(strategy, S, sigma, r) - premium);
   const x = d3.scaleLinear().domain([xs[0], xs.at(-1)]).range([0, w]);
   const y = d3.scaleLinear().domain(d3.extent([...ys, 0])).range([h - 1, 1]);
   const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);
