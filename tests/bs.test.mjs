@@ -904,6 +904,23 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
     const want = (type === 'call' ? Math.max(S - K, 0) : Math.max(K - S, 0));
     near(`${type} ${dir} K=${K} H=${H} at expiry S=${S}`, barrierPrice(type, S, K, H, 1e-6, 0.2, r, dir, 'out'), want, 1e-5);
   }
+  // Large reflection exponents (sigma 5%, r 10%: alpha = 79, (H/S)^alpha up to 1e31) on the
+  // slider ranges: every case stays between 0 and the vanilla, and delta agrees with finite
+  // differences of the price (the reflected f is evaluated where nothing cancels).
+  for (const type of ['call', 'put']) for (const knock of ['out', 'in']) for (const [dir, Hs] of [['down', [50, 99]], ['up', [101, 150]]]) for (const H of Hs) {
+    for (const tau of [1 / 365, 0.25]) for (let S = 40; S <= 200; S *= 1.25) {
+      const live = dir === 'down' ? S > H : S < H;
+      if (!live) continue;
+      const v = barrierPrice(type, S, 100, H, tau, 0.05, 0.1, dir, knock);
+      const van = price(type, S, 100, tau, 0.05, 0.1);
+      const id = `${dir}-and-${knock} ${type} H=${H} S=${S.toFixed(1)} tau=${tau.toFixed(3)} sigma 5% r 10%`;
+      check(`${id}: between 0 and the vanilla`, v >= -1e-9 && v <= van + 1e-9, String(v));
+      const h = 1e-3 * S;
+      const fd = (barrierPrice(type, S + h, 100, H, tau, 0.05, 0.1, dir, knock) - barrierPrice(type, S - h, 100, H, tau, 0.05, 0.1, dir, knock)) / (2 * h);
+      const g = barrierGreeks(type, S, 100, H, tau, 0.05, 0.1, dir, knock).delta;
+      check(`${id}: delta finite, matches finite differences`, Number.isFinite(g) && Math.abs(g - fd) <= 1e-3 * (1 + Math.abs(fd)), `closed ${g}, fd ${fd}`);
+    }
+  }
   // D.1 markers of the eight pages (breakevens if touched for knock-ins).
   const D1 = {
     'call down out': [[104.4182], 4.4182, Infinity], 'call down in': [[100.0671], 0.0671, Infinity],

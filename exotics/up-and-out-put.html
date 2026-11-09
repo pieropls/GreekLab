@@ -22,19 +22,33 @@
 <p>A barrier put is here an up-and-out put: a put struck at $K$ that dies if the spot touches the barrier $H &gt; K$ before expiry ($K = 100$, $H = 110$ on the plots). It is cheaper than the put and suits a bearish view with the conviction that the stock will not first rally to $H$.</p>
 </section>
 
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, spot 100"],
+  ["Type", "put, knock-out"],
+  ["Strike", "K = 100"],
+  ["Barrier", "H = 110, up, continuous"],
+  ["Regime", "{regime}"],
+  ["Maturity", "3 months"],
+  ["Payoff", "(K − S_T)^+ if S never touched H"],
+  ["Rebate", "none"]
+]
+</script>
+
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (K - S_T)^+\,\mathbf{1}_{\{\max_{t \le T} S_t &lt; H\}}, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
 </section>
 
 <section data-slot="price">
 <p>For $S &lt; H$:</p>
-<div class="eq">$$V = P(S) - \Big(\frac{H}{S}\Big)^{\alpha} P\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2} - 1,$$</div>
+<div class="eq">$$V = f(S) - \Big(\frac{H}{S}\Big)^{\alpha} f\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2} - 1, \qquad f = P(K),$$</div>
+<div class="eq">$$d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}} .$$</div>
 <p>and $V = 0$ once the barrier has been touched.</p>
 <details class="derivation"><summary>Derivation (reflection)</summary>
 <ol>
-<li>Let $R(S) = (H/S)^{\alpha}\,P(H^2/S)$. The map $S \mapsto H^2/S$ reflects $\ln S$ about $\ln H$, which reverses the drift of $\ln S$; the factor $(H/S)^{\alpha}$ restores it. Direct substitution shows that $R$ solves the Black-Scholes equation $\partial_t V + \tfrac12\sigma^2S^2\partial_{SS}V + rS\partial_SV - rV = 0$, so $V = P - R$ solves it too.</li>
-<li>At the barrier, $H^2/H = H$ and $(H/H)^{\alpha} = 1$, so $V(H) = P(H) - P(H) = 0$: the knock-out condition holds.</li>
-<li>At expiry, for $S_T &lt; H$: $H^2/S_T &gt; H \ge K$, so $P(H^2/S_T) = (K - H^2/S_T)^+ = 0$ and $V = (K - S_T)^+$: the payoff holds on the live side.</li>
+<li>Let $R(S) = (H/S)^{\alpha}\,f(H^2/S)$. The map $S \mapsto H^2/S$ reflects $\ln S$ about $\ln H$, which reverses the drift of $\ln S$; the factor $(H/S)^{\alpha}$ restores it. Direct substitution shows that $R$ solves the Black-Scholes equation $\partial_t V + \tfrac12\sigma^2S^2\partial_{SS}V + rS\partial_SV - rV = 0$, so $V = f - R$ solves it too.</li>
+<li>At the barrier, $H^2/H = H$ and $(H/H)^{\alpha} = 1$, so $V(H) = f(H) - f(H) = 0$: the knock-out condition holds.</li>
+<li>At expiry, for $S_T &lt; H$: $H^2/S_T &gt; H \ge K$, so $f(H^2/S_T) = (K - H^2/S_T)^+ = 0$ and $V = f(S_T) = (K - S_T)^+$: the payoff holds on the live side.</li>
 <li>The Black-Scholes equation with these boundary and terminal conditions has one solution, so $V$ is the price. $\blacksquare$</li>
 </ol>
 </details>
@@ -45,148 +59,182 @@
 <details class="derivation"><summary>Bounds, and the knock-out</summary>
 <div class="eq">$$\text{Max loss} = D_0, \qquad \text{Breakeven} = K - D_0, \qquad \text{Max gain} = K - D_0 \text{ (if the stock goes to zero without touching } H\text{)} .$$</div>
 <p>The discount against the put is the up-and-in put, $(H/S)^{\alpha}P(H^2/S)$.</p>
-<p><em>Notation for the Greeks.</em> $S^* = H^2/S$, $\lambda = (H/S)^{\alpha}$, $L = \ln(H/S)$, $\alpha' = \partial\alpha/\partial\sigma = -4r/\sigma^3$, $\alpha'' = 12r/\sigma^4$; $P^*$ and $X^*$ are the put's price and Greek $X$ at the spot $S^*$. Then $\partial\lambda/\partial S = -\alpha\lambda/S$, $\partial S^*/\partial S = -S^*/S$, $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $\lambda$ and $S^*$ do not depend on $t$.</p>
+<p><em>Notation for the Greeks.</em> $S^* = H^2/S$, $\lambda = (H/S)^{\alpha}$, $L = \ln(H/S)$, $\alpha' = \partial\alpha/\partial\sigma = -4r/\sigma^3$, $\alpha'' = 12r/\sigma^4$; $f^*$ and $X^*$ are the price and Greek $X$ of $f$ at the spot $S^*$. Then $\partial\lambda/\partial S = -\alpha\lambda/S$, $\partial S^*/\partial S = -S^*/S$, $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $\lambda$ and $S^*$ do not depend on $t$.</p>
 </details>
 </section>
 
-<section data-slot="when">
+<section data-slot="who">
 <ul>
 <li>You are bearish and confident the stock will not first rally to $H$; you want a cheaper put.</li>
 <li>The risk is a short squeeze: a brief rally to $H$ ends the protection before the fall you expect.</li>
 </ul>
 </section>
 
+<section data-slot="replication">
+<p>A regular up-and-out put can be hedged statically. Buy the put and sell $K/H$ calls struck at $H^2/K$ (here about 121). Below the barrier the call sold is far out of the money, so at expiry the portfolio pays the put. If the spot touches $H$, the put and the calls are worth exactly the same when the rate is zero (put-call symmetry), so the desk unwinds both at no cost, as the knock-out requires. With $r = 0$ the replica is exact; with a positive rate the two legs no longer match at the barrier, and the difference below is the hedge's error. Move $r$ to 0 to see it vanish.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "static hedge",
+  "liveSide": true,
+  "note": "exact when r = 0 (put-call symmetry)",
+  "instruments": [
+    {
+      "type": "put",
+      "K": "K",
+      "qty": 1
+    },
+    {
+      "type": "call",
+      "K": "H^2/K",
+      "qty": "-K/H"
+    }
+  ]
+}
+</script>
+
 <script type="application/json" data-slot="exposure">
 [
   {
     "greek": "delta",
-    "range": "$(-\\infty,\\,0)$",
-    "effect": "Gains when the spot falls, more than a put near the barrier."
+    "range": "$(-1,\\,0)$",
+    "effect": "Gains when the spot falls."
   },
   {
     "greek": "gamma",
-    "range": "$(-\\infty,\\,+\\infty)$",
-    "effect": "Long convexity over the plotted range."
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Long convexity."
   },
   {
     "greek": "vega",
-    "range": "$(-\\infty,\\,+\\infty)$",
-    "effect": "Gains when implied volatility rises over the plotted range."
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises."
   },
   {
     "greek": "theta",
-    "range": "$(-\\infty,\\,+\\infty)$",
+    "range": "$(-\\infty,\\,rKe^{-r\\tau})$",
     "effect": "Usually loses value as time passes; gains deep in the money."
   },
   {
     "greek": "rho",
-    "range": "$(-\\infty,\\,0)$",
+    "range": "$(-K\\tau e^{-r\\tau},\\,0)$",
     "effect": "Loses when rates rise."
   }
 ]
 </script>
 
 <article data-greek="delta">
-<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_P(S) - \Delta_R, \\ \Delta_R &amp;= -\dfrac{\lambda}{S}\big(\alpha P^* + S^*\Delta^*\big) \end{aligned}$$</div>
-<p>Negative, and below the put's delta near the barrier: a rally toward $H$ brings the knock-out closer. Just below the barrier delta can fall below −1; at the barrier it jumps to zero.</p>
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_f(S) - \Delta_R, \\ \Delta_R &amp;= -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\Delta_f = \Delta_P(K)$</p>
+<p>Negative, between −1 and 0. Near the barrier the value falls to zero, so delta stays negative up to $H$, where it jumps to zero.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\Delta = \Delta_P(S) - \Delta_R$, with the put's delta from the <a href="../vanillas/greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page. For $R = \lambda P(S^*)$:</p>
-<p>Differentiate $R = \lambda P(S^*)$ in $S$, with $\partial\lambda/\partial S = -\alpha\lambda/S$ and $\partial S^*/\partial S = -S^*/S$:</p>
-<div class="eq">$$\Delta_R = \frac{\partial \lambda}{\partial S}P^* + \lambda\,\Delta^*\frac{\partial S^*}{\partial S} = -\frac{\alpha\lambda}{S}P^* - \lambda\Delta^*\frac{S^*}{S} = -\frac{\lambda}{S}\big(\alpha P^* + S^*\Delta^*\big) . \qquad\blacksquare$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Delta = \Delta_f(S) - \Delta_R$, with $\Delta_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page. For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $R = \lambda f(S^*)$ in $S$, with $\partial\lambda/\partial S = -\alpha\lambda/S$ and $\partial S^*/\partial S = -S^*/S$:</p>
+<div class="eq">$$\Delta_R = \frac{\partial \lambda}{\partial S}f^* + \lambda\,\Delta^*\frac{\partial S^*}{\partial S} = -\frac{\alpha\lambda}{S}f^* - \lambda\Delta^*\frac{S^*}{S} = -\frac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big) . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="gamma">
-<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_P(S) - \Gamma_R, \\ \Gamma_R &amp;= \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)P^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] \end{aligned}$$</div>
-<p>Positive over the plotted range; slightly negative deep in the money at long maturities.</p>
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_f(S) - \Gamma_R, \\ \Gamma_R &amp;= \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\Gamma_f = \Gamma_P(K)$</p>
+<p>Positive, like a put's: with the barrier above the strike, the knock-out removes only paths on which the put is out of the money.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\Gamma = \Gamma_P(S) - \Gamma_R$, with the put's gamma from the <a href="../vanillas/greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page. For $R = \lambda P(S^*)$:</p>
-<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha P^* + S^*\Delta^*\big)$ in $S$. The first factor gives $\partial(-\lambda/S)/\partial S = \alpha\lambda/S^2 + \lambda/S^2 = (\alpha + 1)\lambda/S^2$; the bracket gives</p>
-<div class="eq">$$\frac{\partial}{\partial S}\big(\alpha P^* + S^*\Delta^*\big) = \big(\alpha\Delta^* + \Delta^* + S^*\Gamma^*\big)\frac{\partial S^*}{\partial S} = -\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] .$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Gamma = \Gamma_f(S) - \Gamma_R$, with $\Gamma_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page. For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $S$. The first factor gives $\partial(-\lambda/S)/\partial S = \alpha\lambda/S^2 + \lambda/S^2 = (\alpha + 1)\lambda/S^2$; the bracket gives</p>
+<div class="eq">$$\frac{\partial}{\partial S}\big(\alpha f^* + S^*\Delta^*\big) = \big(\alpha\Delta^* + \Delta^* + S^*\Gamma^*\big)\frac{\partial S^*}{\partial S} = -\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] .$$</div>
 <p>So</p>
-<div class="eq">$$\Gamma_R = \frac{(\alpha + 1)\lambda}{S^2}\big(\alpha P^* + S^*\Delta^*\big) + \frac{\lambda}{S}\cdot\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] = \frac{\lambda}{S^2}\big[\alpha(\alpha+1)P^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] . \qquad\blacksquare$$</div>
+<div class="eq">$$\Gamma_R = \frac{(\alpha + 1)\lambda}{S^2}\big(\alpha f^* + S^*\Delta^*\big) + \frac{\lambda}{S}\cdot\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] = \frac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="vega">
-<div class="formula">$$\begin{aligned} \nu &amp;= \nu_P(S) - \nu_R, \\ \nu_R &amp;= \lambda\big(\alpha' L\,P^* + \nu^*\big) \end{aligned}$$</div>
-<p>Positive over the plotted range; negative deep in the money at long maturities and high volatility, where the knock-out risk grows with volatility faster than the put's value.</p>
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_f(S) - \nu_R, \\ \nu_R &amp;= \lambda\big(\alpha' L\,f^* + \nu^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\nu_f = \nu_P(K)$</p>
+<p>Positive: more volatility raises the put's value more than the chance of a knock-out.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\nu = \nu_P(S) - \nu_R$, with the put's vega from the <a href="../vanillas/greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page. For $R = \lambda P(S^*)$:</p>
-<p>$\lambda = e^{\alpha L}$ depends on $\sigma$ through $\alpha$, so $\partial\lambda/\partial\sigma = \alpha' L\lambda$; $S^*$ does not depend on $\sigma$, and $P(S^*)$ has vega $\nu^*$:</p>
-<div class="eq">$$\nu_R = \frac{\partial \lambda}{\partial \sigma}P^* + \lambda\,\nu^* = \lambda\big(\alpha' L\,P^* + \nu^*\big) . \qquad\blacksquare$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\nu = \nu_f(S) - \nu_R$, with $\nu_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page. For $R = \lambda f(S^*)$:</p>
+<p>$\lambda = e^{\alpha L}$ depends on $\sigma$ through $\alpha$, so $\partial\lambda/\partial\sigma = \alpha' L\lambda$; $S^*$ does not depend on $\sigma$, and $f(S^*)$ has vega $\nu^*$:</p>
+<div class="eq">$$\nu_R = \frac{\partial \lambda}{\partial \sigma}f^* + \lambda\,\nu^* = \lambda\big(\alpha' L\,f^* + \nu^*\big) . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="theta">
-<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_P(S) - \Theta_R, \\ \Theta_R &amp;= \lambda\,\Theta^* \end{aligned}$$</div>
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_f(S) - \Theta_R, \\ \Theta_R &amp;= \lambda\,\Theta^* \end{aligned}$$</div>
+<p class="formula-note">$\Theta_f = \Theta_P(K)$</p>
 <p>Negative over most of the range; positive deep in the money, where the put is mostly the present value of the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\Theta = \Theta_P(S) - \Theta_R$, with the put's theta from the <a href="../vanillas/greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page. For $R = \lambda P(S^*)$:</p>
-<p>$\lambda$ and $S^*$ do not depend on $t$, so only $P(S^*)$ moves with time:</p>
-<div class="eq">$$\Theta_R = \lambda\,\frac{\partial P^*}{\partial t} = \lambda\,\Theta^* . \qquad\blacksquare$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Theta = \Theta_f(S) - \Theta_R$, with $\Theta_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page. For $R = \lambda f(S^*)$:</p>
+<p>$\lambda$ and $S^*$ do not depend on $t$, so only $f(S^*)$ moves with time:</p>
+<div class="eq">$$\Theta_R = \lambda\,\frac{\partial f^*}{\partial t} = \lambda\,\Theta^* . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="rho">
-<div class="formula">$$\begin{aligned} \rho &amp;= \rho_P(S) - \rho_R, \\ \rho_R &amp;= \lambda\Big(\dfrac{2}{\sigma^2}L\,P^* + \rho^*\Big) \end{aligned}$$</div>
-<p>Negative: a higher rate lowers the put and pushes the risk-neutral drift toward the barrier.</p>
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_f(S) - \rho_R, \\ \rho_R &amp;= \lambda\Big(\dfrac{2}{\sigma^2}L\,f^* + \rho^*\Big) \end{aligned}$$</div>
+<p class="formula-note">$\rho_f = \rho_P(K)$</p>
+<p>Negative: a higher rate lowers the put.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\rho = \rho_P(S) - \rho_R$, with the put's rho from the <a href="../vanillas/greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page. For $R = \lambda P(S^*)$:</p>
-<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2 - 1$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $P(S^*)$ has rho $\rho^*$:</p>
-<div class="eq">$$\rho_R = \frac{\partial \lambda}{\partial r}P^* + \lambda\,\rho^* = \lambda\Big(\frac{2}{\sigma^2}L\,P^* + \rho^*\Big) . \qquad\blacksquare$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\rho = \rho_f(S) - \rho_R$, with $\rho_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page. For $R = \lambda f(S^*)$:</p>
+<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2 - 1$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $f(S^*)$ has rho $\rho^*$:</p>
+<div class="eq">$$\rho_R = \frac{\partial \lambda}{\partial r}f^* + \lambda\,\rho^* = \lambda\Big(\frac{2}{\sigma^2}L\,f^* + \rho^*\Big) . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="vanna">
-<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_P(S) - \text{vanna}_R, \\ \text{vanna}_R &amp;= -\dfrac{\lambda}{S}\big[\alpha' L(\alpha P^* + S^*\Delta^*) + \alpha' P^* + \alpha\nu^* + S^*\text{vanna}^*\big] \end{aligned}$$</div>
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_f(S) - \text{vanna}_R, \\ \text{vanna}_R &amp;= -\dfrac{\lambda}{S}\big[\alpha' L(\alpha f^* + S^*\Delta^*) + \alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\text{vanna}_f = \text{vanna}_P(K)$</p>
 <p>As for the put: positive below the strike, negative above it.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\text{vanna} = \text{vanna}_P(S) - \text{vanna}_R$, with the put's vanna from the <a href="../vanillas/greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page. For $R = \lambda P(S^*)$:</p>
-<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha P^* + S^*\Delta^*\big)$ in $\sigma$: $\partial\lambda/\partial\sigma = \alpha' L\lambda$, and the bracket gives $\alpha' P^* + \alpha\nu^* + S^*\,\text{vanna}^*$:</p>
-<div class="eq">$$\text{vanna}_R = -\frac{1}{S}\Big[\alpha' L\lambda\big(\alpha P^* + S^*\Delta^*\big) + \lambda\big(\alpha' P^* + \alpha\nu^* + S^*\text{vanna}^*\big)\Big] = -\frac{\lambda}{S}\big[\alpha' L(\alpha P^* + S^*\Delta^*) + \alpha' P^* + \alpha\nu^* + S^*\text{vanna}^*\big] . \qquad\blacksquare$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{vanna} = \text{vanna}_f(S) - \text{vanna}_R$, with $\text{vanna}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page. For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $\sigma$: $\partial\lambda/\partial\sigma = \alpha' L\lambda$, and the bracket gives $\alpha' f^* + \alpha\nu^* + S^*\,\text{vanna}^*$:</p>
+<div class="eq">$$\text{vanna}_R = -\frac{1}{S}\Big[\alpha' L\lambda\big(\alpha f^* + S^*\Delta^*\big) + \lambda\big(\alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big)\Big] = -\frac{\lambda}{S}\big[\alpha' L(\alpha f^* + S^*\Delta^*) + \alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big] . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="volga">
-<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_P(S) - \text{volga}_R, \\ \text{volga}_R &amp;= \lambda\big[\alpha'^2L^2P^* + 2\alpha' L\nu^* + \alpha'' L\,P^* + \text{volga}^*\big] \end{aligned}$$</div>
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_f(S) - \text{volga}_R, \\ \text{volga}_R &amp;= \lambda\big[\alpha'^2L^2f^* + 2\alpha' L\nu^* + \alpha'' L\,f^* + \text{volga}^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\text{volga}_f = \text{volga}_P(K)$</p>
 <p>Positive below the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\text{volga} = \text{volga}_P(S) - \text{volga}_R$, with the put's volga from the <a href="../vanillas/greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page. For $R = \lambda P(S^*)$:</p>
-<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,P^* + \nu^*\big)$ in $\sigma$, with $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\alpha'/\partial\sigma = \alpha''$ and $\partial P^*/\partial\sigma = \nu^*$:</p>
-<div class="eq">$$\text{volga}_R = \alpha' L\lambda\big(\alpha' L\,P^* + \nu^*\big) + \lambda\big(\alpha'' L\,P^* + \alpha' L\,\nu^* + \text{volga}^*\big) = \lambda\big[\alpha'^2L^2P^* + 2\alpha' L\nu^* + \alpha'' L\,P^* + \text{volga}^*\big] . \qquad\blacksquare$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{volga} = \text{volga}_f(S) - \text{volga}_R$, with $\text{volga}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page. For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,f^* + \nu^*\big)$ in $\sigma$, with $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\alpha'/\partial\sigma = \alpha''$ and $\partial f^*/\partial\sigma = \nu^*$:</p>
+<div class="eq">$$\text{volga}_R = \alpha' L\lambda\big(\alpha' L\,f^* + \nu^*\big) + \lambda\big(\alpha'' L\,f^* + \alpha' L\,\nu^* + \text{volga}^*\big) = \lambda\big[\alpha'^2L^2f^* + 2\alpha' L\nu^* + \alpha'' L\,f^* + \text{volga}^*\big] . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="charm">
-<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_P(S) - \text{charm}_R, \\ \text{charm}_R &amp;= -\dfrac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) \end{aligned}$$</div>
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_f(S) - \text{charm}_R, \\ \text{charm}_R &amp;= -\dfrac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\text{charm}_f = \text{charm}_P(K)$</p>
 <p>As for the put: delta drifts down below the strike and up above it.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\text{charm} = \text{charm}_P(S) - \text{charm}_R$, with the put's charm from the <a href="../vanillas/greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page. For $R = \lambda P(S^*)$:</p>
-<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha P^* + S^*\Delta^*\big)$ in $t$; $\lambda$, $\alpha$ and $S^*$ do not depend on $t$:</p>
-<div class="eq">$$\text{charm}_R = -\frac{\lambda}{S}\Big(\alpha\frac{\partial P^*}{\partial t} + S^*\frac{\partial \Delta^*}{\partial t}\Big) = -\frac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) . \qquad\blacksquare$$</div>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{charm} = \text{charm}_f(S) - \text{charm}_R$, with $\text{charm}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page. For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $t$; $\lambda$, $\alpha$ and $S^*$ do not depend on $t$:</p>
+<div class="eq">$$\text{charm}_R = -\frac{\lambda}{S}\Big(\alpha\frac{\partial f^*}{\partial t} + S^*\frac{\partial \Delta^*}{\partial t}\Big) = -\frac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="veta">
-<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_P(S) - \text{veta}_R, \\ \text{veta}_R &amp;= \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) \end{aligned}$$</div>
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_f(S) - \text{veta}_R, \\ \text{veta}_R &amp;= \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\text{veta}_f = \text{veta}_P(K)$</p>
 <p>Negative: the long vega shrinks as expiry approaches.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\text{veta} = \text{veta}_P(S) - \text{veta}_R$, with the put's veta from the <a href="../vanillas/greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page. For $R = \lambda P(S^*)$:</p>
-<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,P^* + \nu^*\big)$ in $t$; only $P^*$ and $\nu^*$ depend on $t$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{veta} = \text{veta}_f(S) - \text{veta}_R$, with $\text{veta}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page. For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,f^* + \nu^*\big)$ in $t$; only $f^*$ and $\nu^*$ depend on $t$:</p>
 <div class="eq">$$\text{veta}_R = \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) . \qquad\blacksquare$$</div>
 </details>
 </article>
 
 <article data-greek="speed">
-<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_P(S) - \text{speed}_R, \\ \text{speed}_R &amp;= -\dfrac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)P^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] \end{aligned}$$</div>
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_f(S) - \text{speed}_R, \\ \text{speed}_R &amp;= -\dfrac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)f^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\text{speed}_f = \text{speed}_P(K)$</p>
 <p>As for the put: positive below the strike, negative above it.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The barrier put is worth $V = P(S) - R(S)$, so $\text{speed} = \text{speed}_P(S) - \text{speed}_R$, with the put's speed from the <a href="../vanillas/greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page. For $R = \lambda P(S^*)$:</p>
-<p>Differentiate $\Gamma_R = \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)P^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big]$ in $S$. The first factor gives $\partial(\lambda/S^2)/\partial S = -(\alpha + 2)\lambda/S^3$; the bracket gives</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{speed} = \text{speed}_f(S) - \text{speed}_R$, with $\text{speed}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page. For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Gamma_R = \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big]$ in $S$. The first factor gives $\partial(\lambda/S^2)/\partial S = -(\alpha + 2)\lambda/S^3$; the bracket gives</p>
 <div class="eq">$$-\frac{S^*}{S}\big[(\alpha+1)(\alpha+2)\Delta^* + 2(\alpha+2)S^*\Gamma^* + S^{*2}\text{speed}^*\big] .$$</div>
 <p>Collecting the terms:</p>
-<div class="eq">$$\text{speed}_R = -\frac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)P^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] . \qquad\blacksquare$$</div>
+<div class="eq">$$\text{speed}_R = -\frac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)f^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] . \qquad\blacksquare$$</div>
 </details>
 </article>
 
@@ -197,7 +245,6 @@
 <li><em>Early exercise.</em> Barrier puts are usually European.</li>
 </ul>
 </section>
-
 </main>
 <script type="module" src="../assets/js/strategy.js"></script>
 </body>

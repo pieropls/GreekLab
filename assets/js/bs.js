@@ -92,7 +92,9 @@ export function greeks(type, S, K, tau, sigma, r) {
   const speed = -(gamma / S) * (1 + d1 / (sigma * sqt));
 
   return {
-    delta: call ? normCdf(d1) : normCdf(d1) - 1,
+    // Put delta as -N(-d1), not N(d1) - 1: exact in the tail (the barrier reflection
+    // multiplies it by (H/S)^alpha, which can be huge).
+    delta: call ? normCdf(d1) : -normCdf(-d1),
     gamma,
     vega,
     theta: call ? decay - r * Kdf * normCdf(d2) : decay + r * Kdf * normCdf(-d2),
@@ -118,7 +120,8 @@ export function digitalPrice(type, S, K, tau, sigma, r, Q) {
 }
 
 // The put is a bond paying Q minus the call: every Greek is minus the call's, except
-// theta and rho, which add the bond's (r Q e^{-r tau} and -tau Q e^{-r tau}).
+// theta and rho, which add the bond's (r Q e^{-r tau} and -tau Q e^{-r tau}); those two are
+// written with N(-d2) directly, exact in the tail.
 export function digitalGreeks(type, S, K, tau, sigma, r, Q) {
   if (!(tau > 0)) return { ...ZERO };
   const sqt = Math.sqrt(tau);
@@ -141,8 +144,8 @@ export function digitalGreeks(type, S, K, tau, sigma, r, Q) {
   };
   if (type === 'call') return call;
   const put = Object.fromEntries(Object.entries(call).map(([k, v]) => [k, -v]));
-  put.theta += r * D;
-  put.rho -= tau * D;
+  put.theta = r * D * normCdf(-d2) - D * n2 * dd2dt;
+  put.rho = -tau * D * normCdf(-d2) - (D * n2 * sqt) / sigma;
   return put;
 }
 
@@ -180,6 +183,18 @@ const termGreeks = ([kind, k, w], S, tau, sigma, r) => {
   const g = kind === 'call' || kind === 'put' ? greeks(kind, S, k, tau, sigma, r) : digitalGreeks(kind === 'dcall' ? 'call' : 'put', S, k, tau, sigma, r, 1);
   return Object.fromEntries(Object.keys(ZERO).map((x) => [x, w * g[x]]));
 };
+// f at the reflected spot S* (beyond H), written so that nothing cancels: the call-side f of
+// an up-and-out call (H >= K) and the put-side f of a down-and-out put (H < K) are rewritten
+// by put-call parity (C = P + S - X e^{-r tau}, D_C = e^{-r tau} - D_P), the S and bond terms
+// cancelling exactly:
+//   call up, H >= K:  f = P(K) - P(H) + (H - K) D_P(H)
+//   put down, H < K:  f = C(K) - C(H) + (K - H) D_C(H)
+// Both sides are deep out of the money there, where (H/S)^alpha can be huge.
+function reflectedTerms(type, dir, K, H) {
+  if (type === 'call' && dir === 'up' && H >= K) return [['put', K, 1], ['put', H, -1], ['dput', H, H - K]];
+  if (type === 'put' && dir === 'down' && H < K) return [['call', K, 1], ['call', H, -1], ['dcall', H, K - H]];
+  return liveSideTerms(type, dir, K, H);
+}
 const fPrice = (terms, S, tau, sigma, r) => terms.reduce((v, t) => v + termPrice(t, S, tau, sigma, r), 0);
 const fGreeks = (terms, S, tau, sigma, r) => {
   const out = { ...ZERO };
@@ -196,7 +211,7 @@ function knockOutPrice(type, dir, S, K, H, tau, sigma, r) {
   const terms = liveSideTerms(type, dir, K, H);
   if (!terms.length) return 0;
   const alpha = (2 * r) / (sigma * sigma) - 1;
-  return fPrice(terms, S, tau, sigma, r) - (H / S) ** alpha * fPrice(terms, (H * H) / S, tau, sigma, r);
+  return fPrice(terms, S, tau, sigma, r) - (H / S) ** alpha * fPrice(reflectedTerms(type, dir, K, H), (H * H) / S, tau, sigma, r);
 }
 
 export function barrierPrice(type, S, K, H, tau, sigma, r, dir = defaultDir(type), knock = 'out') {
@@ -219,8 +234,9 @@ function knockOutGreeks(type, dir, S, K, H, tau, sigma, r) {
   const Ss = (H * H) / S; // S*
   const lam = (H / S) ** a;
   const L = Math.log(H / S);
-  const C = fPrice(terms, Ss, tau, sigma, r); // f*
-  const g = fGreeks(terms, Ss, tau, sigma, r); // X*
+  const star = reflectedTerms(type, dir, K, H);
+  const C = fPrice(star, Ss, tau, sigma, r); // f*
+  const g = fGreeks(star, Ss, tau, sigma, r); // X*
   const R = {
     delta: -(lam / S) * (a * C + Ss * g.delta),
     gamma: (lam / (S * S)) * (a * (a + 1) * C + 2 * (a + 1) * Ss * g.delta + Ss * Ss * g.gamma),
