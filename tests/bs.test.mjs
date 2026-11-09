@@ -988,6 +988,21 @@ B4['long-put-calendar'] = {
 
 B4['short-put-calendar'] = mirrorOf('long-put-calendar', B4['long-put-calendar'], { legs: [['put', +1, 100, 1, 0.25], ['put', -1, 100, 1, 0.5]], twin: null });
 
+// D.3: call calendars at 95 and 105 plus the bond pair at 95.
+B4['double-calendar'] = {
+  legs: [['put', -1, 95, 1, 0.25], ['put', +1, 95, 1, 0.5], ['call', -1, 105, 1, 0.25], ['call', +1, 105, 1, 0.5]],
+  value: 3.064096, be: [93.2033, 110.4568], loss: 4.0094, gain: 2.3256,
+  greeks: [0.050415, -0.017830, 17.022726, 3.486830, 2.841607, -0.114196, -8.932494, 0.078886, 29.517065, 0.000319],
+  twin: { legs: [['call', -1, 95, 1, 0.25], ['call', +1, 95, 1, 0.5], ['call', -1, 105, 1, 0.25], ['call', +1, 105, 1, 0.5]], bonds: [[95, 0.25], [-95, 0]] },
+  tags: {
+    delta: 'long below K₁, short above K₂', gamma: 'short, long far below K₁, long far above K₂', vega: 'long',
+    theta: 'long, short far below K₁, short far above K₂', rho: 'short below K₁, long above K₂',
+    vanna: 'long below K₁, short above K₂', volga: 'long',
+    charm: 'short far below K₁, long below K₁, short above K₂, long far above K₂', veta: 'long, short far below K₁, short far above K₂',
+    speed: 'long far below K₁, short below K₁, long above K₂, short far above K₂',
+  },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
