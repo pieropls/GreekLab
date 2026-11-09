@@ -512,6 +512,7 @@ const LIVE = {
   'asian-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'asian' }] },
   'reverse-convertible': { legs: [{ type: 'bond', side: +1, face: 109, T: 1, qty: 1 }, { type: 'put', side: -1, K: 100, T: 1, qty: 1, notional: 100 }], notional: 100, coupon: 9, chips: NOTE_CHIPS },
   'barrier-reverse-convertible': { legs: [{ type: 'bond', side: +1, face: 105, T: 1, qty: 1 }, { type: 'put', side: -1, K: 100, T: 1, qty: 1, notional: 100, style: 'barrier', dir: 'down', knock: 'in', H: 70 }], notional: 100, coupon: 5, chips: NOTE_CHIPS },
+  'athena-autocall': { legs: [], autocall: ATHENA, notional: 100, greeks: FIRST_ORDER, chips: [] },
 };
 
 const VANILLA_GROUPS = [
