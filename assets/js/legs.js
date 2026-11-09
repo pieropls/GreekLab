@@ -415,6 +415,7 @@ const LIVE = {
   'short-put-butterfly': { legs: [{ type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 100, T: 0.25, qty: 2 }, { type: 'put', side: -1, K: 105, T: 0.25, qty: 1 }] },
   'long-iron-butterfly': { legs: [{ type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }] },
   'short-iron-butterfly': { legs: [{ type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.25, qty: 1 }] },
+  'long-iron-condor': { legs: [{ type: 'put', side: -1, K: 90, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 110, T: 0.25, qty: 1 }] },
 };
 
 const GROUPS = [

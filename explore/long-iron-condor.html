@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Iron Condor · GreekLab</title>
+<meta name="description" content="Long Iron Condor: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-iron-condor">
+
+<section data-slot="definition">
+<p>A long iron condor buys a strangle on the inner strikes $K_2$ and $K_3$ and sells a strangle on the outer strikes $K_1$ and $K_4$, with the same expiry. You pay $D_0 = P_0(K_2) + C_0(K_3) - P_0(K_1) - C_0(K_4)$ and gain if the underlying leaves the range between the inner strikes; the outer strikes cap the gain.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (K_2 - S_T)^+ - (K_1 - S_T)^+ + (S_T - K_3)^+ - (S_T - K_4)^+, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= -P(K_1) + P(K_2) + C(K_3) - C(K_4) \\ &amp;= S\sum_i w_i\,N\big(d_1^{(i)}\big) - e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + (K_2 - K_1)e^{-r\tau}, \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1), \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, \dots, 4.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is short one put at $K_1$, long one put at $K_2$, long one call at $K_3$ and short one call at $K_4$, so $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Each put is priced as on the <a href="long-put.html">Long Put</a> page and each call as on the <a href="long-call.html">Long Call</a> page, at its own strike; with each put written through put-call parity as $P(K) = C(K) - S + Ke^{-r\tau}$, the terms in $S$ and in $e^{-r\tau}$ are grouped. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the condor</summary>
+<p>By put-call parity at $K_1$ and $K_2$, the long iron condor is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$: the same Greeks except theta and rho. At expiry the payoff is $0$ between the inner strikes and $K_2 - K_1$ beyond the outer ones (with $K_2 - K_1 = K_4 - K_3$):</p>
+<div class="eq">$$\text{Max loss} = D_0, \qquad \text{Max gain} = K_2 - K_1 - D_0, \qquad \text{Breakevens} = K_2 - D_0 \;\text{ and }\; K_3 + D_0 .$$</div>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect a breakout from a range, in either direction, and want a capped, cheaper version of the long strangle.</li>
+<li><em>Defined both ways</em>: the loss is the debit, the gain $K_2 - K_1 - D_0$.</li>
+<li>You are <em>long volatility</em> between the outer strikes.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Short below the range, long above it; close to zero inside it."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity between the outer strikes, short beyond them."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains from rising volatility between the outer strikes, loses beyond them."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses value with time between the outer strikes, gains beyond them."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K_2\\tau e^{-r\\tau},\\,K_3\\tau e^{-r\\tau})$",
+    "effect": "Small; negative below the range, positive above it."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= -\Delta_P(K_1) + \Delta_P(K_2) + \Delta_C(K_3) - \Delta_C(K_4) \\ &amp;= \sum_i w_i\,N\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Negative below $K_2$, positive above $K_3$, close to zero between the inner strikes. As expiry approaches: −1 between $K_1$ and $K_2$, 1 between $K_3$ and $K_4$, 0 elsewhere.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\Delta = -\Delta_P(K_1) + \Delta_P(K_2) + \Delta_C(K_3) - \Delta_C(K_4) = \sum_i w_i\,N\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's delta are derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> and <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no delta, so the delta is the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= -\Gamma_P(K_1) + \Gamma_P(K_2) + \Gamma_C(K_3) - \Gamma_C(K_4) \\ &amp;= \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Positive between the outer strikes, with a peak near each inner strike; negative beyond the outer strikes, where the options sold dominate.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\Gamma = -\Gamma_P(K_1) + \Gamma_P(K_2) + \Gamma_C(K_3) - \Gamma_C(K_4) = \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's gamma are derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> and <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no gamma, so the gamma is the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= -\nu_P(K_1) + \nu_P(K_2) + \nu_C(K_3) - \nu_C(K_4) \\ &amp;= S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Positive between the outer strikes: the position gains when implied volatility rises. Negative beyond them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\nu = -\nu_P(K_1) + \nu_P(K_2) + \nu_C(K_3) - \nu_C(K_4) = S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's vega are derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> and <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no vega, so the vega is the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= -\Theta_P(K_1) + \Theta_P(K_2) + \Theta_C(K_3) - \Theta_C(K_4) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + r(K_2 - K_1)e^{-r\tau}, \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Negative between the outer strikes, the cost of the strangle bought; positive beyond them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\Theta = -\Theta_P(K_1) + \Theta_P(K_2) + \Theta_C(K_3) - \Theta_C(K_4) = -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + r(K_2 - K_1)e^{-r\tau}, \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's theta are derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> and <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, so $\Theta$ adds $r(K_2 - K_1)e^{-r\tau}$ to the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= -\rho_P(K_1) + \rho_P(K_2) + \rho_C(K_3) - \rho_C(K_4) \\ &amp;= \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) - \tau (K_2 - K_1)e^{-r\tau}, \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Small: negative below $K_2$, positive above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\rho = -\rho_P(K_1) + \rho_P(K_2) + \rho_C(K_3) - \rho_C(K_4) = \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) - \tau (K_2 - K_1)e^{-r\tau}, \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's rho are derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> and <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, so $\rho$ adds $-(K_2 - K_1)\tau e^{-r\tau}$.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= -\text{vanna}_P(K_1) + \text{vanna}_P(K_2) + \text{vanna}_C(K_3) - \text{vanna}_C(K_4) \\ &amp;= -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Positive between $K_1$ and $K_2$, negative between $K_3$ and $K_4$, with the opposite sign far outside.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\text{vanna} = -\text{vanna}_P(K_1) + \text{vanna}_P(K_2) + \text{vanna}_C(K_3) - \text{vanna}_C(K_4) = -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's vanna are derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> and <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no vanna, so the vanna is the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= -\text{volga}_P(K_1) + \text{volga}_P(K_2) + \text{volga}_C(K_3) - \text{volga}_C(K_4) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Changes sign several times: positive just outside the outer strikes, negative between the inner strikes and far outside.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\text{volga} = -\text{volga}_P(K_1) + \text{volga}_P(K_2) + \text{volga}_C(K_3) - \text{volga}_C(K_4) = \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's volga are derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> and <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no volga, so the volga is the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= -\text{charm}_P(K_1) + \text{charm}_P(K_2) + \text{charm}_C(K_3) - \text{charm}_C(K_4) \\ &amp;= -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Delta moves toward −1 between $K_1$ and $K_2$, toward 1 between $K_3$ and $K_4$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\text{charm} = -\text{charm}_P(K_1) + \text{charm}_P(K_2) + \text{charm}_C(K_3) - \text{charm}_C(K_4) = -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's charm are derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> and <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no charm, so the charm is the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= -\text{veta}_P(K_1) + \text{veta}_P(K_2) + \text{veta}_C(K_3) - \text{veta}_C(K_4) \\ &amp;= S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Negative between the outer strikes, positive beyond them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\text{veta} = -\text{veta}_P(K_1) + \text{veta}_P(K_2) + \text{veta}_C(K_3) - \text{veta}_C(K_4) = S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's veta are derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> and <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no veta, so the veta is the short call condor's.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= -\text{speed}_P(K_1) + \text{speed}_P(K_2) + \text{speed}_C(K_3) - \text{speed}_C(K_4) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1) \end{aligned}$$</div>
+<p>Positive between $K_1$ and $K_2$, negative between $K_3$ and $K_4$, with the opposite sign far outside.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long iron condor is worth $V = -P(K_1) + P(K_2) + C(K_3) - C(K_4)$. Greeks add across legs: $\text{speed} = -\text{speed}_P(K_1) + \text{speed}_P(K_2) + \text{speed}_C(K_3) - \text{speed}_C(K_4) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3, w_4) = (-1, 1, 1, -1)$. The put's and the call's speed are derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> and <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> pages. <em>Check.</em> By parity, $V$ is a short call condor, $-\big[C(K_1) - C(K_2) - C(K_3) + C(K_4)\big]$, plus a bond paying $K_2 - K_1$, which has no speed, so the speed is the short call condor's.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Breakout bet.</em> The position pays only beyond the breakevens; inside the range it loses its full debit.</li>
+<li><em>Early exercise.</em> Deep in the money, the put bought at $K_2$ can be worth exercising early.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
