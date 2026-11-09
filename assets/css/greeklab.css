@@ -543,6 +543,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .formula-deriv > :last-child { margin-bottom: 0; }
 /* A second line inside the formula box (a knock-in's link to its knock-out), and a muted
    line under the box (a barrier page's X_f written out). */
+.formula-main:has(.formula-line) { flex-direction: column; }
 .formula-main .formula-line { margin: 4px 0 0; text-align: center; font-size: 14px; }
 .formula-note { color: var(--muted); font-size: 13px; margin: -6px 0 1em; }
 

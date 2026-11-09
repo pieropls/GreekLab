@@ -1155,6 +1155,21 @@ section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twin
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
 
+// 9n. Batch 05 barrier pages (C3), Part D: legs, D.1 value and markers (breakevens if touched
+// for the knock-ins), D.2 Greeks at S = 100, D.4 tags. The two moved pages are in B4.
+const B5 = {};
+
+B5['down-and-in-call'] = {
+  legs: [['call', +1, 100, 1, 0.25, { style: 'barrier', dir: 'down', knock: 'in', H: 90 }]],
+  value: 0.067055, be: [100.0671], loss: 0.067055, gain: Infinity,
+  greeks: [-0.019013, 0.005031, 2.283142, -0.927426, 0.088556, -0.488694, 50.324411, 0.202658, -25.162590, -0.001215],
+  tags: { delta: 'short, long deep OTM', gamma: 'long', vega: 'long', theta: 'short', rho: 'long', vanna: 'short, long deep OTM', volga: 'long', charm: 'long, short deep OTM', veta: 'short', speed: 'short, long deep OTM' },
+};
+
+section('batch 05 barrier pages: legs, value, markers, Greeks, exposure tags', () => {
+  for (const [slug, w] of Object.entries(B5)) checkStrategy(slug, w);
+});
+
 // 9l. Batch 05, B2: the replica expressions and instruments of the exotic pages.
 section('batch 05 replica: expressions, instruments, the yield formula', () => {
   const sc = { K: 100, H: 90, Q: 10, h: 2, sigma: 0.2, r: 0.04, c: 9 };
