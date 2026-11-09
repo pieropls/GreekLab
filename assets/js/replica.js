@@ -7,10 +7,11 @@
 //   {"type": "share", "qty": 1}
 //   {"type": "call" | "put", "K": "K - h", "qty": "Q / h", "sigma"?: "sigma / sqrt(3)", "q"?: "..."}
 //   {"type": "digital", "option": "call" | "put", "K": "H", "Q": "H - K", "qty": -1}
+//   {"type": "knock-out", "option": "call" | "put", "dir": "down" | "up", "K": "K", "H": "H", "qty": -1}
 // Every instrument expires with the page's product (time to expiry tau). A call or put may
 // carry its own volatility and a continuous dividend yield q.
 
-import { price, digitalPrice } from './bs.js';
+import { price, digitalPrice, barrierPrice } from './bs.js';
 
 // Arithmetic: numbers, names from the scope, + - * / ^ (power), unary minus, parentheses
 // and sqrt(). A number is returned as it is.
@@ -94,6 +95,11 @@ export function instruments(list, scope) {
       const K = ev(it.K);
       const Q = ev(it.Q);
       return { desc: `digital ${it.option}, K = ${num(K)}, pays ${num(Q)}`, qty, value: (S, tau, sigma, r) => digitalPrice(it.option, S, K, tau, sigma, r, Q) };
+    }
+    if (it.type === 'knock-out') {
+      const K = ev(it.K);
+      const H = ev(it.H);
+      return { desc: `${it.dir}-and-out ${it.option}, K = ${num(K)}, H = ${num(H)}`, qty, value: (S, tau, sigma, r) => barrierPrice(it.option, S, K, H, tau, sigma, r, it.dir, 'out') };
     }
     throw new Error(`replica: unknown instrument type ${it.type}`);
   });

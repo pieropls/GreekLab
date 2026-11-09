@@ -660,7 +660,8 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
 // over the plot's spot grid, the difference shaded; a muted caption gives the largest
 // difference on the grid. replica = {label, instruments, controls?, liveSide?, note?}, or
 // {alternatives: [{name, label, instruments, note?}, ...], controls?, liveSide?}: chips
-// switch between the alternatives. liveSide restricts the grid to the barrier's live side.
+// switch between the alternatives. liveSide (on the replica or an alternative) restricts the
+// grid to the barrier's live side.
 
 export function replicationChart(mount, { strategy, replica, state, onChange }) {
   const lv = levelControls(strategy);
@@ -724,7 +725,7 @@ export function replicationChart(mount, { strategy, replica, state, onChange }) 
     const grid = spotGrid(m, 0.5 * m);
     let xs = [...new Set([...grid, ...strikesOf(strat).filter((k) => k > grid[0] && k < grid.at(-1))])].sort((u, v) => u - v);
     const b = barrierLeg(strat);
-    if (replica.liveSide && b) {
+    if ((a.liveSide ?? replica.liveSide) && b) {
       const down = barrierDir(b) === 'down';
       xs = [...new Set([...xs.filter((S) => (down ? S > b.H : S < b.H)), b.H])].sort((u, v) => u - v);
     }

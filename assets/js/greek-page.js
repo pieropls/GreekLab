@@ -87,8 +87,10 @@ async function render() {
       : n.textContent.trim());
   const parts = article ? [...document.importNode(article, true).childNodes].filter(filled) : [];
   const formula = parts.find((n) => n.nodeType === 1 && n.classList.contains('formula'));
+  // An optional muted line under the formula box (a barrier page's X_f written out).
+  const note = parts.find((n) => n.nodeType === 1 && n.classList.contains('formula-note'));
   const derivations = parts.filter((n) => n.nodeName === 'DETAILS');
-  const text = parts.filter((n) => n !== formula && !derivations.includes(n));
+  const text = parts.filter((n) => n !== formula && n !== note && !derivations.includes(n));
 
   const strategy = entry.strategy;
   const lv = levelControls(strategy);
@@ -130,7 +132,7 @@ async function render() {
   const chartMount = el('div', 'greek-chart');
   section('introduction', 'Introduction', text);
   // Closed form and derivation share one frame, with the derivation behind a toggle.
-  section('closed-form', 'Closed form', formula || derivations.length ? [formulaBox(formula, derivations)] : []);
+  section('closed-form', 'Closed form', formula || derivations.length ? [formulaBox(formula, derivations), ...(note ? [note] : [])] : []);
   section('plot', 'Plot', [chartMount]);
 
   // Bottom navigation: previous · the ten Greeks · next, then back to the strategy.
