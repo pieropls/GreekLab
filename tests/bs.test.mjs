@@ -749,8 +749,8 @@ section('batch 04 engine: three and four strikes, zero Greeks', () => {
   for (const g of GREEKS) check(`synthetic ${g.key}: ${want[g.key]}`, text(synthetic, g.key) === want[g.key], text(synthetic, g.key));
   const zs = exposureSign(synthetic, 'gamma');
   check('synthetic gamma Sign: 0', zs.parts.length === 1 && zs.parts[0].sign === '0' && zs.parts[0].zone === null);
-  // No live page of batches 01 to 03 has a zero Greek.
-  for (const e of CATALOGUE.filter((x) => x.live)) {
+  // No live page of batches 01 to 03 has a zero Greek (the autocalls have no legs).
+  for (const e of CATALOGUE.filter((x) => x.live && !x.strategy.autocall)) {
     if (e.slug === 'long-synthetic' || e.slug === 'short-synthetic') continue;
     check(`${e.slug}: no zero Greek`, GREEKS.every((g) => !isZeroGreek(e.strategy, g.key)));
   }
@@ -1308,6 +1308,11 @@ section('batch 05 engine: bonds, reverse convertibles, autocall Monte Carlo', ()
       check(`${name} ${x.key}: ${tags[x.key]}`, got === tags[x.key], got);
     }
   }
+  // The live pages hold these objects.
+  for (const [slug, st] of [['reverse-convertible', rc], ['barrier-reverse-convertible', brc]]) {
+    const e = CATALOGUE.find((x) => x.slug === slug);
+    if (e?.live) check(`${slug}: live legs, notional, coupon, chips`, JSON.stringify(e.strategy.legs) === JSON.stringify(st.legs) && e.strategy.notional === 100 && e.strategy.coupon === st.coupon && e.strategy.chips.join() === st.chips.join(), JSON.stringify(e.strategy));
+  }
   // Autocalls: D.1 values within 3 standard errors (combined with the reference's), D.3
   // statistics within 3 binomial standard errors, at N = 200,000, seed 7.
   const athena = { dates: [1, 2, 3], S0: 100, trigger: 100, capital: 60, coupon: { kind: 'athena', rate: 8 } };
@@ -1391,9 +1396,11 @@ section('content contract: GREEKS definitions, Basics rows, one article per Gree
   }
   // Every live strategy file, and the template, has exactly one article per Greek.
   const files = [...CATALOGUE.filter((e) => e.live).map((e) => `${e.section}/${e.slug}.html`), 'vanillas/_template.html', 'exotics/_template.html'];
+  // The autocalls have the five Greeks of their strategy (greeks), the others all ten.
+  const greeksOf = (f) => CATALOGUE.find((e) => f === `${e.section}/${e.slug}.html`)?.strategy.greeks || GREEKS.map((g) => g.key);
   for (const f of files) {
     const keys = [...read(f).matchAll(/<article data-greek="([a-z]+)">/g)].map((m) => m[1]);
-    check(`${f}: one article per Greek, in GREEKS order`, keys.join() === GREEKS.map((g) => g.key).join(), keys.join());
+    check(`${f}: one article per Greek, in GREEKS order`, keys.join() === greeksOf(f).join(), keys.join());
   }
 });
 

@@ -441,6 +441,16 @@ export const hasAsianLeg = (strategy) => strategy.legs.some((L) => L.style === '
 
 export const LONG_CALL = { name: 'Long Call', legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }] };
 
+// Structured notes (batch 05, C4): Greek pages at 1Y 6M 3M 1M; the autocalls' contracts
+// (assets/js/mc.js), Greeks at issue, first order only.
+const NOTE_CHIPS = ['1Y', '6M', '3M', '1M'];
+const FIRST_ORDER = ['delta', 'gamma', 'vega', 'theta', 'rho'];
+const ATHENA = { dates: [1, 2, 3], S0: 100, trigger: 100, capital: 60, coupon: { kind: 'athena', rate: 8 } };
+const PHOENIX = {
+  dates: Array.from({ length: 12 }, (_, i) => 0.25 * (i + 1)), S0: 100, trigger: 100, capital: 60,
+  coupon: { kind: 'phoenix', amount: 1.25, barrier: 70, memory: true },
+};
+
 // The catalogue: [{section, group, name, slug, dir, vol, extra, live, strategy}], section
 // 'vanillas' or 'exotics' (the folder of the page). Vanilla groups pair each long
 // position with its short counterpart. dir: bullish | bearish | neutral; vol: 'long vol' |
@@ -500,6 +510,7 @@ const LIVE = {
   'down-and-in-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'in', H: 90 }] },
   'up-and-in-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'in', H: 110 }] },
   'asian-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'asian' }] },
+  'reverse-convertible': { legs: [{ type: 'bond', side: +1, face: 109, T: 1, qty: 1 }, { type: 'put', side: -1, K: 100, T: 1, qty: 1, notional: 100 }], notional: 100, coupon: 9, chips: NOTE_CHIPS },
 };
 
 const VANILLA_GROUPS = [

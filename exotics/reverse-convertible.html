@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse Convertible · GreekLab</title>
+<meta name="description" content="Reverse Convertible: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="reverse-convertible">
+
+<section data-slot="definition">
+<p>A reverse convertible pays a high fixed coupon. At maturity it repays the notional only if the underlying ends at or above the strike; otherwise the investor receives the value of the underlying instead (or the shares themselves). The coupon is the premium of a put the investor has sold.</p>
+</section>
+
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, spot 100"],
+  ["Notional", "100"],
+  ["Maturity", "1 year"],
+  ["Coupon", "9%, paid at maturity"],
+  ["Strike", "K = 100 (100% of spot)"],
+  ["Redemption", "100 if S_T ≥ K, else 100·S_T/K"]
+]
+</script>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = c + 100\min\Big(\frac{S_T}{K}, 1\Big) = 100 + c - \frac{100}{K}(K - S_T)^+, \qquad \text{P\&amp;L}_T = \text{Payoff} - 100 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = (100 + c)\,e^{-r\tau} - \frac{100}{K}\,P(K) .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The payoff identity above splits the note into a zero-coupon bond paying $100 + c$ and a short position in $100/K$ puts struck at $K$. Each is priced as in Basics and on the <a href="../vanillas/long-put.html">Long Put</a> page. $\blacksquare$</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the fair coupon</summary>
+<div class="eq">$$\text{Max gain} = c, \qquad \text{Breakeven} = K\Big(1 - \frac{c}{100}\Big), \qquad \text{Max loss} = 100 - c \text{ (stock to zero)} .$$</div>
+<p>The coupon that makes the note worth exactly 100 is $c^* = \big(100 + \tfrac{100}{K}P(K)\big)e^{r\tau} - 100$: <span data-live="fair-coupon"></span>. Any coupon below $c^*$ is the issuer's margin.</p>
+</details>
+</section>
+
+<section data-slot="who">
+<ul>
+<li>Investors who expect the stock to stay flat or rise moderately and want a yield well above the rate.</li>
+<li>The coupon is the interest on 100 plus the put premium: the higher the volatility, the higher the coupon, and the higher the risk.</li>
+</ul>
+</section>
+
+<section data-slot="replication">
+<p>The note is exactly a bond paying $100 + c$ at maturity minus $100/K$ puts struck at $K$: a static replication with no residual. The issuer buys the put from the investor and is long volatility.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "bond and puts",
+  "instruments": [
+    {
+      "type": "bond",
+      "face": "100 + c",
+      "qty": 1
+    },
+    {
+      "type": "put",
+      "K": "K",
+      "qty": "-100/K"
+    }
+  ]
+}
+</script>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Gains when the spot rises, like a share below the strike."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Short convexity."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(rce^{-r\\tau},\\,+\\infty)$",
+    "effect": "Gains as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-(100 + c)\\tau e^{-r\\tau},\\,-c\\,\\tau e^{-r\\tau}\\big)$",
+    "effect": "Loses when rates rise, like a bond."
+  }
+]
+</script>
+
+<section data-slot="exposure-note">
+<p class="muted small">(With $K = 100$; the ranges hold per unit of $100/K$.)</p>
+</section>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= -\dfrac{100}{K}\,\Delta_P(K) \\ &amp;= \dfrac{100}{K}\,N(-d_1) \end{aligned}$$</div>
+<p>Minus the put's delta: between 0 and 1, close to 1 well below the strike, where the investor effectively holds the stock, and close to 0 above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=delta">Long Put <em>Delta</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= -\dfrac{100}{K}\,\Gamma_P(K) \\ &amp;= -\dfrac{100}{K}\,\dfrac{N'(d_1)}{S\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Negative: the investor is short the put's convexity.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=gamma">Long Put <em>Gamma</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= -\dfrac{100}{K}\,\nu_P(K) \\ &amp;= -\dfrac{100}{K}\,S\sqrt{\tau}\,N'(d_1) \end{aligned}$$</div>
+<p>Negative: the note loses when implied volatility rises, which makes the put sold dearer.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=vega">Long Put <em>Vega</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= -\dfrac{100}{K}\,\Theta_P(K) + r(100 + c)e^{-r\tau} \\ &amp;= \dfrac{100}{K}\left(\dfrac{S\sigma\,N'(d_1)}{2\sqrt{\tau}} - rKe^{-r\tau}N(-d_2)\right) + r(100 + c)e^{-r\tau} \end{aligned}$$</div>
+<p>Positive: the put decays and the bond accrues toward its face value.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=theta">Long Put <em>Theta</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= -\dfrac{100}{K}\,\rho_P(K) - \tau(100 + c)e^{-r\tau} \\ &amp;= 100\,\tau e^{-r\tau}N(-d_2) - \tau(100 + c)e^{-r\tau} \end{aligned}$$</div>
+<p>Negative, like a bond's: the note pays a fixed amount in a year.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=rho">Long Put <em>Rho</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= -\dfrac{100}{K}\,\text{vanna}_P(K) \\ &amp;= \dfrac{100}{K}\,\dfrac{N'(d_1)\,d_2}{\sigma} \end{aligned}$$</div>
+<p>Negative below the strike, positive above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=vanna">Long Put <em>Vanna</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= -\dfrac{100}{K}\,\text{volga}_P(K) \\ &amp;= -\dfrac{100}{K}\,S\sqrt{\tau}\,N'(d_1)\,\dfrac{d_1 d_2}{\sigma} \end{aligned}$$</div>
+<p>Negative.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=volga">Long Put <em>Volga</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= -\dfrac{100}{K}\,\text{charm}_P(K) \\ &amp;= \dfrac{100}{K}\,N'(d_1)\,\dfrac{2r\tau - d_2\,\sigma\sqrt{\tau}}{2\tau\,\sigma\sqrt{\tau}} \end{aligned}$$</div>
+<p>Positive over most of the range, negative far above the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=charm">Long Put <em>Charm</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= -\dfrac{100}{K}\,\text{veta}_P(K) \\ &amp;= -\dfrac{100}{K}\,S\,N'(d_1)\left(\dfrac{r\,d_1}{\sigma} - \dfrac{1 + d_1 d_2}{2\sqrt{\tau}}\right) \end{aligned}$$</div>
+<p>Positive: the short vega shrinks as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=veta">Long Put <em>Veta</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= -\dfrac{100}{K}\,\text{speed}_P(K) \\ &amp;= \dfrac{100}{K}\,\dfrac{N'(d_1)}{S^2\sigma\sqrt{\tau}}\left(1 + \dfrac{d_1}{\sigma\sqrt{\tau}}\right) \end{aligned}$$</div>
+<p>Positive over most of the range, negative far below the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the puts' Greeks are derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=speed">Long Put <em>Speed</em></a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Physical settlement.</em> Many notes deliver $100/K$ shares instead of cash below the strike; the value is the same, the investor then holds the stock.</li>
+<li><em>Volatility supply.</em> Issuers buy puts from thousands of note holders and sell volatility in the market to hedge: structured-note issuance is a steady supply of volatility.</li>
+<li><em>Issuer credit.</em> A note is unsecured debt of the issuing bank. Its bond leg is discounted at the bank's funding rate, not at $r$: a higher funding spread pays for part of the coupon, and the investor carries the bank's credit risk.</li>
+</ul>
+</section>
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

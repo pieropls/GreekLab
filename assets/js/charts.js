@@ -750,6 +750,7 @@ export function replicationChart(mount, { strategy, replica, state, onChange }) 
       {
         x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
         y: { domain: [d3.min(ys), d3.max(ys)], label: strategy.notional != null ? 'value (% of notional)' : 'value' },
+        base: strategy.notional ?? 0,
         tip: { head: (v) => `value · S = ${v.toFixed(2)}`, val: fmtValue, order: ['product', 'replica', 'difference'] },
         series: [
           ...(show.product ? [{ id: 'product', label: 'product', ...STYLE.product, points: prod }] : []),

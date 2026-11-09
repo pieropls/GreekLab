@@ -7,8 +7,8 @@
 //     <article data-greek="<key>"> formula, paragraph, derivation </article>  (one per Greek)
 //   </main>
 //
-// Exotic pages have, in addition, <section data-slot="who | replication"> (who replaces
-// when), <script type="application/json" data-slot="termsheet">[[label, value], ...]</script>
+// Exotic pages have, in addition, <section data-slot="who | replication | exposure-note">
+// (who replaces when; exposure-note is a line under the exposure table), <script type="application/json" data-slot="termsheet">[[label, value], ...]</script>
 // and <script type="application/json" data-slot="replica">{...}</script> (assets/js/replica.js).
 //
 // Everything else (header, tags, TOC, numbering, plot, exposure table, Greek tiles,
@@ -131,7 +131,7 @@ function render() {
     s?.remove();
     return s ? JSON.parse(s.textContent || 'null') ?? empty : empty;
   };
-  const slots = Object.fromEntries(['definition', 'payoff', 'price', 'after-plot', 'when', 'who', 'replication', 'notes'].map((k) => [k, take(k)]));
+  const slots = Object.fromEntries(['definition', 'payoff', 'price', 'after-plot', 'when', 'who', 'replication', 'exposure-note', 'notes'].map((k) => [k, take(k)]));
   const exposure = json('exposure', []);
   const termsheet = json('termsheet', null);
   const replica = json('replica', null);
@@ -180,7 +180,7 @@ function render() {
     // An autocall's signs come from its Monte Carlo curves, once they are computed.
     const table = exposureTable(exposure, (k) => (entry.strategy.autocall ? null : exposureSign(entry.strategy, k)));
     table.dataset.exposure = '';
-    greeksSec.append(heading('h3', 'Greek exposure'), table, heading('h3', 'Greek pages'), tiles);
+    greeksSec.append(heading('h3', 'Greek exposure'), table, ...slots['exposure-note'], heading('h3', 'Greek pages'), tiles);
     exposureRows = exposure;
     const notes = sectionHead(EXOTIC_SECTIONS[4]);
     notes.append(...slots.notes);
