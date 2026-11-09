@@ -10,7 +10,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 |---|---|---|---|
 | 00 | Basics | Conventions, notation and the Greeks, in one place. Start here. | live |
 | 01 | Vanillas | Calls and puts, and the strategies built from them. Forty pages, ten Greeks each. | 40 pages, all live |
-| 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 5 of 15 pages live |
+| 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 15 pages and an explainer, all live |
 | 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
 | 04 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
 | 05 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
@@ -40,9 +40,12 @@ node tests/bs.test.mjs
 Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 - **Math:** the normal cdf to 1e-14; reference values; desk units; all ten closed-form Greeks (calls and puts) against central finite differences on a grid of spot, maturity and volatility; put-call parity; the identity $S N'(d_1) = K e^{-r\tau} N'(d_2)$; the Black-Scholes PDE; no-arbitrage bounds; expiry limits.
-- **Strategies:** aggregation over legs and stock, strikes re-set per distinct strike, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers; per live strategy of batches 02 to 04, its value, markers, Greeks at S = 100, parity twin or mirror; several expiries; digital, barrier and Asian Greeks against finite differences.
+- **Strategies:** aggregation over legs and stock, strikes re-set per distinct strike, breakevens and max loss/gain, exposure tags (expected tags per live strategy, long/short mirror), readout headers; per live strategy of batches 02 to 05, its value, markers, Greeks at S = 100, parity twin or mirror; several expiries; digital, barrier and Asian Greeks against finite differences.
+- **Exotics:** the 16 barrier cases (reflection exponent $\alpha = 2r/\sigma^2 - 1$) against finite differences, in-out parity, degenerate cases and large exponents; bond legs and the reverse convertibles; the autocall Monte Carlo against reference values, outcome statistics and Greeks (within standard errors); the replica expressions and each page's replication (exact ones to 1e-8).
 - **Content:** the catalogue data; Basics rows agree with `GREEKS`; every live strategy file and the template have one `<article>` per Greek, in order.
 - **Links:** every internal `href` and `src` of every page, and the header's section links, resolve relative to the page (so the site works under the Pages subpath).
+
+`node tests/barrier-mc.mjs` (not in the suite, about a second) checks the 16 barrier cases against a Brownian-bridge Monte Carlo, 300,000 paths, seed 7.
 
 ## Structure
 
@@ -53,12 +56,16 @@ vanillas/index.html        vanilla catalogue, rendered from CATALOGUE
 vanillas/<slug>.html       one file per vanilla page: content slots only
 vanillas/_template.html    empty strategy page: copy it to add a strategy
 vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>
-exotics/                   the same for exotic products (index, pages, greek.html)
+exotics/                   the same for the exotic products (index, pages, _template.html, greek.html)
+exotics/barriers.html      How barriers work: the eight barriers, the pricing rule, regular and reverse
 price/ trade/ volatility/  placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales
-assets/js/legs.js          CATALOGUE and LIVE strategy objects (legs, stock); price, Greeks, payoff, markers, exposure classifier
+assets/js/legs.js          CATALOGUE and LIVE strategy objects (legs, stock, bonds, notes, autocalls); price, Greeks, payoff, markers, exposure classifier
+assets/js/replica.js       replicating portfolios of the exotic pages (expressions, instruments)
+assets/js/mc.js            autocall Monte Carlo (seeded, common random numbers); mc-worker.js runs it off the main thread
+assets/js/autocall.js      autocall pages: payoff panel, replication pieces, Greek charts
 assets/js/strategy.js      renders every strategy page from its content slots
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
 assets/js/charts.js        D3 charts: payoff and P&L, Greek tiles, Greek chart, sparkline; strike controls
@@ -66,6 +73,7 @@ assets/js/ui.js            header, control rows, table of contents, tags, closed
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
+tests/barrier-mc.mjs       barrier Monte Carlo check (run by hand)
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
 docs/screenshots/<batch>/  visual checks per batch, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents

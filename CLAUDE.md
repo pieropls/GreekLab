@@ -17,22 +17,33 @@
   <details class="derivation">, shown collapsed.
 
 ## Strategy pages
-- Two product sections: vanillas/ (strategies on calls and puts) and exotics/. Each page is
-  <section>/<slug>.html; CATALOGUE entries carry their section.
+- Sections: 00 Basics, 01 Vanillas (40 pages: calls, puts and the strategies built from
+  them), 02 Exotics (15 pages: digitals, eight barriers, the Asian call, four structured
+  notes, plus the explainer exotics/barriers.html), then Price, Trade, Volatility. Each
+  page is <section>/<slug>.html; CATALOGUE entries carry their section.
 - assets/js/strategy.js renders every page from the content slots of <section>/<slug>.html
   (contract: docs/strategy-template.md). No per-strategy layout or chart code.
-- 01 Introduction (Definition, Payoff, Black-Scholes price, Plot) · 02 Tradability (When to
-  use it, Greek exposure) · 03 Greeks (ten tiles) · 04 Practical notes. Sticky TOC; header
-  = name and tags from CATALOGUE.
-- LIVE (legs.js): all 45 strategies, as objects {legs, stock?}; legs may have their own T
-  (near expiry = earliest) and a style (digital Q, barrier H, asian). Consumers use
-  entry.strategy. One slider per distinct strike (K, or K₁…K₄, order kept), plus H for a
-  barrier; T shifts every leg. Plots centred on the strikes' midpoint m (payoff 0.5m to
+- Vanilla pages: 01 Introduction (Definition, Payoff, Black-Scholes price, Plot) · 02
+  Tradability (When to use it, Greek exposure) · 03 Greeks (ten tiles) · 04 Practical
+  notes. Exotic pages: breadcrumb, then 01 Product (Definition, Term sheet, Who uses it) ·
+  02 Payoff and price · 03 Replication (legs table, comparison chart from the replica JSON)
+  · 04 Greeks · 05 Desk notes. Sticky TOC; header = name and tags from CATALOGUE.
+- LIVE (legs.js): all 55 pages, as objects {legs, stock?}; legs may have their own T
+  (near expiry = earliest) and a style (digital Q, barrier dir/knock/H, asian); bond legs;
+  option legs with a notional (qty 100/K); notes (notional 100, coupon); autocalls (a
+  Monte Carlo contract, five Greeks); chips per page. Consumers use entry.strategy. One
+  slider per distinct strike (K, or K₁…K₄, order kept), plus H for a barrier (50-99 down,
+  101-150 up); T shifts every leg. Plots centred on the strikes' midpoint m (payoff 0.5m to
   1.5m, Greek charts and tiles 0.6m to 1.4m); several expiries: value at the near expiry.
 - Plot: controls above the chart; strike, breakeven, max-loss and max-gain markers from the
   legs, only inside the plotted range. Exposure table: Sign computed, Range, Effect authored.
-- Tiles: 5 × 2 in GREEKS order; name + symbol, definition, thumbnail (3M, reference strikes,
-  σ 20%, r 4%); each links to greek.html?s=<slug>&g=<key> in the page's own folder.
+- Tiles: 5 × 2 in GREEKS order; name + symbol, definition, thumbnail (first chip, reference
+  strikes, σ 20%, r 4%); each links to greek.html?s=<slug>&g=<key> in the page's own folder.
+- Barriers: one rule for the 16 cases, V_out = f(S) − (H/S)^α f(H²/S) with
+  α = 2r/σ² − 1 (never 2r/σ²), f the live-side payoff's price; knock-in = vanilla −
+  knock-out. tests/barrier-mc.mjs checks them against a Brownian-bridge Monte Carlo.
+- Autocalls: assets/js/mc.js in a Web Worker (seed 7, 50,000 paths, common random
+  numbers); the Price section may replace it with a general engine.
 
 ## Greek pages
 - assets/js/greek-page.js renders every strategy and Greek from the <article data-greek>
@@ -47,7 +58,7 @@
 - Exposure tags: "long"/"short", or a grey "zero" for a Greek identically zero; if the sign changes, one tag per zone in increasing spot,
   ITM/OTM for single-option strategies, strike zones (below K₁, K₁ to K₂, above K₂; below K /
   above K for several legs on one strike) otherwise. Classifier in legs.js (reference legs), never authored: area share above 1%
-  per zone, 3M and 1W; mixed at one maturity takes the other's sign; an outer zone mixed at
+  per zone, the page's first and third chips (3M and 1W); mixed at one maturity takes the other's sign; an outer zone mixed at
   both splits at the 3M zero crossing (deep ITM/OTM, far below/above): 'long deep ITM'.
 
 ## Charts
@@ -59,7 +70,8 @@
 - Readout: header = Greek name + readoutUnit, once; 3-column rows (swatch, maturity,
   value); no KaTeX; at most 40% of the plot width.
 - Maturities: 3M #7490E8 dashed, 1M #2F5BEA dotted, 1W #1E3FA8 solid, 1D #0B1F66 solid
-  2.5px; default 3M + 1W; chips are the legend; every line at least 3:1 on white.
+  2.5px; default 3M + 1W; chips are the legend; every line at least 3:1 on white. Pages
+  with other chips (1Y 6M 3M 1M) take the same styles in order.
 - GREEKS (greeks.js): order, definitions, readout units, desk scales (vega per vol point,
   theta per day, rho per 1% rate).
 
