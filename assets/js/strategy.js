@@ -91,9 +91,9 @@ function exposureTable(rows, signOf) {
 }
 
 // Term sheet: two columns, no header. A value may hold {name}, a live value; S_T is
-// written with a subscript.
+// written with a subscript, ^+ as a superscript.
 function termSheet(rows) {
-  const cell = (v) => escapeHTML(v).replace(/\{([a-z-]+)\}/g, '<span data-live="$1"></span>').replace(/\b([A-Za-z])_([A-Za-z0-9]+)\b/g, '$1<sub>$2</sub>');
+  const cell = (v) => escapeHTML(v).replace(/\{([a-z-]+)\}/g, '<span data-live="$1"></span>').replace(/\b([A-Za-z])_([A-Za-z0-9]+)\b/g, '$1<sub>$2</sub>').replace(/\^\+/g, '<sup>+</sup>');
   return el('div', 'table-wrap',
     '<table class="termsheet"><colgroup><col style="width: 28%"><col style="width: 72%"></colgroup><tbody>' +
     rows.map(([label, value]) => `<tr><td>${escapeHTML(label)}</td><td>${cell(value)}</td></tr>`).join('') + '</tbody></table>');
