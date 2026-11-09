@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Up-and-In Call · GreekLab</title>
+<meta name="description" content="Up-and-In Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="up-and-in-call">
+
+<section data-slot="definition">
+<p>An up-and-in call comes alive only if the spot rises to the barrier $H &gt; K$ before expiry ($K = 100$, $H = 110$). Every path that touches $H$ was in the money on the way, so it gives up only the paths that finish in the money without ever reaching $H$: it costs a little less than the call.</p>
+</section>
+
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, spot 100"],
+  ["Type", "call, knock-in"],
+  ["Strike", "K = 100"],
+  ["Barrier", "H = 110, up, continuous"],
+  ["Regime", "{regime}"],
+  ["Maturity", "3 months"],
+  ["Payoff", "(S_T − K)^+ if S touched H before expiry"],
+  ["Rebate", "none"]
+]
+</script>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (S_T - K)^+\,\mathbf{1}_{\{\max_{t \le T} S_t \ge H\}} .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V_{\text{in}} = V_{\text{vanilla}} - V_{\text{out}},$$</div>
+<p>for $S &lt; H$, with $V_{\text{vanilla}} = C(S)$ and $V_{\text{out}}$ the <a href="up-and-out-call.html">Up-and-Out Call</a>; $V_{\text{in}} = C(S)$ once the barrier has been touched.</p>
+<details class="derivation"><summary>In-out parity</summary>
+<p>On every path exactly one of the knock-in and the knock-out is alive at expiry, and the live one pays the vanilla payoff. Holding both is holding the vanilla, so their prices add up to the vanilla's. $\blacksquare$</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds</summary>
+<p>$\text{Max loss} = D_0$; once knocked in, $\text{Breakeven} = K + D_0$ and the gain is unlimited. The difference from the call is exactly the up-and-out call.</p>
+</details>
+</section>
+
+<section data-slot="who">
+<ul>
+<li>A cheaper call for a strong rally view: if the stock does not reach $H$, the client accepts losing the moderate-rise scenario.</li>
+<li>Desks pair it with the up-and-out call: the two add up to the vanilla.</li>
+</ul>
+</section>
+
+<section data-slot="replication">
+<p>By in-out parity, the up-and-in call is the call minus the up-and-out call, an exact static replication. All the hedging difficulty of the reverse knock-out is inside it, with the opposite sign.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "call minus up-and-out call",
+  "instruments": [
+    {
+      "type": "call",
+      "K": "K",
+      "qty": 1
+    },
+    {
+      "type": "knock-out",
+      "option": "call",
+      "dir": "up",
+      "K": "K",
+      "H": "H",
+      "qty": -1
+    }
+  ]
+}
+</script>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Long, more than a call just below the barrier."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity over the plotted range."
+  },
+  {
+    "greek": "vega",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses value as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$$<p class="formula-line">$\Delta_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=delta">Up-and-Out Call Delta</a></p></div>
+<p>Positive, and larger than the call's just below the barrier: there the option is about to become a call worth at least $H - K$. Close to expiry it jumps at $H$, the mirror image of the up-and-out call.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$: the call's <em>delta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=delta">Up-and-Out Call Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$$<p class="formula-line">$\Gamma_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=gamma">Up-and-Out Call Gamma</a></p></div>
+<p>Positive over the plotted range, very large just below the barrier close to expiry.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$: the call's <em>gamma</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=gamma">Up-and-Out Call Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$$<p class="formula-line">$\nu_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=vega">Up-and-Out Call Vega</a></p></div>
+<p>Positive: more volatility raises both the chance of touching $H$ and the call's value.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$: the call's <em>vega</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=vega">Up-and-Out Call Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$$<p class="formula-line">$\Theta_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=theta">Up-and-Out Call Theta</a></p></div>
+<p>Negative: time running out lowers the chance of reaching the barrier.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$: the call's <em>theta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=theta">Up-and-Out Call Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$$<p class="formula-line">$\rho_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=rho">Up-and-Out Call Rho</a></p></div>
+<p>Positive, as for the call.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$: the call's <em>rho</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=rho">Up-and-Out Call Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$$<p class="formula-line">$\text{vanna}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=vanna">Up-and-Out Call Vanna</a></p></div>
+<p>Positive below the strike, negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$: the call's <em>vanna</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=vanna">Up-and-Out Call Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$$<p class="formula-line">$\text{volga}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=volga">Up-and-Out Call Volga</a></p></div>
+<p>Positive below the strike, negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$: the call's <em>volga</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=volga">Up-and-Out Call Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$$<p class="formula-line">$\text{charm}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=charm">Up-and-Out Call Charm</a></p></div>
+<p>Negative over most of the range, positive deep in the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$: the call's <em>charm</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=charm">Up-and-Out Call Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$$<p class="formula-line">$\text{veta}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=veta">Up-and-Out Call Veta</a></p></div>
+<p>Negative.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$: the call's <em>veta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=veta">Up-and-Out Call Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$$<p class="formula-line">$\text{speed}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=speed">Up-and-Out Call Speed</a></p></div>
+<p>Positive below the strike, negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>By in-out parity, $\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$: the call's <em>speed</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-call&amp;g=speed">Up-and-Out Call Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Monitoring.</em> The formula assumes the barrier is watched continuously. With daily fixings, shift the barrier away from the spot by the factor $e^{+0.5826\,\sigma\sqrt{\Delta t}}$ (Broadie, Glasserman and Kou, 1997), $\Delta t$ the time between fixings.</li>
+<li><em>Gap risk at the barrier.</em> Near $H$ the hedge changes fast and a gap through the barrier can leave the hedger long or short the stock with no option behind it.</li>
+<li><em>Mostly a call.</em> At the reference point the option is worth about 85% of the call: the knock-in condition costs little for a strike below the barrier.</li>
+</ul>
+</section>
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
