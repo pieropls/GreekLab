@@ -27,7 +27,7 @@
 </section>
 
 <section data-slot="price">
-<p>For $S &gt; H$, with $\alpha = 2r/\sigma^2$:</p>
+<p>For $S &gt; H$, with $\alpha = 2r/\sigma^2 - 1$:</p>
 <div class="eq">$$V = C(S) - \Big(\frac{H}{S}\Big)^{\alpha} C\Big(\frac{H^2}{S}\Big),$$</div>
 <p>and $V = 0$ once the barrier has been touched.</p>
 <details class="derivation"><summary>Derivation (reflection)</summary>
@@ -134,7 +134,7 @@
 <p>Positive: a higher rate raises the call and pushes the risk-neutral drift away from the barrier.</p>
 <details class="derivation"><summary>Derivation</summary>
 <p>The barrier call is worth $V = C(S) - R(S)$, so $\rho = \rho_C(S) - \rho_R$, with the call's rho from the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page. For $R = \lambda C(S^*)$:</p>
-<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $C(S^*)$ has rho $\rho^*$:</p>
+<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2 - 1$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $C(S^*)$ has rho $\rho^*$:</p>
 <div class="eq">$$\rho_R = \frac{\partial \lambda}{\partial r}C^* + \lambda\,\rho^* = \lambda\Big(\frac{2}{\sigma^2}L\,C^* + \rho^*\Big) . \qquad\blacksquare$$</div>
 </details>
 </article>

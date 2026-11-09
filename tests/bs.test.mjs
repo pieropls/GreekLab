@@ -815,10 +815,10 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
   const ref = {
     'digital call': [digitalPrice('call', 100, 100, 0.25, 0.2, 0.04, 10), digitalGreeks('call', 100, 100, 0.25, 0.2, 0.04, 10), 5.147653,
       [0.394479, -0.005917, -2.958595, -0.188573, 8.575070, -1.957604, 19.613019, 0.806710, 5.784053, -0.003797]],
-    'barrier call': [barrierPrice('call', 100, 100, 90, 0.25, 0.2, 0.04), barrierGreeks('call', 100, 100, 90, 0.25, 0.2, 0.04), 4.424887,
-      [0.577333, 0.034566, 17.669139, -9.113965, 12.789433, 0.361753, -44.552321, -0.309083, -15.914024, 0.000253]],
-    'barrier put': [barrierPrice('put', 100, 100, 110, 0.25, 0.2, 0.04), barrierGreeks('put', 100, 100, 110, 0.25, 0.2, 0.04), 3.379736,
-      [-0.467281, 0.034075, 16.407955, -4.698656, -11.653291, -0.688787, -60.302428, 0.103599, -8.495725, -0.001763]],
+    'barrier call': [barrierPrice('call', 100, 100, 90, 0.25, 0.2, 0.04), barrierGreeks('call', 100, 100, 90, 0.25, 0.2, 0.04), 4.418182,
+      [0.578631, 0.034417, 17.440825, -9.021222, 12.780578, 0.390075, -49.584762, -0.321002, -13.397765, 0.000228]],
+    'barrier put': [barrierPrice('put', 100, 100, 110, 0.25, 0.2, 0.04), barrierGreeks('put', 100, 100, 110, 0.25, 0.2, 0.04), 3.389780,
+      [-0.465840, 0.034074, 16.709411, -4.815909, -11.674093, -0.665281, -54.753148, 0.095147, -11.228873, -0.001839]],
     'asian call': [asianPrice(100, 100, 0.25, 0.2, 0.04), asianGreeks(100, 100, 0.25, 0.2, 0.04), 2.497456,
       [0.537097, 0.068347, 10.943616, -5.351742, 6.089348, -0.146866, -1.795138, -0.067206, -20.437700, -0.001880]],
   };
@@ -836,8 +836,8 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
   check('barrier call knocked out: every Greek 0', Object.values(barrierGreeks('call', 85, 100, 90, 0.25, 0.2, 0.04)).every((x) => x === 0));
   check('barrier put knocked out: every Greek 0', Object.values(barrierGreeks('put', 115, 100, 110, 0.25, 0.2, 0.04)).every((x) => x === 0));
   near('barrier call with H = 1 is the call', barrierPrice('call', 100, 100, 1, 0.25, 0.2, 0.04), price('call', 100, 100, 0.25, 0.2, 0.04), 1e-10);
-  // Reflection: V = C(S) - (H/S)^alpha C(H^2/S).
-  const alpha = (2 * 0.04) / 0.04;
+  // Reflection: V = C(S) - (H/S)^alpha C(H^2/S), alpha = 2r/sigma^2 - 1.
+  const alpha = (2 * 0.04) / 0.04 - 1;
   near('barrier call reflection', barrierPrice('call', 105, 100, 90, 0.25, 0.2, 0.04), price('call', 105, 100, 0.25, 0.2, 0.04) - (90 / 105) ** alpha * price('call', 90 * 90 / 105, 100, 0.25, 0.2, 0.04), 1e-12);
 });
 
@@ -1042,8 +1042,8 @@ B4['digital-put'] = {
 
 B4['barrier-call'] = {
   legs: [['call', +1, 100, 1, 0.25, { style: 'barrier', H: 90 }]],
-  value: 4.424887, be: [104.4249], loss: 4.4249, gain: Infinity,
-  greeks: [0.577333, 0.034566, 17.669139, -9.113965, 12.789433, 0.361753, -44.552321, -0.309083, -15.914024, 0.000253],
+  value: 4.418182, be: [104.4182], loss: 4.4182, gain: Infinity,
+  greeks: [0.578631, 0.034417, 17.440825, -9.021222, 12.780578, 0.390075, -49.584762, -0.321002, -13.397765, 0.000228],
   tags: {
     delta: 'long', gamma: 'long', vega: 'long', theta: 'short', rho: 'long', vanna: 'long OTM, short ITM',
     volga: 'long ITM', charm: 'short OTM, long ITM', veta: 'short', speed: 'long OTM, short ITM',
@@ -1052,8 +1052,8 @@ B4['barrier-call'] = {
 
 B4['barrier-put'] = {
   legs: [['put', +1, 100, 1, 0.25, { style: 'barrier', H: 110 }]],
-  value: 3.379736, be: [96.6203], loss: 3.3797, gain: 96.6203,
-  greeks: [-0.467281, 0.034075, 16.407955, -4.698656, -11.653291, -0.688787, -60.302428, 0.103599, -8.495725, -0.001763],
+  value: 3.389780, be: [96.6102], loss: 3.3898, gain: 96.6102,
+  greeks: [-0.465840, 0.034074, 16.709411, -4.815909, -11.674093, -0.665281, -54.753148, 0.095147, -11.228873, -0.001839],
   tags: {
     delta: 'short', gamma: 'long', vega: 'long', theta: 'short, long deep ITM', rho: 'short', vanna: 'long ITM, short OTM',
     volga: 'long ITM', charm: 'short ITM, long OTM', veta: 'short', speed: 'long ITM, short OTM',

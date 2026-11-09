@@ -28,7 +28,7 @@
 
 <section data-slot="price">
 <p>For $S &lt; H$:</p>
-<div class="eq">$$V = P(S) - \Big(\frac{H}{S}\Big)^{\alpha} P\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2},$$</div>
+<div class="eq">$$V = P(S) - \Big(\frac{H}{S}\Big)^{\alpha} P\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2} - 1,$$</div>
 <p>and $V = 0$ once the barrier has been touched.</p>
 <details class="derivation"><summary>Derivation (reflection)</summary>
 <ol>
@@ -133,7 +133,7 @@
 <p>Negative: a higher rate lowers the put and pushes the risk-neutral drift toward the barrier.</p>
 <details class="derivation"><summary>Derivation</summary>
 <p>The barrier put is worth $V = P(S) - R(S)$, so $\rho = \rho_P(S) - \rho_R$, with the put's rho from the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page. For $R = \lambda P(S^*)$:</p>
-<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $P(S^*)$ has rho $\rho^*$:</p>
+<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2 - 1$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $P(S^*)$ has rho $\rho^*$:</p>
 <div class="eq">$$\rho_R = \frac{\partial \lambda}{\partial r}P^* + \lambda\,\rho^* = \lambda\Big(\frac{2}{\sigma^2}L\,P^* + \rho^*\Big) . \qquad\blacksquare$$</div>
 </details>
 </article>

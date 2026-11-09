@@ -147,19 +147,19 @@ export function digitalGreeks(type, S, K, tau, sigma, r, Q) {
 }
 
 // Knock-out barrier, by reflection: down-and-out call (H < K), up-and-out put (H > K).
-// V = X(S) - (H/S)^alpha X(H^2/S), alpha = 2r/sigma^2, on the live side; 0 once knocked out.
+// V = X(S) - (H/S)^alpha X(H^2/S), alpha = 2r/sigma^2 - 1, on the live side; 0 once knocked out.
 const knockedOut = (type, S, H) => (type === 'call' ? S <= H : S >= H);
 
 export function barrierPrice(type, S, K, H, tau, sigma, r) {
   if (knockedOut(type, S, H)) return 0;
   if (!(tau > 0)) return intrinsic(type, S, K);
-  const alpha = (2 * r) / (sigma * sigma);
+  const alpha = (2 * r) / (sigma * sigma) - 1;
   return price(type, S, K, tau, sigma, r) - (H / S) ** alpha * price(type, (H * H) / S, K, tau, sigma, r);
 }
 
 export function barrierGreeks(type, S, K, H, tau, sigma, r) {
   if (knockedOut(type, S, H) || !(tau > 0)) return knockedOut(type, S, H) ? { ...ZERO } : greeks(type, S, K, tau, sigma, r);
-  const a = (2 * r) / (sigma * sigma);
+  const a = (2 * r) / (sigma * sigma) - 1;
   const a1 = (-4 * r) / sigma ** 3; // ∂alpha/∂sigma
   const a2 = (12 * r) / sigma ** 4; // ∂²alpha/∂sigma²
   const Ss = (H * H) / S; // S*
