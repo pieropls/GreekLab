@@ -858,6 +858,9 @@ B4['long-call-butterfly'] = {
 
 B4['short-call-butterfly'] = mirrorOf('long-call-butterfly', B4['long-call-butterfly'], { legs: [['call', -1, 95], ['call', +1, 100, 2], ['call', -1, 105]] });
 
+// D.3: the put butterfly is the call butterfly (bond 0).
+B4['long-put-butterfly'] = { ...B4['long-call-butterfly'], legs: [['put', +1, 95], ['put', -1, 100, 2], ['put', +1, 105]], twin: { legs: [['call', +1, 95], ['call', -1, 100, 2], ['call', +1, 105]], bond: 0 } };
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });

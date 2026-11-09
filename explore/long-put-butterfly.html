@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Put Butterfly · GreekLab</title>
+<meta name="description" content="Long Put Butterfly: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-put-butterfly">
+
+<section data-slot="definition">
+<p>A long put butterfly buys one put struck at $K_1$, sells two struck at $K_2$ and buys one struck at $K_3$, with the same expiry. Its payoff is the same tent as the call butterfly's, and so is its price: by put-call parity the two positions are identical.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (K_1 - S_T)^+ - 2(K_2 - S_T)^+ + (K_3 - S_T)^+, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0,$$</div>
+<p>with $D_0 = P_0(K_1) - 2P_0(K_2) + P_0(K_3)$.</p>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= P(K_1) - 2P(K_2) + P(K_3) \\ &amp;= S\sum_i w_i\,N\big(d_1^{(i)}\big) - e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + (K_3 - 2K_2 + K_1)e^{-r\tau}, \qquad (w_1, w_2, w_3) = (1, -2, 1), \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2, 3.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one put at $K_1$, minus two at $K_2$ and one at $K_3$, so $V = P(K_1) - 2P(K_2) + P(K_3)$. Each put is priced as on the <a href="long-put.html">Long Put</a> page, at its own strike, and written through put-call parity as $P(K) = C(K) - S + Ke^{-r\tau}$; the terms in $S$ and in $e^{-r\tau}$ are grouped. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>The put butterfly is the call butterfly</summary>
+<p>By put-call parity, $P(K) = C(K) - S + Ke^{-r\tau}$ at each strike, so</p>
+<div class="eq">$$P(K_1) - 2P(K_2) + P(K_3) = C(K_1) - 2C(K_2) + C(K_3) - (1 - 2 + 1)S + (K_1 - 2K_2 + K_3)e^{-r\tau} .$$</div>
+<p>The share terms cancel, and with equally spaced strikes $K_1 - 2K_2 + K_3 = 0$, so the bond terms cancel too. The two butterflies have the same payoff, the same price and <strong>all ten Greeks</strong> equal. Hence the same bounds: max loss $D_0$, max gain $K_2 - K_1 - D_0$, breakevens $K_1 + D_0$ and $K_3 - D_0$.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>Same view as the call butterfly: the spot stays near $K_2$.</li>
+<li>Choose between the two by liquidity and assignment: below the middle the put butterfly's options are out of the money, above it the call butterfly's.</li>
+<li>You are <em>short volatility</em> between the wings.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Long below $K_2$, short above it: the position wants the spot to come back to the middle."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity between the wings, long outside them."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility between the wings, gains outside them."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time between the wings, loses outside them."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-(2K_2-K_1)\\tau e^{-r\\tau},\\,K_1\\tau e^{-r\\tau}\\big)$",
+    "effect": "Small; positive below $K_2$, negative above it."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_P(K_1) - 2\Delta_P(K_2) + \Delta_P(K_3) \\ &amp;= \sum_i w_i\,N\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: positive below the middle strike, negative above it, and close to zero at $K_2$: the position profits when the spot moves back toward the middle. As expiry approaches it sharpens into steps: 0 outside the wings, 1 between $K_1$ and $K_2$, −1 between $K_2$ and $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\Delta = \Delta_P(K_1) - 2\Delta_P(K_2) + \Delta_P(K_3) = \sum_i w_i\,N\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's delta is derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the delta equals the <a href="greek.html?s=long-call-butterfly&amp;g=delta">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_P(K_1) - 2\Gamma_P(K_2) + \Gamma_P(K_3) \\ &amp;= \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: negative between the wings, most negative at $K_2$, where the two calls sold dominate; positive outside the wings. Delta-hedged, the position loses on large moves while the spot is near the middle.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\Gamma = \Gamma_P(K_1) - 2\Gamma_P(K_2) + \Gamma_P(K_3) = \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's gamma is derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the gamma equals the <a href="greek.html?s=long-call-butterfly&amp;g=gamma">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_P(K_1) - 2\nu_P(K_2) + \nu_P(K_3) \\ &amp;= S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: negative between the wings: the position gains when implied volatility falls, since lower volatility concentrates the distribution on the middle strike. Positive outside the wings, where only a large move brings the spot back.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\nu = \nu_P(K_1) - 2\nu_P(K_2) + \nu_P(K_3) = S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's vega is derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the vega equals the <a href="greek.html?s=long-call-butterfly&amp;g=vega">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_P(K_1) - 2\Theta_P(K_2) + \Theta_P(K_3) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + r(K_3 - 2K_2 + K_1)e^{-r\tau}, \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: positive between the wings, largest at $K_2$: time works for the butterfly while the spot stays near the middle. Negative outside the wings.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\Theta = \Theta_P(K_1) - 2\Theta_P(K_2) + \Theta_P(K_3) = -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + r(K_3 - 2K_2 + K_1)e^{-r\tau}, \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's theta is derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the theta equals the <a href="greek.html?s=long-call-butterfly&amp;g=theta">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_P(K_1) - 2\rho_P(K_2) + \rho_P(K_3) \\ &amp;= \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) - \tau (K_3 - 2K_2 + K_1)e^{-r\tau}, \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: small: the three calls' rhos nearly offset. Positive below $K_2$, negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\rho = \rho_P(K_1) - 2\rho_P(K_2) + \rho_P(K_3) = \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) - \tau (K_3 - 2K_2 + K_1)e^{-r\tau}, \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's rho is derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the rho equals the <a href="greek.html?s=long-call-butterfly&amp;g=rho">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_P(K_1) - 2\text{vanna}_P(K_2) + \text{vanna}_P(K_3) \\ &amp;= -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: changes sign at each wing and at the middle strike: negative between $K_1$ and $K_2$, positive between $K_2$ and $K_3$, with the opposite sign far outside the wings.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\text{vanna} = \text{vanna}_P(K_1) - 2\text{vanna}_P(K_2) + \text{vanna}_P(K_3) = -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's vanna is derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the vanna equals the <a href="greek.html?s=long-call-butterfly&amp;g=vanna">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_P(K_1) - 2\text{volga}_P(K_2) + \text{volga}_P(K_3) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: positive between the wings and far outside them, negative just above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\text{volga} = \text{volga}_P(K_1) - 2\text{volga}_P(K_2) + \text{volga}_P(K_3) = \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's volga is derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the volga equals the <a href="greek.html?s=long-call-butterfly&amp;g=volga">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_P(K_1) - 2\text{charm}_P(K_2) + \text{charm}_P(K_3) \\ &amp;= -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: how the hedge drifts overnight with no move in the spot: delta moves toward 1 between $K_1$ and $K_2$ and toward −1 between $K_2$ and $K_3$, as the tent emerges.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\text{charm} = \text{charm}_P(K_1) - 2\text{charm}_P(K_2) + \text{charm}_P(K_3) = -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's charm is derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the charm equals the <a href="greek.html?s=long-call-butterfly&amp;g=charm">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_P(K_1) - 2\text{veta}_P(K_2) + \text{veta}_P(K_3) \\ &amp;= S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: positive near the wings, negative far outside them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\text{veta} = \text{veta}_P(K_1) - 2\text{veta}_P(K_2) + \text{veta}_P(K_3) = S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's veta is derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the veta equals the <a href="greek.html?s=long-call-butterfly&amp;g=veta">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_P(K_1) - 2\text{speed}_P(K_2) + \text{speed}_P(K_3) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Identical to the long call butterfly's: negative between $K_1$ and $K_2$, positive between $K_2$ and $K_3$: gamma falls into its trough at the middle strike and recovers above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put butterfly is worth $V = P(K_1) - 2P(K_2) + P(K_3)$. Greeks add across legs: $\text{speed} = \text{speed}_P(K_1) - 2\text{speed}_P(K_2) + \text{speed}_P(K_3) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The put's speed is derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page. <em>Check.</em> By parity the share and bond terms cancel, so the speed equals the <a href="greek.html?s=long-call-butterfly&amp;g=speed">long call butterfly's</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Two butterflies, one position.</em> Call and put butterflies on the same strikes are interchangeable in theory; in practice desks pick the one whose options are out of the money, which trade with tighter spreads.</li>
+<li><em>Early assignment.</em> The puts sold at $K_2$ can be assigned early when deep in the money, even without dividends; the put bought at $K_3$ covers one of them.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
