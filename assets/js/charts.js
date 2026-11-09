@@ -4,7 +4,8 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, hasAsianLeg, REF_SPOT } from './legs.js';
+import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, REF_SPOT } from './legs.js';
+import { instruments, replicaValue } from './replica.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
@@ -82,14 +83,17 @@ export function levelControls(strategy) {
   return { keys, order, specs, defaults, barrier: b, build };
 }
 
-// A barrier level: dashed vertical line in --neg, its label on the knocked-out side.
-const barrierMarker = (type, H, label) => ({ id: 'H', axis: 'x', value: H, label, pos: 'top', anchor: type === 'call' ? 'end' : 'start', cls: 'barrier' });
+// A barrier level: dashed vertical line, in --neg for a knock-out and --pos for a knock-in,
+// its label on the far side from the spot (left of a down barrier, right of an up one).
+const barrierMarker = (L, H, label) => ({ id: 'H', axis: 'x', value: H, label, pos: 'top', anchor: barrierDir(L) === 'down' ? 'end' : 'start', cls: L.knock === 'in' ? 'barrier in' : 'barrier' });
 
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Hovering brings the nearest series forward
 // (others fade, never below 60% opacity). Optional labels at the right end of each curve. opts.height is a
 // fixed height in px, or omitted for 320px. opts.clearLabels keeps the labels of vertical
 // markers (top and bottom of the plot) clear of the curves and horizontal markers.
+// data.band = {a, b} shades the area between two series (same x grid) in --neg at 15%;
+// a series with tipOnly is not drawn, only listed in the readout.
 
 class Plot {
   constructor(mount, opts = {}) {
@@ -117,6 +121,7 @@ class Plot {
     const fill = g.append('g').attr('clip-path', `url(#${id}c)`);
     this.fillPos = fill.append('path').attr('clip-path', `url(#${id}p)`).attr('fill', C.pos).attr('fill-opacity', 0.08);
     this.fillNeg = fill.append('path').attr('clip-path', `url(#${id}n)`).attr('fill', C.neg).attr('fill-opacity', 0.08);
+    this.band = fill.append('path').attr('fill', C.neg).attr('fill-opacity', 0.15);
     this.gMarkers = g.append('g');
     // Marker labels in their own layer, above every marker line: a line never crosses a label.
     this.gMarkerLabels = g.append('g');
@@ -216,9 +221,15 @@ class Plot {
       if (fs) tr(p.style('display', null)).attr('d', area(fs.points));
       else p.style('display', 'none');
     }
+    const ba = d.band && d.series.find((s) => s.id === d.band.a);
+    const bb = d.band && d.series.find((s) => s.id === d.band.b);
+    if (ba && bb) {
+      const between = d3.area().x((p) => x(p[0])).y0((p, i) => y(bb.points[i][1])).y1((p) => y(p[1]));
+      tr(this.band.style('display', null)).attr('d', between(ba.points));
+    } else this.band.style('display', 'none');
 
     // Series.
-    const paths = this.gSeries.selectAll('path.series').data(d.series, (s) => s.id);
+    const paths = this.gSeries.selectAll('path.series').data(d.series.filter((s) => !s.tipOnly), (s) => s.id);
     paths.exit().remove();
     const entered = paths.enter().append('path').attr('class', 'series').attr('d', (s) => line(s.points)).attr('opacity', 0);
     const all = entered.merge(paths);
@@ -310,14 +321,15 @@ class Plot {
     const d = this.data;
     const xv = this.x.invert(px);
     const rows = d.series.map((s) => ({ s, v: this.valueAt(s, xv) }));
-    if (this.o.highlight && rows.length > 1) {
+    const drawn = rows.filter((r) => !r.s.tipOnly);
+    if (this.o.highlight && drawn.length > 1) {
       let best = null;
-      for (const r of rows) if (Number.isFinite(r.v) && (!best || Math.abs(this.y(r.v) - py) < Math.abs(this.y(best.v) - py))) best = r;
+      for (const r of drawn) if (Number.isFinite(r.v) && (!best || Math.abs(this.y(r.v) - py) < Math.abs(this.y(best.v) - py))) best = r;
       this.setHi(best ? best.s.id : null);
     }
     this.gHover.style('display', null);
     this.cross.attr('x1', px).attr('x2', px);
-    const hd = this.gHover.selectAll('circle').data(rows, (r) => r.s.id);
+    const hd = this.gHover.selectAll('circle').data(drawn, (r) => r.s.id);
     hd.exit().remove();
     hd.enter().append('circle').attr('r', 3.5).merge(hd)
       .attr('cx', px).attr('cy', (r) => this.y(r.v)).attr('fill', (r) => r.s.color)
@@ -448,8 +460,38 @@ const setOn = (b, on) => {
 // ---------------------------------------------------------------------------
 // Payoff and P&L plot, controls above the chart, centred on the strikes. Strikes,
 // breakevens, max loss and max gain are computed from the legs and shown as markers only.
+// The parameters (S0, levels, sigma, r, T, days) may be shared with other charts of the
+// page: pass state, and onChange(key) runs after each edit. Returns {render, sync}; sync()
+// puts the control row back in line with state after another chart changed it.
 
-export function payoffChart(mount, { strategy }) {
+// Default parameters of the payoff plot, and its control specs.
+export const payoffState = (lv) => ({ S0: 100, ...lv.defaults, sigma: 20, r: 4, T: 91, days: 0 });
+const payoffSpecs = (lv) => [
+  { key: 'S0', label: 'S₀', title: 'spot at purchase', min: 40, max: 200, step: 0.5 },
+  ...lv.specs,
+  { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
+  { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
+  { key: 'T', label: 'T', title: 'days to expiry at purchase', min: 1, max: 730, step: 1, unit: 'd' },
+  { key: 'days', label: 'days passed', title: 'days since purchase', min: 0, max: 91, step: 1, unit: 'd' },
+];
+// A control row on the payoff parameters (plus extra specs): days passed never exceeds T,
+// levels keep their order. Returns the row and its sync().
+function payoffControls(controls, lv, state, extra, changed) {
+  const specs = [...payoffSpecs(lv), ...extra];
+  const ctl = controlRow(controls, specs, state, (key) => {
+    if (key === 'T') ctl.set('days', { max: state.T, value: Math.min(state.days, state.T) });
+    keepOrder(ctl, state, lv.order, key);
+    changed(key);
+  });
+  ctl.set('days', { max: state.T });
+  const sync = () => {
+    ctl.set('days', { max: state.T });
+    for (const sp of specs) ctl.set(sp.key, { value: state[sp.key] });
+  };
+  return { ctl, sync };
+}
+
+export function payoffChart(mount, { strategy, state: shared, onChange }) {
   const fig = el('figure', 'chart');
   mount.appendChild(fig);
   const controls = el('div', 'controls');
@@ -460,25 +502,12 @@ export function payoffChart(mount, { strategy }) {
 
   const lv = levelControls(strategy);
   const asian = hasAsianLeg(strategy); // the expiry P&L is drawn against the average G_T
-  const state = { S0: 100, ...lv.defaults, sigma: 20, r: 4, T: 91, days: 0 };
+  const state = shared || payoffState(lv);
   let theo = true;
-  const ctl = controlRow(
-    controls,
-    [
-      { key: 'S0', label: 'S₀', title: 'spot at purchase', min: 40, max: 200, step: 0.5 },
-      ...lv.specs,
-      { key: 'sigma', label: 'σ', title: 'volatility', min: 5, max: 80, step: 0.5, unit: '%' },
-      { key: 'r', label: 'r', title: 'risk-free rate', min: 0, max: 10, step: 0.25, unit: '%' },
-      { key: 'T', label: 'T', title: 'days to expiry at purchase', min: 1, max: 730, step: 1, unit: 'd' },
-      { key: 'days', label: 'days passed', title: 'days since purchase', min: 0, max: 91, step: 1, unit: 'd' },
-    ],
-    state,
-    (key) => {
-      if (key === 'T') ctl.set('days', { max: state.T, value: Math.min(state.days, state.T) });
-      keepOrder(ctl, state, lv.order, key);
-      render();
-    },
-  );
+  const { sync } = payoffControls(controls, lv, state, [], (key) => {
+    render();
+    onChange?.(key);
+  });
   const tog = chip('theoretical P&amp;L', true, () => {
     theo = !theo;
     setOn(tog, theo);
@@ -530,7 +559,7 @@ export function payoffChart(mount, { strategy }) {
       ...breakevens(strat, premium, p.sigma, p.r).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
       ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
-      ...(lv.barrier ? [barrierMarker(lv.barrier.type, state.H, `barrier ${state.H}`)] : []),
+      ...(lv.barrier ? [barrierMarker(lv.barrier, state.H, `barrier ${state.H}`)] : []),
     ];
     plot.render(
       {
@@ -552,7 +581,135 @@ export function payoffChart(mount, { strategy }) {
   }
 
   render(false);
+  return { render, sync };
 }
+
+// ---------------------------------------------------------------------------
+// Replication (exotic pages): the product against its replicating portfolio, from the
+// page's replica JSON (assets/js/replica.js). Under the page's text: a legs table
+// (Instrument · Quantity · Value today, the portfolio's total, then the product's own
+// value), the payoff plot's controls with the replica's own, and a chart of both values
+// over the plot's spot grid, the difference shaded; a muted caption gives the largest
+// difference on the grid. replica = {label, instruments, controls?, liveSide?, note?}, or
+// {alternatives: [{name, label, instruments, note?}, ...], controls?, liveSide?}: chips
+// switch between the alternatives. liveSide restricts the grid to the barrier's live side.
+
+export function replicationChart(mount, { strategy, replica, state, onChange }) {
+  const lv = levelControls(strategy);
+  const alts = replica.alternatives || [replica];
+  let alt = 0;
+  for (const c of replica.controls || []) if (state[c.key] == null) state[c.key] = c.value;
+  const show = { product: true, replica: true, difference: true };
+
+  const legs = el('div', 'table-wrap');
+  mount.appendChild(legs);
+  const fig = el('figure', 'chart');
+  mount.appendChild(fig);
+  const controls = el('div', 'controls');
+  const chips = el('div', 'ctl-chips');
+  controls.appendChild(chips);
+  fig.appendChild(controls);
+  const STYLE = {
+    product: { color: C.ink, width: 2 },
+    replica: { color: C.accent, width: 2, dash: '6 4' },
+    difference: { color: 'rgba(194, 54, 47, 0.3)', width: 6 },
+  };
+  if (alts.length > 1) {
+    const altChips = alts.map((a, i) => chip(a.name, i === alt, () => {
+      alt = i;
+      altChips.forEach((b, j) => setOn(b, j === alt));
+      render();
+    }));
+    chips.append(...altChips);
+  }
+  for (const k of Object.keys(show)) {
+    const b = chip(k, true, () => {
+      show[k] = !show[k];
+      setOn(b, show[k]);
+      render();
+    }, STYLE[k]);
+    chips.appendChild(b);
+  }
+  const extra = (replica.controls || []).map(({ key, label, title, min, max, step, unit }) => ({ key, label, title, min, max, step, unit }));
+  const { sync } = payoffControls(controls, lv, state, extra, (key) => {
+    render();
+    onChange?.(key);
+  });
+  const plot = new Plot(fig, { ariaLabel: 'Replication chart' });
+  const caption = el('p', 'muted small replica-caption');
+  const noteLine = el('p', 'muted small replica-caption');
+  mount.append(caption, noteLine);
+
+  function render(animate = true) {
+    const a = alts[alt];
+    const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
+    const t = Math.min(state.days, state.T) / DAYS_PER_YEAR;
+    const tau = p.T - t;
+    const strat = lv.build(state, p.T);
+    // Names usable in the replica's expressions: the levels (K or K1…, H), the payout Q of a
+    // digital leg, the coupon c of a note, sigma, r and T in decimals and years, and the
+    // replica's own controls.
+    const scope = {
+      ...Object.fromEntries(lv.order.map((k) => [k, state[k]])),
+      ...Object.fromEntries((replica.controls || []).map((c) => [c.key, state[c.key]])),
+      Q: strat.legs.find((L) => L.Q != null)?.Q, c: strat.coupon, sigma: p.sigma, r: p.r, T: p.T,
+    };
+    const insts = instruments(a.instruments, scope);
+    const product = (S) => strategyPrice(strat, S, p.sigma, p.r, t);
+    const rep = (S) => replicaValue(insts, S, tau, p.sigma, p.r);
+
+    // Spot grid of the payoff plot (and its strikes), on the live side when asked.
+    const m = centreOf(strat);
+    const grid = spotGrid(m, 0.5 * m);
+    let xs = [...new Set([...grid, ...strikesOf(strat).filter((k) => k > grid[0] && k < grid.at(-1))])].sort((u, v) => u - v);
+    const b = barrierLeg(strat);
+    if (replica.liveSide && b) {
+      const down = barrierDir(b) === 'down';
+      xs = [...new Set([...xs.filter((S) => (down ? S > b.H : S < b.H)), b.H])].sort((u, v) => u - v);
+    }
+    const prod = xs.map((S) => [S, product(S)]);
+    const repl = xs.map((S) => [S, rep(S)]);
+    const diff = xs.map((S, i) => [S, prod[i][1] - repl[i][1]]);
+    let worst = diff[0];
+    for (const q of diff) if (Math.abs(q[1]) > Math.abs(worst[1])) worst = q;
+    const big = Math.abs(worst[1]);
+    const exact = big < 5e-5;
+
+    // Legs table at the spot S0, valued today.
+    const rows = insts.map((it) => `<tr><td>${it.desc}</td><td>${num(it.qty)}</td><td>${fmt(it.qty * it.value(p.S0, tau, p.sigma, p.r), 4)}</td></tr>`);
+    legs.innerHTML =
+      '<table class="c2 c3 replica-legs"><colgroup><col style="width: 60%"><col style="width: 20%"><col style="width: 20%"></colgroup>' +
+      `<thead><tr><th>Instrument</th><th>Quantity</th><th>Value today</th></tr></thead><tbody>${rows.join('')}` +
+      `<tr class="total"><td>${a.label || replica.label || 'replica'}, total</td><td></td><td>${fmt(rep(p.S0), 4)}</td></tr>` +
+      `<tr class="total"><td>${strategy.name}</td><td></td><td>${fmt(product(p.S0), 4)}</td></tr></tbody></table>`;
+
+    const ys = [...prod, ...repl].map((q) => q[1]);
+    plot.render(
+      {
+        x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
+        y: { domain: [d3.min(ys), d3.max(ys)], label: replica.yLabel || 'value' },
+        tip: { head: (v) => `value · S = ${v.toFixed(2)}`, val: fmtValue, order: ['product', 'replica', 'difference'] },
+        series: [
+          ...(show.product ? [{ id: 'product', label: 'product', ...STYLE.product, points: prod }] : []),
+          ...(show.replica ? [{ id: 'replica', label: 'replica', ...STYLE.replica, points: repl }] : []),
+          ...(show.difference ? [{ id: 'difference', label: 'difference', ...STYLE.difference, points: diff, tipOnly: true }] : []),
+        ],
+        band: show.difference && !exact ? { a: 'product', b: 'replica' } : null,
+        markers: b ? [barrierMarker(b, b.H, `barrier ${+b.H.toFixed(2)}`)] : [],
+      },
+      animate,
+    );
+    caption.textContent = exact ? 'largest difference 0.0000' : `largest difference ${fmt(big, big < 0.005 ? 4 : 2)} at S = ${+worst[0].toFixed(0)}`;
+    noteLine.textContent = a.note || replica.note || '';
+    noteLine.hidden = !noteLine.textContent;
+  }
+
+  render(false);
+  return { render, sync };
+}
+
+// Quantities: at most 4 decimals, trailing zeros dropped, true minus.
+const num = (v) => (v < 0 ? '−' : '') + String(+Math.abs(v).toFixed(4));
 
 // ---------------------------------------------------------------------------
 // Greek tiles (strategy page): one link per Greek with its name, its definition as a
@@ -652,7 +809,7 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
         }),
         markers: [
           ...Ks.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: strikeLabel(i, Ks.length), pos: 'top' })),
-          ...(lv.barrier ? [barrierMarker(lv.barrier.type, state.H, 'H')] : []),
+          ...(lv.barrier ? [barrierMarker(lv.barrier, state.H, 'H')] : []),
         ],
       },
       animate,

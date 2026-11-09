@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from '../assets/js/bs.js';
+import { evaluate, instruments, replicaValue, priceWithYield } from '../assets/js/replica.js';
 import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
@@ -1084,6 +1085,44 @@ section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twin
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
 
+// 9l. Batch 05, B2: the replica expressions and instruments of the exotic pages.
+section('batch 05 replica: expressions, instruments, the yield formula', () => {
+  const sc = { K: 100, H: 90, Q: 10, h: 2, sigma: 0.2, r: 0.04, c: 9 };
+  const cases = [['2 + 3 * 4', 14], ['-Q / h', -5], ['K - h', 98], ['2^3^2', 512], ['(r + sigma^2/6)/2', (0.04 + 0.04 / 6) / 2],
+    ['sigma / sqrt(3)', 0.2 / Math.sqrt(3)], ['100 + c', 109], ['-(K - H) * 2', -20], ['H^2/K', 81], [-1.5, -1.5], ['1e-2 * K', 1]];
+  for (const [e, want] of cases) near(`evaluate ${e}`, evaluate(e, sc), want, 1e-14);
+  for (const bad of ['K +', 'x * 2', '(K', 'K K']) {
+    let threw = false;
+    try { evaluate(bad, sc); } catch { threw = true; }
+    check(`evaluate rejects "${bad}"`, threw);
+  }
+  // Each instrument against the engine.
+  const [call, put, bond, share, dig] = instruments([
+    { type: 'call', K: 'K - h', qty: 'Q / h' }, { type: 'put', K: 'H^2/K', qty: '-K/H' }, { type: 'bond', face: '100 + c' },
+    { type: 'share', qty: 2 }, { type: 'digital', option: 'call', K: 'H', Q: 'Q' }], sc);
+  check('instrument descriptions', [call, put, bond, share, dig].map((x) => x.desc).join(' | ') === 'call, K = 98 | put, K = 81 | zero-coupon bond, face 109 | share | digital call, K = 90, pays 10',
+    [call, put, bond, share, dig].map((x) => x.desc).join(' | '));
+  near('call instrument', call.value(103, 0.25, 0.2, 0.04), price('call', 103, 98, 0.25, 0.2, 0.04), 1e-12);
+  near('call quantity', call.qty, 5, 1e-15);
+  near('put instrument', put.value(103, 0.25, 0.2, 0.04), price('put', 103, 81, 0.25, 0.2, 0.04), 1e-12);
+  near('bond instrument', bond.value(103, 0.5, 0.2, 0.04), 109 * Math.exp(-0.02), 1e-12);
+  near('share instrument', replicaValue([share], 103, 0.25, 0.2, 0.04), 206, 1e-12);
+  near('digital instrument', dig.value(103, 0.25, 0.2, 0.04), digitalPrice('call', 103, 90, 0.25, 0.2, 0.04, 10), 1e-12);
+  // The call spread of the digital pages converges to the digital as h -> 0.
+  for (const h of [1, 0.1, 0.01]) {
+    const sp = instruments([{ type: 'call', K: 'K - h', qty: 'Q / h' }, { type: 'call', K: 'K', qty: '-Q / h' }], { ...sc, h });
+    const gap = replicaValue(sp, 100, 0.25, 0.2, 0.04) - digitalPrice('call', 100, 100, 0.25, 0.2, 0.04, 10);
+    check(`call spread h=${h} overhedges the digital`, gap > 0 && gap < 0.3 * h, String(gap));
+  }
+  // Black-Scholes with a yield: parity C - P = S e^{-q tau} - K e^{-r tau}; the geometric
+  // Asian call is a European call with sigma/sqrt(3) and q = (r + sigma^2/6)/2.
+  for (const { S, tau, sigma } of grid()) {
+    const q = 0.03;
+    near(`parity with a yield S=${S} tau=${tau}`, priceWithYield('call', S, 100, tau, sigma, r, q) - priceWithYield('put', S, 100, tau, sigma, r, q), S * Math.exp(-q * tau) - 100 * Math.exp(-r * tau), 1e-10);
+    near(`Asian call as a European call S=${S} tau=${tau} sigma=${sigma}`, asianPrice(S, 100, tau, sigma, r), priceWithYield('call', S, 100, tau, sigma / Math.sqrt(3), r, (r + (sigma * sigma) / 6) / 2), 1e-10);
+  }
+});
+
 // 10. Content contract: one source for each Greek's definition and content.
 section('content contract: GREEKS definitions, Basics rows, one article per Greek', () => {
   const root = new URL('../', import.meta.url);
@@ -1098,7 +1137,7 @@ section('content contract: GREEKS definitions, Basics rows, one article per Gree
     check(`Basics row for ${g.key} matches GREEKS.definition`, tex.startsWith(g.definition), tex);
   }
   // Every live strategy file, and the template, has exactly one article per Greek.
-  const files = [...CATALOGUE.filter((e) => e.live).map((e) => `${e.section}/${e.slug}.html`), 'vanillas/_template.html'];
+  const files = [...CATALOGUE.filter((e) => e.live).map((e) => `${e.section}/${e.slug}.html`), 'vanillas/_template.html', 'exotics/_template.html'];
   for (const f of files) {
     const keys = [...read(f).matchAll(/<article data-greek="([a-z]+)">/g)].map((m) => m[1]);
     check(`${f}: one article per Greek, in GREEKS order`, keys.join() === GREEKS.map((g) => g.key).join(), keys.join());

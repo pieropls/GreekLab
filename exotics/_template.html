@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product name · GreekLab</title>
+<meta name="description" content="One-line description of the product.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- GreekLab exotic template. See docs/strategy-template.md (exotic pages).
+     1. Add its strategy object ({legs, ...}) to LIVE and its entry to EXOTIC_GROUPS in
+        assets/js/legs.js.
+     2. Copy this file to exotics/<slug>.html and set data-slug, <title> and description.
+     3. Fill the slots below with content only. Do not add layout, headings or scripts:
+        assets/js/strategy.js builds the page (breadcrumb, header, tags, five sections,
+        plot, replication, exposure table, Greeks grid) from these slots, CATALOGUE and
+        GREEKS. termsheet: [label, value] rows; replica: see assets/js/replica.js. -->
+<main class="strategy" data-slug="">
+
+<section data-slot="definition">
+</section>
+
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", ""],
+  ["Type", ""],
+  ["Maturity", ""],
+  ["Payoff", ""]
+]
+</script>
+
+<section data-slot="who">
+<ul>
+</ul>
+</section>
+
+<section data-slot="payoff">
+</section>
+
+<section data-slot="price">
+</section>
+
+<section data-slot="after-plot">
+</section>
+
+<section data-slot="replication">
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "",
+  "instruments": []
+}
+</script>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "",
+    "effect": ""
+  },
+  {
+    "greek": "gamma",
+    "range": "",
+    "effect": ""
+  },
+  {
+    "greek": "vega",
+    "range": "",
+    "effect": ""
+  },
+  {
+    "greek": "theta",
+    "range": "",
+    "effect": ""
+  },
+  {
+    "greek": "rho",
+    "range": "",
+    "effect": ""
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula"></div>
+<p></p>
+<details class="derivation"><summary>Derivation</summary>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

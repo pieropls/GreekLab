@@ -257,6 +257,13 @@ main.strategy:not(.ready), main.greek-page:not(.ready) { visibility: hidden; }
 .strat-head { padding-top: 48px; }
 .strat-head h1 { font-size: 44px; letter-spacing: -0.03em; margin-bottom: 12px; }
 .missing { padding-top: 48px; color: var(--neg); }
+.strat-head .crumbs { margin-bottom: 12px; }
+
+/* Exotic pages: term sheet (two columns, no header, label muted), replication. */
+table.termsheet td:first-child { color: var(--muted); }
+table.replica-legs tr.total td { font-weight: 700; }
+.replica-caption { margin: -12px 0 6px; }
+.replica-caption + .replica-caption { margin-top: 0; }
 
 /* Derivations */
 
@@ -394,6 +401,8 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .marker.barrier { stroke: var(--neg); }
 .marker-label.barrier { fill: var(--neg); }
+.marker.barrier.in { stroke: var(--pos); }
+.marker-label.barrier.in { fill: var(--pos); }
 /* Halo in the page colour: no line ever runs through a marker label. */
 .marker-label { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .crosshair { stroke: var(--ink); stroke-width: 1; opacity: 0.35; }

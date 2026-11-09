@@ -376,8 +376,10 @@ export function withParams(strategy, Ks, T, H) {
   };
 }
 
-// The barrier leg of a strategy, if any (its H gets a slider and a marker).
+// The barrier leg of a strategy, if any (its H gets a slider and a marker), and its
+// direction: down when the barrier is below the spot.
 export const barrierLeg = (strategy) => strategy.legs.find((L) => L.style === 'barrier') || null;
+export const barrierDir = (L) => L.dir || (L.type === 'call' ? 'down' : 'up');
 // An Asian leg: the expiry P&L is drawn against the average G_T.
 export const hasAsianLeg = (strategy) => strategy.legs.some((L) => L.style === 'asian');
 
