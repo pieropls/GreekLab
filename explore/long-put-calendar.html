@@ -63,8 +63,8 @@
   },
   {
     "greek": "vega",
-    "range": "$(0,\\,+\\infty)$",
-    "effect": "Gains when implied volatility rises."
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises; negative only at very low volatility with high rates."
   },
   {
     "greek": "theta",
@@ -73,7 +73,7 @@
   },
   {
     "greek": "rho",
-    "range": "$(-K\\tau_2 e^{-r\\tau_2},\\,0)$",
+    "range": "$(-K\\tau_2 e^{-r\\tau_2},\\,K\\tau_1 e^{-r\\tau_1})$",
     "effect": "Loses when rates rise; small."
   }
 ]
