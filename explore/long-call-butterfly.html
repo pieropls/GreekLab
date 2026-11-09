@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Call Butterfly · GreekLab</title>
+<meta name="description" content="Long Call Butterfly: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-call-butterfly">
+
+<section data-slot="definition">
+<p>A long call butterfly buys one call struck at $K_1$, sells two struck at $K_2$ and buys one struck at $K_3$, with equally spaced strikes and the same expiry. You pay a small net premium $D_0 = C_0(K_1) - 2C_0(K_2) + C_0(K_3)$ and earn the most if the underlying ends exactly at the middle strike: a bet that the spot stays where it is.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (S_T - K_1)^+ - 2(S_T - K_2)^+ + (S_T - K_3)^+, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= C(K_1) - 2C(K_2) + C(K_3) \\ &amp;= S\sum_i w_i\,N\big(d_1^{(i)}\big) - e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1), \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2, 3.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The position holds one call at $K_1$, minus two at $K_2$ and one at $K_3$, so $V = C(K_1) - 2C(K_2) + C(K_3)$. Each call is priced as on the <a href="long-call.html">Long Call</a> page, at its own strike, and the terms in $S$ and in $e^{-r\tau}$ are grouped. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, breakevens and the tent</summary>
+<p>At expiry the payoff is $0$ below $K_1$, rises to $K_2 - K_1$ at $K_2$, and falls back to $0$ at $K_3$: a tent on the middle strike. Hence</p>
+<div class="eq">$$\text{Max loss} = D_0, \qquad \text{Max gain} = K_2 - K_1 - D_0, \qquad \text{Breakevens} = K_1 + D_0 \;\text{ and }\; K_3 - D_0 .$$</div>
+<p>The payoff is never negative, so absence of arbitrage gives $D_0 &gt; 0$: a butterfly always costs something. Divided by the wing width, its price approximates the risk-neutral probability of ending near $K_2$; as the width shrinks, $\big[C(K_2 - h) - 2C(K_2) + C(K_2 + h)\big]/h^2 \to \partial^2 C/\partial K^2$, the risk-neutral density at $K_2$ discounted by $e^{-r\tau}$ (Breeden and Litzenberger, 1978).</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to stay near $K_2$ until expiry, and want a cheap position with a known maximum loss.</li>
+<li><em>Cheap and defined</em>: the loss is limited to the small debit $D_0$, the gain to $K_2 - K_1 - D_0$.</li>
+<li>You are <em>short volatility</em> between the wings: short gamma and vega near the middle strike, earning time decay while the spot stays there.</li>
+<li>The gain arrives late: before the last weeks the position is worth little more than its cost, even with the spot at $K_2$.</li>
+<li>Desks also use butterflies to trade the curvature of the smile, since a butterfly's price is set by the implied volatilities of three strikes.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Long below $K_2$, short above it: the position wants the spot to come back to the middle."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity between the wings, long outside them."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility between the wings, gains outside them."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time between the wings, loses outside them."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-(2K_2-K_1)\\tau e^{-r\\tau},\\,K_1\\tau e^{-r\\tau}\\big)$",
+    "effect": "Small; positive below $K_2$, negative above it."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(K_1) - 2\Delta_C(K_2) + \Delta_C(K_3) \\ &amp;= \sum_i w_i\,N\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Positive below the middle strike, negative above it, and close to zero at $K_2$: the position profits when the spot moves back toward the middle. As expiry approaches it sharpens into steps: 0 outside the wings, 1 between $K_1$ and $K_2$, −1 between $K_2$ and $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its delta is $\Delta = \Delta_C(K_1) - 2\Delta_C(K_2) + \Delta_C(K_3) = \sum_i w_i\,N\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's delta is derived on the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(K_1) - 2\Gamma_C(K_2) + \Gamma_C(K_3) \\ &amp;= \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Negative between the wings, most negative at $K_2$, where the two calls sold dominate; positive outside the wings. Delta-hedged, the position loses on large moves while the spot is near the middle.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its gamma is $\Gamma = \Gamma_C(K_1) - 2\Gamma_C(K_2) + \Gamma_C(K_3) = \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's gamma is derived on the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(K_1) - 2\nu_C(K_2) + \nu_C(K_3) \\ &amp;= S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Negative between the wings: the position gains when implied volatility falls, since lower volatility concentrates the distribution on the middle strike. Positive outside the wings, where only a large move brings the spot back.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its vega is $\nu = \nu_C(K_1) - 2\nu_C(K_2) + \nu_C(K_3) = S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's vega is derived on the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(K_1) - 2\Theta_C(K_2) + \Theta_C(K_3) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Positive between the wings, largest at $K_2$: time works for the butterfly while the spot stays near the middle. Negative outside the wings.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its theta is $\Theta = \Theta_C(K_1) - 2\Theta_C(K_2) + \Theta_C(K_3) = -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's theta is derived on the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(K_1) - 2\rho_C(K_2) + \rho_C(K_3) \\ &amp;= \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Small: the three calls' rhos nearly offset. Positive below $K_2$, negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its rho is $\rho = \rho_C(K_1) - 2\rho_C(K_2) + \rho_C(K_3) = \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's rho is derived on the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(K_1) - 2\text{vanna}_C(K_2) + \text{vanna}_C(K_3) \\ &amp;= -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Changes sign at each wing and at the middle strike: negative between $K_1$ and $K_2$, positive between $K_2$ and $K_3$, with the opposite sign far outside the wings.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its vanna is $\text{vanna} = \text{vanna}_C(K_1) - 2\text{vanna}_C(K_2) + \text{vanna}_C(K_3) = -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's vanna is derived on the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(K_1) - 2\text{volga}_C(K_2) + \text{volga}_C(K_3) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Positive between the wings and far outside them, negative just above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its volga is $\text{volga} = \text{volga}_C(K_1) - 2\text{volga}_C(K_2) + \text{volga}_C(K_3) = \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's volga is derived on the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(K_1) - 2\text{charm}_C(K_2) + \text{charm}_C(K_3) \\ &amp;= -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>How the hedge drifts overnight with no move in the spot: delta moves toward 1 between $K_1$ and $K_2$ and toward −1 between $K_2$ and $K_3$, as the tent emerges.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its charm is $\text{charm} = \text{charm}_C(K_1) - 2\text{charm}_C(K_2) + \text{charm}_C(K_3) = -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's charm is derived on the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(K_1) - 2\text{veta}_C(K_2) + \text{veta}_C(K_3) \\ &amp;= S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Positive near the wings, negative far outside them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its veta is $\text{veta} = \text{veta}_C(K_1) - 2\text{veta}_C(K_2) + \text{veta}_C(K_3) = S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's veta is derived on the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(K_1) - 2\text{speed}_C(K_2) + \text{speed}_C(K_3) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (1, -2, 1) \end{aligned}$$</div>
+<p>Negative between $K_1$ and $K_2$, positive between $K_2$ and $K_3$: gamma falls into its trough at the middle strike and recovers above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long call butterfly is worth $V = C(K_1) - 2C(K_2) + C(K_3)$. Greeks add across legs, so its speed is $\text{speed} = \text{speed}_C(K_1) - 2\text{speed}_C(K_2) + \text{speed}_C(K_3) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (1, -2, 1)$. The call's speed is derived on the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Pin to the middle.</em> The maximum gain needs the spot at $K_2$ exactly at expiry; a few points away it is much smaller. Most of the value appears in the last days.</li>
+<li><em>Implied distribution.</em> Butterflies across strikes trace the risk-neutral density: a strip of narrow butterflies is how desks read the market's distribution from option prices.</li>
+<li><em>Smile.</em> With a smile, the wings trade at higher implied volatility than the body, which makes the butterfly more expensive than a single Black-Scholes volatility suggests.</li>
+<li><em>Early assignment.</em> With dividends, the calls sold can be assigned just before an ex-dividend date when deep in the money; the call bought at $K_1$ covers one of them.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

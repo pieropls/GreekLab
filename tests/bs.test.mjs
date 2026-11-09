@@ -551,7 +551,7 @@ const B2 = {
 // max loss and max gain (D.1), Greeks at S = 100 (D.2), parity twin plus bond and mirror on
 // the test grid (D.3), exposure tags and Sign cells (D.4). Legs rows: [type, side, K, qty = 1].
 const relNear = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want) + 1e-6, `got ${got}, want ${want}`);
-const legsOf = (rows) => rows.map(([type, side, K, qty = 1]) => ({ type, side, K, T: 0.25, qty }));
+const legsOf = (rows) => rows.map(([type, side, K, qty = 1, T = 0.25, extra = {}]) => ({ type, side, K, T, qty, ...extra }));
 function checkStrategy(slug, w) {
   const rel = relNear;
   const e = CATALOGUE.find((x) => x.slug === slug);
@@ -576,16 +576,18 @@ function checkStrategy(slug, w) {
   // by r B e^{-r tau}, rho by -tau B e^{-r tau}; every other Greek is equal.
   if (w.twin) {
     const twin = { legs: legsOf(w.twin.legs), stock: w.twin.stock };
-    const B = w.twin.bond;
+    // Bonds paying B at the near expiry plus dt: [[B, dt], ...] (one bond: w.twin.bond).
+    const bonds = w.twin.bonds || [[w.twin.bond, 0]];
     for (const { S, tau, sigma } of grid()) {
       const a = withParams(st, strikesOf(st), tau);
       const b = withParams(twin, strikesOf(twin), tau);
-      const df = B * Math.exp(-r * tau);
+      const pv = bonds.map(([B, dt]) => [B * Math.exp(-r * (tau + dt)), tau + dt]);
+      const df = pv.reduce((s, [x]) => s + x, 0);
       const at = `S=${S} tau=${tau} sigma=${sigma}`;
       near(`${slug} twin value ${at}`, strategyPrice(a, S, sigma, r) - strategyPrice(b, S, sigma, r), df, 1e-12);
       const ga = strategyGreeks(a, S, sigma, r);
       const gb = strategyGreeks(b, S, sigma, r);
-      const bond = { theta: r * df, rho: -tau * df };
+      const bond = { theta: r * df, rho: pv.reduce((s, [x, T]) => s - T * x, 0) };
       for (const x of GREEKS) near(`${slug} twin ${x.key} ${at}`, ga[x.key] - gb[x.key], bond[x.key] || 0, 1e-12);
     }
   }
@@ -712,6 +714,10 @@ section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twin
   near('long guts − long strangle = 10 e^{-0.01}', premium('long-guts') - premium('long-strangle'), 10 * Math.exp(-0.01), 1e-12);
 });
 
+// 9k. Batch 04 strategies (../greeklab-specs/batch-04-explore-complete.md, Part D), same
+// checks as batches 02 and 03.
+const B4 = {};
+
 // 9h. Batch 04 engine, B1 (../greeklab-specs/batch-04-explore-complete.md): up to four
 // strikes, and Greeks identically zero.
 section('batch 04 engine: three and four strikes, zero Greeks', () => {
@@ -833,6 +839,25 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
   // Reflection: V = C(S) - (H/S)^alpha C(H^2/S).
   const alpha = (2 * 0.04) / 0.04;
   near('barrier call reflection', barrierPrice('call', 105, 100, 90, 0.25, 0.2, 0.04), price('call', 105, 100, 0.25, 0.2, 0.04) - (90 / 105) ** alpha * price('call', 90 * 90 / 105, 100, 0.25, 0.2, 0.04), 1e-12);
+});
+
+B4['long-call-butterfly'] = {
+  legs: [['call', +1, 95], ['call', -1, 100, 2], ['call', +1, 105]],
+  value: 0.966275, be: [95.9663, 104.0337], loss: 0.9663, gain: 4.0337,
+  greeks: [-0.005203, -0.009191, -4.595584, 1.897699, -0.371656, 0.120884, 42.336959, -0.011589, -8.410974, 0.000426],
+  tags: {
+    delta: 'long below K₂, short above K₂', gamma: 'long below K₁, short K₁ to K₃, long above K₃',
+    vega: 'long below K₁, short K₁ to K₃, long above K₃', theta: 'short below K₁, long K₁ to K₃, short above K₃',
+    rho: 'long below K₂, short above K₂', vanna: 'long far below K₁, short below K₂, long above K₂, short far above K₃',
+    volga: 'long far below K₁, long K₁ to K₃, short above K₃, long far above K₃',
+    charm: 'short far below K₁, long below K₂, short above K₂, long far above K₃',
+    veta: 'short far below K₁, long below K₁, long above K₃, short far above K₃',
+    speed: 'long far below K₁, short below K₂, long above K₂, short far above K₃',
+  },
+};
+
+section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
+  for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

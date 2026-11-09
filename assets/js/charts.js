@@ -118,6 +118,8 @@ class Plot {
     this.fillPos = fill.append('path').attr('clip-path', `url(#${id}p)`).attr('fill', C.pos).attr('fill-opacity', 0.08);
     this.fillNeg = fill.append('path').attr('clip-path', `url(#${id}n)`).attr('fill', C.neg).attr('fill-opacity', 0.08);
     this.gMarkers = g.append('g');
+    // Marker labels in their own layer, above every marker line: a line never crosses a label.
+    this.gMarkerLabels = g.append('g');
     this.gSeries = g.append('g').attr('clip-path', `url(#${id}c)`);
     this.gLabels = g.append('g');
     this.gDots = g.append('g');
@@ -167,12 +169,13 @@ class Plot {
     this.overlay.attr('width', iw).attr('height', ih);
 
     const x = (this.x = d3.scaleLinear().domain(d.x.domain).range([0, iw]));
+    const placed = placeLabels(d.markers || [], x);
     let [lo, hi] = d.y.domain || d3.extent(d.series.flatMap((s) => s.points.map((p) => p[1])).filter(Number.isFinite));
     lo = Math.min(lo ?? 0, 0);
     hi = Math.max(hi ?? 0, 0);
     if (hi - lo < 1e-15) hi = lo + 1;
     const y = (this.y = d3.scaleLinear().domain([lo, hi]).nice(ih < 200 ? 4 : 5).range([ih, 0]));
-    if (this.o.clearLabels) clearLabelBands(y, ih, x, d);
+    if (this.o.clearLabels) clearLabelBands(y, ih, x, { ...d, markers: placed });
 
     const t = this.svg.transition('u').duration(animate ? DUR : 0).ease(d3.easeCubicOut);
     const tr = (sel) => sel.transition(t);
@@ -242,27 +245,29 @@ class Plot {
 
     // Markers: vertical (x) and horizontal (y) reference lines.
     const [x0, x1] = x.domain();
-    const markers = (d.markers || []).map((mk) => ({ ...mk, inside: mk.axis !== 'x' || (mk.value >= x0 && mk.value <= x1) }));
-    const mg = this.gMarkers.selectAll('g.mk').data(markers, (mk) => mk.id);
-    mg.exit().remove();
-    const mEnter = mg.enter().append('g').attr('class', 'mk');
-    mEnter.append('line');
-    mEnter.append('text');
-    mEnter.merge(mg).select('line').attr('class', (mk) => `marker${mk.cls ? ` ${mk.cls}` : ''}`);
-    mEnter.merge(mg).select('text').attr('class', (mk) => `marker-label${mk.cls ? ` ${mk.cls}` : ''}`);
-    const fresh = new Set(mEnter.nodes());
-    mEnter.merge(mg).style('display', (mk) => (mk.inside ? null : 'none')).each(function (mk) {
-      const sel = d3.select(this);
-      const isX = mk.axis === 'x';
-      const L = isX ? { x1: x(mk.value), x2: x(mk.value), y1: 0, y2: ih } : { x1: 0, x2: iw, y1: y(mk.value), y2: y(mk.value) };
-      const T = isX
+    const markers = placed.map((mk) => ({ ...mk, inside: mk.axis !== 'x' || (mk.value >= x0 && mk.value <= x1) }));
+    const set = (s, o) => { for (const k in o) s.attr(k, o[k]); };
+    const cls = (base) => (mk) => `${base}${mk.cls ? ` ${mk.cls}` : ''}`;
+    const show = (mk) => (mk.inside ? null : 'none');
+    const lines = this.gMarkers.selectAll('line').data(markers, (mk) => mk.id);
+    lines.exit().remove();
+    const lEnter = lines.enter().append('line');
+    const freshL = new Set(lEnter.nodes());
+    lEnter.merge(lines).attr('class', cls('marker')).style('display', show).each(function (mk) {
+      const L = mk.axis === 'x' ? { x1: x(mk.value), x2: x(mk.value), y1: 0, y2: ih } : { x1: 0, x2: iw, y1: y(mk.value), y2: y(mk.value) };
+      if (freshL.has(this)) set(d3.select(this), L);
+      set(tr(d3.select(this)), L);
+    });
+    const texts = this.gMarkerLabels.selectAll('text').data(markers, (mk) => mk.id);
+    texts.exit().remove();
+    const tEnter = texts.enter().append('text');
+    const freshT = new Set(tEnter.nodes());
+    tEnter.merge(texts).attr('class', cls('marker-label')).style('display', show).each(function (mk) {
+      const T = mk.axis === 'x'
         ? { x: x(mk.value) + (mk.anchor === 'end' ? -5 : 5), y: mk.pos === 'bottom' ? ih - 6 : 10 }
         : { x: mk.anchor === 'end' ? iw - 4 : 4, y: y(mk.value) - 6 };
-      const ln = sel.select('line');
-      const tx = sel.select('text').text(mk.label).attr('text-anchor', mk.anchor === 'end' ? 'end' : 'start');
-      const set = (s, o) => { for (const k in o) s.attr(k, o[k]); };
-      if (fresh.has(this)) { set(ln, L); set(tx, T); }
-      set(tr(ln), L);
+      const tx = d3.select(this).text(mk.label).attr('text-anchor', mk.anchor === 'end' ? 'end' : 'start');
+      if (freshT.has(this)) set(tx, T);
       set(tr(tx), T);
     });
 
@@ -347,6 +352,29 @@ class Plot {
     this.hi = id;
     this.gSeries.selectAll('path.series').attr('opacity', (s) => this.opacityOf(s)).filter((s) => s.id === id).raise();
   }
+}
+
+// Vertical-marker labels in the same row (top or bottom) must not overlap: going left to
+// right, a label right of its line that would run into the next label moves to the left of
+// its line instead. Labels that never collide keep their anchor.
+function placeLabels(markers, x) {
+  const CHAR = 11 * 0.6;
+  const out = markers.map((mk) => ({ ...mk }));
+  for (const pos of ['top', 'bottom']) {
+    const row = out.filter((mk) => mk.axis === 'x' && (mk.pos || 'top') === pos).sort((a, b) => a.value - b.value);
+    const extent = (mk) => {
+      const w = mk.label.length * CHAR;
+      return mk.anchor === 'end' ? [x(mk.value) - 5 - w, x(mk.value) - 5] : [x(mk.value) + 5, x(mk.value) + 5 + w];
+    };
+    for (let i = 0; i + 1 < row.length; i++) {
+      if (row[i].anchor === 'end') continue;
+      if (extent(row[i])[1] + 4 <= extent(row[i + 1])[0]) continue;
+      const flipped = { ...row[i], anchor: 'end' };
+      if (i > 0 && extent(row[i - 1])[1] + 4 > extent(flipped)[0]) continue;
+      row[i].anchor = 'end';
+    }
+  }
+  return out;
 }
 
 // Vertical-marker labels sit in a band at the top (baseline 10px) or the bottom (baseline
