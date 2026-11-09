@@ -431,6 +431,7 @@ const LIVE = {
   'digital-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
   'digital-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
   'barrier-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 90 }] },
+  'barrier-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 110 }] },
 };
 
 const GROUPS = [
