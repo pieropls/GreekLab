@@ -213,12 +213,36 @@ function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 /
   return merged.map((m) => ({ sign: m.sign, deep: m.deep, label: label(m) }));
 }
 
-// Tags for a Greek page: [{side: 'long'|'short', zone, text}].
+// A Greek identically zero (a synthetic forward's gamma, vega, ...): its largest absolute
+// value over the classifier grid, at both maturities, is below 1e-9 times the same Greek's
+// largest absolute value for one long call struck at the centre m. Below that, what the
+// legs give is numerical noise, not a sign.
+export function isZeroGreek(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 / 365] } = {}) {
+  const m = centreOf(strategy);
+  const xs = spotGrid(m, 0.4 * m);
+  const strikes = strikesOf(strategy);
+  const call = { legs: [{ type: 'call', side: +1, K: m, T: strategy.legs[0].T, qty: 1 }] };
+  let own = 0;
+  let ref = 0;
+  for (const tau of taus) {
+    const a = withParams(strategy, strikes, tau);
+    const b = withParams(call, [m], tau);
+    for (const S of xs) {
+      own = Math.max(own, Math.abs(strategyGreeks(a, S, sigma, r)[key]));
+      ref = Math.max(ref, Math.abs(strategyGreeks(b, S, sigma, r)[key]));
+    }
+  }
+  return own < 1e-9 * ref;
+}
+
+// Tags for a Greek page: [{side: 'long'|'short'|'zero', zone, text}].
+// - A Greek identically zero: one 'zero' tag.
 // - One sign everywhere: a single 'long' or 'short' (the page names the Greek).
 // - Every part but a deep one shares a sign: that sign as a plain tag, then the deep part
 //   as an exception ('short', 'long deep ITM').
 // - Otherwise one tag per zone, in increasing spot.
 export function exposureTags(strategy, key, opts) {
+  if (isZeroGreek(strategy, key, opts)) return [{ side: 'zero', zone: null, text: 'zero' }];
   const zones = exposureZones(strategy, key, opts);
   const signed = zones.filter((z) => z.sign === '+' || z.sign === '−');
   if (!signed.length) return [];
@@ -236,10 +260,12 @@ export function exposureTags(strategy, key, opts) {
 
 // Sign column of the exposure table, from the same tags: '+' or '−' when constant; a
 // plain sign with its deep exception ('− · + deep ITM'); otherwise the zones
-// ('+ OTM / − ITM'); '±' when no zone has a clear sign. Returns {parts, sep}.
+// ('+ OTM / − ITM'); '±' when no zone has a clear sign; '0' for a Greek identically zero.
+// Returns {parts, sep}.
 export function exposureSign(strategy, key, opts) {
   const tags = exposureTags(strategy, key, opts);
   if (!tags.length) return { parts: [{ sign: '±', zone: null }], sep: '' };
+  if (tags[0].side === 'zero') return { parts: [{ sign: '0', zone: null }], sep: '' };
   const parts = tags.map((t) => ({ sign: t.side === 'long' ? '+' : '−', zone: t.zone }));
   return { parts, sep: parts[0].zone === null ? ' · ' : ' / ' };
 }

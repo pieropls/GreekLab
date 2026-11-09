@@ -175,6 +175,7 @@ code {
 .tag.exp { color: #fff; border-color: transparent; }
 .tag.exp.long { background: var(--pos); }
 .tag.exp.short { background: var(--neg); }
+.tag.exp.zero { color: var(--muted); border-color: var(--muted); background: transparent; }
 
 /* Landing */
 

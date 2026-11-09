@@ -4,7 +4,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, strategyGreeks, payoffAtExpiry, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, REF_SPOT } from './legs.js';
+import { strategyPrice, strategyGreeks, payoffAtExpiry, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, REF_SPOT } from './legs.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
@@ -510,7 +510,8 @@ export function greekTiles(mount, greeks, { strategy, href }) {
   const values = xs.map((S) => toDesk(strategyGreeks(strat, S, REF.sigma, REF.r)));
   mount.innerHTML = greeks
     .map((g) => {
-      const ys = values.map((v) => v[g.key]);
+      // A Greek identically zero is drawn as a flat line on zero, not as numerical noise.
+      const ys = isZeroGreek(strategy, g.key) ? values.map(() => 0) : values.map((v) => v[g.key]);
       return `<a class="gtile" href="${href(g)}">
         <span class="gtile-name">${g.name}${g.symbol ? ` <span class="sym">$${g.symbol}$</span>` : ''}</span>
         <span class="gtile-def">$\\displaystyle ${g.definition}$</span>
@@ -521,12 +522,13 @@ export function greekTiles(mount, greeks, { strategy, href }) {
   renderMath(mount);
 }
 
-// One curve, no axes or labels; a faint zero line, always (the domain includes 0).
+// One curve, no axes or labels; a faint zero line, always (the domain includes 0). A curve
+// flat on zero sits in the middle.
 function thumbnail(xs, ys, w = 160, h = 90) {
   const lo = Math.min(0, d3.min(ys));
   const hi = Math.max(0, d3.max(ys));
   const x = d3.scaleLinear().domain(d3.extent(xs)).range([0, w]);
-  const y = d3.scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([h - 4, 4]);
+  const y = d3.scaleLinear().domain(hi === lo ? [lo - 1, lo + 1] : [lo, hi]).range([h - 4, 4]);
   const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);
   const zero = `<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" vector-effect="non-scaling-stroke"/>`;
   return `<svg class="gtile-plot" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${zero}<path d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
@@ -540,6 +542,8 @@ function thumbnail(xs, ys, w = 160, h = 90) {
 
 export function greekChart(mount, greek, { strategy, state, onChange }) {
   const keys = strikeKeys(strikesOf(strategy).length);
+  // A Greek identically zero (B1 rule, at the reference legs): the curve is the zero line.
+  const zero = isZeroGreek(strategy, greek.key);
   const controls = el('div', 'controls');
   mount.appendChild(controls);
   const chips = el('div', 'ctl-chips');
@@ -580,13 +584,13 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
     plot.render(
       {
         x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
-        y: greek.symbol ? { tex: greek.symbol } : { label: greek.name.toLowerCase() },
-        tip: { head: (v) => `${head} · S = ${v.toFixed(2)}`, val: fmtValue },
+        y: { ...(greek.symbol ? { tex: greek.symbol } : { label: greek.name.toLowerCase() }), ...(zero ? { domain: [-1, 1] } : {}) },
+        tip: { head: (v) => `${head} · S = ${v.toFixed(2)}`, val: zero ? () => '0' : fmtValue },
         series: MATURITIES.filter((mt) => state.on.has(mt.id)).map((mt) => {
           const strat = withParams(strategy, Ks, mt.tau);
           return {
             id: mt.id, label: mt.id, color: mt.color, dash: mt.dash, width: mt.width,
-            points: xs.map((S) => [S, toDesk(strategyGreeks(strat, S, sigma, r))[greek.key]]),
+            points: xs.map((S) => [S, zero ? 0 : toDesk(strategyGreeks(strat, S, sigma, r))[greek.key]]),
           };
         }),
         markers: Ks.map((k, i) => ({ id: `K${i}`, axis: 'x', value: k, label: strikeLabel(i, Ks.length), pos: 'top' })),

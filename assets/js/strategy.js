@@ -44,7 +44,7 @@ const sectionHead = ({ id, n, label }) => {
 // Greek exposure table. Sign is computed from the strategy by the exposure classifier:
 // '+' or '−' when constant, a deep exception ('− · + deep ITM'), or the zones ('+ OTM / − ITM').
 // Range and Effect are authored in the exposure JSON.
-const SIGN = { '+': '<span class="sign pos">+</span>', '−': '<span class="sign neg">−</span>', '±': '<span class="sign mixed">±</span>' };
+const SIGN = { '+': '<span class="sign pos">+</span>', '−': '<span class="sign neg">−</span>', '±': '<span class="sign mixed">±</span>', 0: '<span class="sign mixed">0</span>' };
 function exposureTable(rows, strategy) {
   const byGreek = new Map(rows.map((r) => [r.greek, r]));
   const body = EXPOSURE.filter((k) => byGreek.has(k)).map((k) => {

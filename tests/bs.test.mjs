@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk } from '../assets/js/bs.js';
-import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
 let passed = 0;
@@ -710,6 +710,32 @@ section('batch 03 strategies: legs, value, markers, Greeks, mirrors, parity twin
   for (const [slug, w] of Object.entries(B3)) checkStrategy(slug, w);
   const premium = (slug) => strategyPrice(CATALOGUE.find((x) => x.slug === slug).strategy, 100, 0.2, 0.04, 0);
   near('long guts − long strangle = 10 e^{-0.01}', premium('long-guts') - premium('long-strangle'), 10 * Math.exp(-0.01), 1e-12);
+});
+
+// 9h. Batch 04 engine, B1 (../greeklab-specs/batch-04-explore-complete.md): up to four
+// strikes, and Greeks identically zero.
+section('batch 04 engine: three and four strikes, zero Greeks', () => {
+  const leg = (type, side, K, qty = 1, T = 0.25) => ({ type, side, K, T, qty });
+  const fly = { legs: [leg('call', +1, 95), leg('call', -1, 100, 2), leg('call', +1, 105)] };
+  const w3 = withParams(fly, [90, 100, 115], 0.25);
+  check('withParams three strikes', w3.legs.map((L) => L.K).join() === '90,100,115' && w3.legs[1].qty === 2, JSON.stringify(w3.legs));
+  const condor = { legs: [leg('put', -1, 90), leg('put', +1, 95), leg('call', +1, 105), leg('call', -1, 110)] };
+  const w4 = withParams(condor, [80, 92, 108, 120], 0.25);
+  check('withParams four strikes', w4.legs.map((L) => L.K).join() === '80,92,108,120' && w4.legs.map((L) => L.type).join() === 'put,put,call,call', JSON.stringify(w4.legs));
+  check('centre of four strikes', centreOf(condor) === 100);
+  const text = (st, k) => exposureTags(st, k).map((t) => t.text).join(', ');
+  check('four-strike zones are named K₁ to K₄', /K₄/.test(text(condor, 'gamma')), text(condor, 'gamma'));
+  // A synthetic forward: delta 1, theta and rho of the bond, every other Greek zero.
+  const synthetic = { legs: [leg('call', +1, 100), leg('put', -1, 100)] };
+  const want = { delta: 'long', gamma: 'zero', vega: 'zero', theta: 'short', rho: 'long', vanna: 'zero', volga: 'zero', charm: 'zero', veta: 'zero', speed: 'zero' };
+  for (const g of GREEKS) check(`synthetic ${g.key}: ${want[g.key]}`, text(synthetic, g.key) === want[g.key], text(synthetic, g.key));
+  const zs = exposureSign(synthetic, 'gamma');
+  check('synthetic gamma Sign: 0', zs.parts.length === 1 && zs.parts[0].sign === '0' && zs.parts[0].zone === null);
+  // No live page of batches 01 to 03 has a zero Greek.
+  for (const e of CATALOGUE.filter((x) => x.live)) {
+    if (e.slug === 'long-synthetic' || e.slug === 'short-synthetic') continue;
+    check(`${e.slug}: no zero Greek`, GREEKS.every((g) => !isZeroGreek(e.strategy, g.key)));
+  }
 });
 
 // 10. Content contract: one source for each Greek's definition and content.
