@@ -7,8 +7,9 @@
 
 import { injectHeader, renderMath, formulaBox } from './ui.js';
 import { CATALOGUE, exposureTags } from './legs.js';
-import { GREEKS } from './greeks.js';
-import { greekChart, levelControls, orderStrikes, MATURITIES, DEFAULT_MATURITIES } from './charts.js';
+import { GREEKS as ALL_GREEKS } from './greeks.js';
+import { greekChart, levelControls, orderStrikes, maturitiesOf, defaultMaturities } from './charts.js';
+import { autocallGreekChart, autocallTags } from './autocall.js';
 
 const DEFAULTS = { sigma: 20, r: 4 };
 const SECTION_NAMES = { vanillas: 'Vanillas', exotics: 'Exotics' };
@@ -17,16 +18,16 @@ const LIMITS = { sigma: [5, 80], r: [0, 10] };
 // One level parameter per distinct strike of the reference legs (K, or K1 … K4), kept in
 // increasing order, plus H for a barrier, each inside its control's range and defaulting
 // to the reference level.
-function readState(q, lv) {
+function readState(q, lv, strategy) {
   const num = (k, lim, def) => {
     const v = parseFloat(q.get(k));
     return Number.isFinite(v) ? Math.min(lim[1], Math.max(lim[0], v)) : def;
   };
   const spec = (k) => lv.specs.find((sp) => sp.key === k);
   const st = Object.fromEntries(lv.params.map((k) => [k, num(k, [spec(k).min, spec(k).max], lv.defaults[k])]));
-  orderStrikes(st, lv.order, lv.order[0]);
-  const ids = (q.get('m') || '').split(',').filter((id) => MATURITIES.some((m) => m.id === id));
-  return { ...st, sigma: num('sigma', LIMITS.sigma, DEFAULTS.sigma), r: num('r', LIMITS.r, DEFAULTS.r), on: new Set(ids.length ? ids : DEFAULT_MATURITIES) };
+  if (lv.order.length) orderStrikes(st, lv.order, lv.order[0]);
+  const ids = (q.get('m') || '').split(',').filter((id) => maturitiesOf(strategy).some((m) => m.id === id));
+  return { ...st, sigma: num('sigma', LIMITS.sigma, DEFAULTS.sigma), r: num('r', LIMITS.r, DEFAULTS.r), on: new Set(ids.length ? ids : defaultMaturities(strategy)) };
 }
 
 function el(tag, cls, html) {
@@ -51,6 +52,8 @@ async function render() {
   // The folder of this page: a page is found only in its own section.
   const folder = location.pathname.split('/').at(-2);
   const entry = /^[a-z0-9-]+$/.test(slug) ? CATALOGUE.find((e) => e.slug === slug && e.live && e.section === folder) : null;
+  // The Greeks of the page: all ten, or the five of an autocall.
+  const GREEKS = entry?.strategy.greeks ? ALL_GREEKS.filter((g) => entry.strategy.greeks.includes(g.key)) : ALL_GREEKS;
   const i = GREEKS.findIndex((g) => g.key === key);
 
   const fail = (msg) => {
@@ -89,9 +92,11 @@ async function render() {
 
   const strategy = entry.strategy;
   const lv = levelControls(strategy);
-  const state = readState(q, lv);
-  const params = (st) =>
-    `${lv.params.map((k) => `${k}=${st[k]}`).join('&')}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
+  const state = readState(q, lv, strategy);
+  const params = (st) => {
+    const on = maturitiesOf(strategy).filter((m) => st.on.has(m.id)).map((m) => m.id);
+    return [...lv.params.map((k) => `${k}=${st[k]}`), `sigma=${st.sigma}`, `r=${st.r}`, ...(on.length ? [`m=${on.join(',')}`] : [])].join('&');
+  };
   const pageUrl = (slug, key, st) => `greek.html?s=${slug}&g=${key}&${params(st)}`;
 
   const crumbs = el('nav', 'crumbs');
@@ -102,9 +107,14 @@ async function render() {
   // definition chip linking to Basics.
   const head = el('header', 'greek-head');
   const chips = el('div', 'tags');
-  chips.innerHTML =
-    exposureTags(strategy, greek.key).map((t) => `<span class="tag exp ${t.side}">${t.text}</span>`).join('') +
-    `<a class="def-chip" href="../basics/#greek-${greek.key}" title="Definition in Basics">$${inlineFraction(greek.definition)}$ ↗</a>`;
+  const setTags = (tags) => {
+    chips.innerHTML =
+      tags.map((t) => `<span class="tag exp ${t.side}">${t.text}</span>`).join('') +
+      `<a class="def-chip" href="../basics/#greek-${greek.key}" title="Definition in Basics">$${inlineFraction(greek.definition)}$ ↗</a>`;
+    renderMath(chips);
+  };
+  // An autocall's tags come from its Monte Carlo curve at issue, once computed.
+  setTags(strategy.autocall ? [] : exposureTags(strategy, greek.key));
   head.append(el('h1', null, title(greek)), chips);
 
   // Subsections: unnumbered h3, the same style as the strategy page subsections.
@@ -141,15 +151,14 @@ async function render() {
   main.replaceChildren(crumbs, head, ...sections, nav);
   renderMath(main);
 
-  greekChart(chartMount, greek, {
-    strategy,
-    state,
-    onChange: (st) => {
-      history.replaceState(null, '', pageUrl(slug, greek.key, st));
-      crumbs.lastElementChild.href = pageUrl(slug, greek.key, st);
-      setNav();
-    },
-  });
+  const onChange = (st) => {
+    history.replaceState(null, '', pageUrl(slug, greek.key, st));
+    crumbs.lastElementChild.href = pageUrl(slug, greek.key, st);
+    setNav();
+  };
+  if (strategy.autocall) {
+    autocallGreekChart(chartMount, greek, { strategy, state, onChange, onResult: ({ curves }) => setTags(autocallTags(strategy.autocall, curves, greek.key)) });
+  } else greekChart(chartMount, greek, { strategy, state, onChange });
   // Arrow keys: previous and next Greek, ignored while typing or moving a slider.
   addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

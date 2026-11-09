@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from '../assets/js/bs.js';
 import { evaluate, instruments, replicaValue, priceWithYield } from '../assets/js/replica.js';
+import { autocallStats, autocallGreeksAt, autocallCurves, samplePaths, maturityValue, normals } from '../assets/js/mc.js';
 import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
@@ -1190,6 +1191,122 @@ section('batch 05 replica: expressions, instruments, the yield formula', () => {
     near(`parity with a yield S=${S} tau=${tau}`, priceWithYield('call', S, 100, tau, sigma, r, q) - priceWithYield('put', S, 100, tau, sigma, r, q), S * Math.exp(-q * tau) - 100 * Math.exp(-r * tau), 1e-10);
     near(`Asian call as a European call S=${S} tau=${tau} sigma=${sigma}`, asianPrice(S, 100, tau, sigma, r), priceWithYield('call', S, 100, tau, sigma / Math.sqrt(3), r, (r + (sigma * sigma) / 6) / 2), 1e-10);
   }
+});
+
+// 9m. Batch 05, B4: bond legs, structured notes (D.1, D.2, D.4) and the autocall Monte Carlo
+// (D.1, D.2, D.3).
+section('batch 05 engine: bonds, reverse convertibles, autocall Monte Carlo', () => {
+  // The bond leg: face e^{-r tau}, theta r face e^{-r tau}, rho -tau face e^{-r tau}, else 0.
+  const bond = { legs: [{ type: 'bond', side: 1, face: 109, T: 1, qty: 1 }] };
+  for (const { S, tau, sigma } of grid()) {
+    const b = withParams(bond, [], tau);
+    const v = 109 * Math.exp(-r * tau);
+    near(`bond value tau=${tau}`, strategyPrice(b, S, sigma, r), v, 1e-12);
+    const g = strategyGreeks(b, S, sigma, r);
+    near(`bond theta tau=${tau}`, g.theta, r * v, 1e-12);
+    near(`bond rho tau=${tau}`, g.rho, -tau * v, 1e-12);
+    check(`bond: other Greeks 0 tau=${tau}`, ['delta', 'gamma', 'vega', 'vanna', 'volga', 'charm', 'veta', 'speed'].every((k) => g[k] === 0));
+    // Theta and rho against finite differences of the value.
+    near(`bond theta FD tau=${tau}`, g.theta, -(109 * Math.exp(-r * (tau + 1e-6)) - 109 * Math.exp(-r * (tau - 1e-6))) / 2e-6, 1e-6);
+    near(`bond rho FD tau=${tau}`, g.rho, (109 * Math.exp(-(r + 1e-6) * tau) - 109 * Math.exp(-(r - 1e-6) * tau)) / 2e-6, 1e-6);
+  }
+  check('bond pays its face at expiry', payoffAtExpiry(bond, 70) === 109 && payoffAtExpiry(bond, 130) === 109);
+  // Notional: an option leg with notional N has quantity N / K, also when re-struck.
+  const rc = { legs: [{ type: 'bond', side: 1, face: 109, T: 1, qty: 1 }, { type: 'put', side: -1, K: 100, T: 1, qty: 1, notional: 100 }], notional: 100, coupon: 9, chips: ['1Y', '6M', '3M', '1M'] };
+  const w = withParams(rc, [80], 1);
+  check('notional: qty 100/K after re-striking', w.legs[1].K === 80 && Math.abs(w.legs[1].qty - 1.25) < 1e-15 && w.legs[0].K === undefined, JSON.stringify(w.legs));
+  check('strikes ignore the bond', strikesOf(rc).join() === '100');
+  // D.1 and D.2 of the two reverse convertibles; markers with the price paid, 100.
+  const brc = { legs: [{ type: 'bond', side: 1, face: 105, T: 1, qty: 1 }, { type: 'put', side: -1, K: 100, T: 1, qty: 1, notional: 100, style: 'barrier', dir: 'down', knock: 'in', H: 70 }], notional: 100, coupon: 5, chips: ['1Y', '6M', '3M', '1M'] };
+  const notes = {
+    'reverse convertible': [rc, 98.722051, 91, 9, 91, 10.3301, [0.382089, -0.019069, -38.138782, 6.234406, -60.513193, 0.190694, -5.720817, 0.057208, 17.353146, 0.000477],
+      { delta: 'long', gamma: 'short', vega: 'short', theta: 'long', rho: 'short', vanna: 'short ITM, long OTM', volga: 'short', charm: 'long, short deep OTM', veta: 'long', speed: 'long, short deep ITM' }],
+    'barrier reverse convertible': [brc, 99.139619, 95, 5, 95, 5.8955, [0.197690, -0.020548, -40.141032, 7.284476, -81.759320, 2.747529, -368.799620, -0.204264, 45.857748, 0.001843],
+      { delta: 'long', gamma: 'short', vega: 'short', theta: 'long', rho: 'short', vanna: 'long, short deep ITM', volga: 'short deep ITM, short OTM', charm: 'short, long deep ITM', veta: 'long deep ITM, long OTM', speed: 'long, short deep ITM' }],
+  };
+  for (const [name, [st, value, be, gain, loss, fair, gs, tags]] of Object.entries(notes)) {
+    const v = strategyPrice(st, 100, 0.2, 0.04);
+    near(`${name} value`, v, value, 1e-6);
+    const b = breakevens(st, 100);
+    check(`${name} breakeven`, b.length === 1 && Math.abs(b[0] - be) < 1e-9, JSON.stringify(b));
+    near(`${name} max gain`, maxGain(st, 100), gain, 1e-9);
+    near(`${name} max loss`, maxLoss(st, 100), loss, 1e-9);
+    const options = v - st.legs[0].face * Math.exp(-0.04);
+    near(`${name} fair coupon`, (100 - options) * Math.exp(0.04) - 100, fair, 1e-4);
+    const g = strategyGreeks(st, 100, 0.2, 0.04);
+    GREEKS.forEach((x, i) => relNear(`${name} ${x.key}`, g[x.key], gs[i]));
+    // D.4: the bond is not an option leg, so the put's moneyness names the zones (1Y, 3M).
+    for (const x of GREEKS) {
+      const got = exposureTags(st, x.key).map((t) => t.text).join(', ');
+      check(`${name} ${x.key}: ${tags[x.key]}`, got === tags[x.key], got);
+    }
+  }
+  // Autocalls: D.1 values within 3 standard errors (combined with the reference's), D.3
+  // statistics within 3 binomial standard errors, at N = 200,000, seed 7.
+  const athena = { dates: [1, 2, 3], S0: 100, trigger: 100, capital: 60, coupon: { kind: 'athena', rate: 8 } };
+  const phoenix = { dates: Array.from({ length: 12 }, (_, i) => 0.25 * (i + 1)), S0: 100, trigger: 100, capital: 60, coupon: { kind: 'phoenix', amount: 1.25, barrier: 70, memory: true } };
+  const N = 200000;
+  const within = (name, got, se, want, wantSe = 0) => check(name, Math.abs(got - want) <= 3 * Math.hypot(se, wantSe), `got ${got} ± ${se}, want ${want} ± ${wantSe}`);
+  const D3 = {
+    athena: [athena, 98.7503, 0.0134, [0.5402, 0.1317, 0.0659], 0.2174, 0.0448, 1.7879, null],
+    phoenix: [phoenix, 99.2262, 0.0083, [0.5194, 0.1289, 0.0644, 0.0399, 0.0280, 0.0210, 0.0165, 0.0133, 0.0112, 0.0095, 0.0083, 0.0071], 0.1026, 0.0298, 0.8949, 4.1116],
+  };
+  for (const [name, [c, value, vse, called, returned, lossP, life, coupons]] of Object.entries(D3)) {
+    const st = autocallStats(c, { sigma: 0.2, r: 0.04, N });
+    within(`${name} value (D.1)`, st.value, st.se, value, vse);
+    const bin = (p) => Math.sqrt((p * (1 - p)) / N);
+    called.forEach((p, i) => within(`${name} called at date ${i + 1}`, st.called[i], bin(p), p));
+    within(`${name} capital returned`, st.returned, bin(returned), returned);
+    within(`${name} loss`, st.loss, bin(lossP), lossP);
+    near(`${name} probabilities add up to 1`, st.called.reduce((a, b) => a + b, 0) + st.returned + st.loss, 1, 1e-12);
+    // Expected life and coupons: within 3 standard errors of their sample means (bounded by
+    // the spread of the dates and of the coupons paid).
+    within(`${name} expected life`, st.life, c.dates.at(-1) / Math.sqrt(N), life);
+    if (coupons != null) within(`${name} expected coupons`, st.coupons, 15 / Math.sqrt(N), coupons);
+    near(`${name} pieces add up to the value`, Object.values(st.pieces).reduce((a, b) => a + b, 0), st.value, 1e-9);
+  }
+  // D.2: Greeks at S = 100. At N = 200,000 within 3 standard errors (combined with the
+  // reference's at 10^6); at N = 10^6 within the spec's 5% (15% for gamma).
+  const D2A = {
+    athena: [athena, { delta: [0.30169, 0.00213], gamma: [-0.01629, 0.00427], vega: [-50.72, 0.27234], theta: [5.924, 0.13915], rho: [-95.64, 3.1532] }],
+    phoenix: [phoenix, { delta: [0.12557, 0.00176], gamma: [-0.01688, 0.00346], vega: [-29.36, 0.20723], theta: [5.551, 0.13713], rho: [-59.87, 1.81011] }],
+  };
+  for (const [name, [c, want]] of Object.entries(D2A)) {
+    const g = autocallGreeksAt(c, { sigma: 0.2, r: 0.04, N });
+    for (const [k, [v, se]] of Object.entries(want)) within(`${name} ${k} (N = 200,000)`, g[k].value, g[k].se, v, se);
+    const big = autocallGreeksAt(c, { sigma: 0.2, r: 0.04, N: 1000000 });
+    for (const [k, [v]] of Object.entries(want)) {
+      check(`${name} ${k} (N = 10^6) within ${k === 'gamma' ? 15 : 5}%`, Math.abs(big[k].value - v) <= (k === 'gamma' ? 0.15 : 0.05) * Math.abs(v), `got ${big[k].value}, want ${v}`);
+    }
+  }
+  // The curves agree with the single-spot estimators, on the same normals (a difference of
+  // means against a mean of differences: rounding, amplified by the small bumps, 1e-6).
+  const cu = autocallCurves(athena, { sigma: 0.2, r: 0.04, N: 20000, spots: [90, 100] });
+  const g100 = autocallGreeksAt(athena, { S: 100, sigma: 0.2, r: 0.04, N: 20000 });
+  for (const k of ['delta', 'gamma', 'vega', 'theta', 'rho']) near(`curves ${k} at S = 100`, cu[k][1], g100[k].value, 1e-6 * (1 + Math.abs(g100[k].value)));
+  near('curves value at S = 100', cu.value[1], g100.value.value, 1e-9);
+  // The redemption at maturity, if not called before.
+  near('Athena at maturity, S_T = 120', maturityValue(athena, 120), 124, 0);
+  near('Athena at maturity, S_T = 80', maturityValue(athena, 80), 100, 0);
+  near('Athena at maturity, S_T = 50', maturityValue(athena, 50), 50, 1e-12);
+  near('Phoenix at maturity, S_T = 75', maturityValue(phoenix, 75), 101.25, 0);
+  near('Phoenix at maturity, S_T = 65', maturityValue(phoenix, 65), 100, 0);
+  // Sample paths are the first priced paths: same values on the observation dates.
+  const paths = samplePaths(phoenix, { sigma: 0.2, r: 0.04, N, count: 40 });
+  const { Z } = normals(N, 12);
+  let ok = true;
+  for (let p = 0; p < 40; p++) {
+    let x = 0;
+    const q = paths[p];
+    for (let i = 0; i < 12 && ok; i++) {
+      x += (0.04 - 0.02) * 0.25 + 0.2 * Math.sqrt(0.25) * Z[p * 12 + i];
+      const j = q.t.findIndex((t) => Math.abs(t - 0.25 * (i + 1)) < 1e-12);
+      if (j < 0) break; // called before this date
+      ok = Math.abs(q.s[j] - 100 * Math.exp(x)) < 1e-9;
+    }
+  }
+  check('sample paths pass through the priced values on the dates', ok);
+  check('sample paths: 40, each with an outcome', paths.length === 40 && paths.every((q) => ['called', 'returned', 'loss'].includes(q.outcome)));
 });
 
 // 10. Content contract: one source for each Greek's definition and content.

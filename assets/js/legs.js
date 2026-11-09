@@ -1,4 +1,8 @@
-// A strategy is {name, legs: [{type, side, K, T, qty}], stock?}.
+// A strategy is {name, legs: [{type, side, K, T, qty}], stock?}. A leg of type 'bond' pays
+// its face at T (no K). An option leg with notional N has quantity N / K (structured notes,
+// quoted in percent of a notional of 100: qty 100/K). A note has notional (the issue
+// price, 100) and coupon c; chips lists the maturity chips of its Greek pages; an autocall
+// has a contract (assets/js/mc.js) instead of legs.
 // side is +1 (long) or -1 (short); T is maturity in years from inception. Legs may expire
 // on different dates (calendars): the earliest is the near expiry T1.
 // t is the time elapsed since inception, so each leg has tau = max(T - t, 0).
@@ -8,8 +12,19 @@
 
 import { price, greeks, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from './bs.js';
 import { GREEK_KEYS } from './greeks.js';
+import { autocallGreeksAt } from './mc.js';
+
+// A zero-coupon bond paying face at T: value face e^{-r tau}, theta r face e^{-r tau},
+// rho -tau face e^{-r tau}, every other Greek 0.
+const bondGreeks = (face, tau, r) => {
+  const v = face * Math.exp(-r * tau);
+  return { ...Object.fromEntries(GREEK_KEYS.map((k) => [k, 0])), theta: r * v, rho: -tau * v };
+};
+export const isOption = (L) => L.type === 'call' || L.type === 'put';
+const optionLegs = (strategy) => strategy.legs.filter(isOption);
 
 function legPrice(L, S, tau, sigma, r) {
+  if (L.type === 'bond') return L.face * Math.exp(-r * tau);
   if (L.style === 'digital') return digitalPrice(L.type, S, L.K, tau, sigma, r, L.Q);
   if (L.style === 'barrier') return barrierPrice(L.type, S, L.K, L.H, tau, sigma, r, barrierDir(L), L.knock || 'out');
   if (L.style === 'asian') return asianPrice(S, L.K, tau, sigma, r);
@@ -17,6 +32,7 @@ function legPrice(L, S, tau, sigma, r) {
 }
 
 function legGreeks(L, S, tau, sigma, r) {
+  if (L.type === 'bond') return bondGreeks(L.face, tau, r);
   if (L.style === 'digital') return digitalGreeks(L.type, S, L.K, tau, sigma, r, L.Q);
   if (L.style === 'barrier') return barrierGreeks(L.type, S, L.K, L.H, tau, sigma, r, barrierDir(L), L.knock || 'out');
   if (L.style === 'asian') return asianGreeks(S, L.K, tau, sigma, r);
@@ -44,6 +60,7 @@ export function strategyGreeks(strategy, S, sigma, r, t = 0) {
 // knock-in as the vanilla payoff (paid if the barrier was touched, as it must have been
 // beyond H); an Asian leg pays (G_T - K)^+, plotted against the average G_T.
 function legPayoff(L, ST) {
+  if (L.type === 'bond') return L.face;
   const itm = L.type === 'call' ? ST > L.K : ST < L.K;
   if (L.style === 'digital') return itm ? L.Q : 0;
   if (L.style === 'barrier' && L.knock !== 'in' && (barrierDir(L) === 'down' ? ST <= L.H : ST >= L.H)) return 0;
@@ -85,7 +102,7 @@ export function valueAtFirstExpiry(strategy, S, sigma, r) {
 // beyond the grid (net call quantity plus shares) runs in the losing or winning direction.
 function numericShape(strategy, premium, sigma, r) {
   const f = (S) => valueAtFirstExpiry(strategy, S, sigma, r) - premium;
-  const top = 4 * Math.max(...strategy.legs.map((L) => L.K));
+  const top = 4 * Math.max(...optionLegs(strategy).map((L) => L.K));
   const n = 20000;
   const xs = Array.from({ length: n + 1 }, (_, i) => (top * i) / n);
   const ys = xs.map(f);
@@ -106,7 +123,7 @@ function numericShape(strategy, premium, sigma, r) {
     roots.push(jump ? jump.K : root);
   }
   // The extremes sit at kinks (strikes of the legs expiring at T1): include them exactly.
-  const at = [...ys, ...strategy.legs.map((L) => f(L.K))];
+  const at = [...ys, ...optionLegs(strategy).map((L) => f(L.K))];
   return { roots, min: Math.min(...at), max: Math.max(...at), slope: netSlope(strategy) };
 }
 
@@ -124,7 +141,7 @@ const netSlope = (strategy) =>
 // on the live side, a relative 1e-9 from H, joins the points (the supremum of a gain capped
 // there), and the interval across the jump holds no breakeven.
 function expiryShape(strategy) {
-  const kinks = strategy.legs.flatMap((L) => (L.style === 'barrier' ? [L.K, L.H] : [L.K]));
+  const kinks = optionLegs(strategy).flatMap((L) => (L.style === 'barrier' ? [L.K, L.H] : [L.K]));
   const jumps = strategy.legs
     .filter((L) => L.style === 'barrier' && L.knock !== 'in')
     .map((L) => [L.H, L.H * (barrierDir(L) === 'down' ? 1 + 1e-9 : 1 - 1e-9)]);
@@ -179,7 +196,7 @@ export function maxGain(strategy, premium, sigma = 0.2, r = 0.04) {
 
 // Distinct strikes in increasing order, and the centre of every plot: the midpoint of
 // the lowest and the highest strike (the strike itself for one strike).
-export const strikesOf = (strategy) => [...new Set(strategy.legs.map((L) => L.K))].sort((a, b) => a - b);
+export const strikesOf = (strategy) => [...new Set(optionLegs(strategy).map((L) => L.K))].sort((a, b) => a - b);
 export function centreOf(strategy) {
   const ks = strikesOf(strategy);
   return (ks[0] + ks.at(-1)) / 2;
@@ -187,6 +204,14 @@ export function centreOf(strategy) {
 
 // Purchase spot of the catalogue sparklines.
 export const REF_SPOT = 100;
+
+// Maturity chips of the Greek pages (chips in LIVE): 3M 1M 1W 1D by default, 1Y 6M 3M 1M
+// for the reverse convertibles, none for the autocalls (Greeks at issue). The first and
+// third chips are the default curves, the thumbnails use the first, and the exposure
+// classifier both.
+export const TAUS = { '1Y': 1, '6M': 0.5, '3M': 0.25, '1M': 1 / 12, '1W': 7 / 365, '1D': 1 / 365 };
+export const chipsOf = (strategy) => strategy.chips || ['3M', '1M', '1W', '1D'];
+const classTaus = (strategy) => [TAUS[chipsOf(strategy)[0]], TAUS[chipsOf(strategy)[2]]];
 
 // Spot grid on [K - w, K + w], denser near the strike where short-dated Greeks are
 // sharpest (spacing about 0.4x uniform at K, 2.5x at the edges). Includes K itself.
@@ -212,21 +237,41 @@ export function spotGrid(K, w, n = 361) {
 //   zones: 'far below K₁' / 'far above Kₙ'). Each part is classified again by the rules
 //   above; a part still mixed gets no tag.
 // - Adjacent parts with the same sign merge. Zones are named by desk moneyness for
-//   single-option strategies (call: S < K is OTM, S > K is ITM; put: the reverse), and
-//   relative to the strikes otherwise (below K₁, K₁ to K₂, above K₂).
+//   single-option strategies (one option leg; bonds and shares do not count; call: S < K is
+//   OTM, S > K is ITM; put: the reverse), and relative to the strikes otherwise (below K₁,
+//   K₁ to K₂, above K₂).
+// The maturities are the first and third chips of the page (3M and 1W by default).
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 const sub = (n) => String(n).split('').map((d) => SUB[d]).join('');
 
-function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 / 365] } = {}) {
+function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = classTaus(strategy) } = {}) {
   const m = centreOf(strategy);
   const xs = spotGrid(m, 0.4 * m);
   const strikes = strikesOf(strategy);
-  const edges = [-Infinity, ...strikes, Infinity];
-  const nZones = edges.length - 1;
   const curves = taus.map((tau) => {
     const strat = withParams(strategy, strikes, tau);
     return xs.map((S) => strategyGreeks(strat, S, sigma, r)[key]);
   });
+  const opt = optionLegs(strategy);
+  const single = opt.length === 1;
+  const name = (i) => (strikes.length > 1 ? `K${sub(i + 1)}` : 'K');
+  const nZones = strikes.length + 1;
+  const label = ({ zLo, zHi, deep }) => {
+    if (single) {
+      const moneyness = (opt[0].type === 'call') === (zLo === 0) ? 'OTM' : 'ITM';
+      return deep ? `deep ${moneyness}` : moneyness;
+    }
+    const base = zLo === 0 ? `below ${name(zHi)}` : zHi === nZones - 1 ? `above ${name(zLo - 1)}` : `${name(zLo - 1)} to ${name(zHi)}`;
+    return deep ? `far ${base}` : base;
+  };
+  return classifyZones(xs, curves, strikes, label);
+}
+
+// The classifier proper: curves (one per maturity, the first used for the crossings) on
+// the grid xs, zones split at the levels; label({zLo, zHi, deep}) names a merged part.
+export function classifyZones(xs, curves, strikes, label) {
+  const edges = [-Infinity, ...strikes, Infinity];
+  const nZones = edges.length - 1;
 
   // Positive and negative area of a curve over [lo, hi] (grid segments inside it).
   const areas = (ys, lo, hi) => {
@@ -301,16 +346,6 @@ function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 /
     }
   }
 
-  const single = strategy.legs.length === 1; // one option leg, with or without stock
-  const name = (i) => (strikes.length > 1 ? `K${sub(i + 1)}` : 'K');
-  const label = ({ zLo, zHi, deep }) => {
-    if (single) {
-      const moneyness = (strategy.legs[0].type === 'call') === (zLo === 0) ? 'OTM' : 'ITM';
-      return deep ? `deep ${moneyness}` : moneyness;
-    }
-    const base = zLo === 0 ? `below ${name(zHi)}` : zHi === nZones - 1 ? `above ${name(zLo - 1)}` : `${name(zLo - 1)} to ${name(zHi)}`;
-    return deep ? `far ${base}` : base;
-  };
   return merged.map((m) => ({ sign: m.sign, deep: m.deep, label: label(m) }));
 }
 
@@ -318,11 +353,11 @@ function exposureZones(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 /
 // value over the classifier grid, at both maturities, is below 1e-9 times the same Greek's
 // largest absolute value for one long call struck at the centre m. Below that, what the
 // legs give is numerical noise, not a sign.
-export function isZeroGreek(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25, 7 / 365] } = {}) {
+export function isZeroGreek(strategy, key, { sigma = 0.2, r = 0.04, taus = classTaus(strategy) } = {}) {
   const m = centreOf(strategy);
   const xs = spotGrid(m, 0.4 * m);
   const strikes = strikesOf(strategy);
-  const call = { legs: [{ type: 'call', side: +1, K: m, T: strategy.legs[0].T, qty: 1 }] };
+  const call = { legs: [{ type: 'call', side: +1, K: m, T: nearExpiry(strategy), qty: 1 }] };
   let own = 0;
   let ref = 0;
   for (const tau of taus) {
@@ -344,7 +379,9 @@ export function isZeroGreek(strategy, key, { sigma = 0.2, r = 0.04, taus = [0.25
 // - Otherwise one tag per zone, in increasing spot.
 export function exposureTags(strategy, key, opts) {
   if (isZeroGreek(strategy, key, opts)) return [{ side: 'zero', zone: null, text: 'zero' }];
-  const zones = exposureZones(strategy, key, opts);
+  return tagsOfZones(exposureZones(strategy, key, opts));
+}
+export function tagsOfZones(zones) {
   const signed = zones.filter((z) => z.sign === '+' || z.sign === '−');
   if (!signed.length) return [];
   const side = (z) => (z.sign === '+' ? 'long' : 'short');
@@ -364,7 +401,9 @@ export function exposureTags(strategy, key, opts) {
 // ('+ OTM / − ITM'); '±' when no zone has a clear sign; '0' for a Greek identically zero.
 // Returns {parts, sep}.
 export function exposureSign(strategy, key, opts) {
-  const tags = exposureTags(strategy, key, opts);
+  return signOfTags(exposureTags(strategy, key, opts));
+}
+export function signOfTags(tags) {
   if (!tags.length) return { parts: [{ sign: '±', zone: null }], sep: '' };
   if (tags[0].side === 'zero') return { parts: [{ sign: '0', zone: null }], sep: '' };
   const parts = tags.map((t) => ({ sign: t.side === 'long' ? '+' : '−', zone: t.zone }));
@@ -381,9 +420,15 @@ export function withParams(strategy, Ks, T, H) {
   const T0 = nearExpiry(strategy);
   return {
     ...strategy,
-    legs: strategy.legs.map((L) => ({
-      ...L, K: Ks[ref.indexOf(L.K)], T: L.T + (T - T0), ...(L.style === 'barrier' && H != null ? { H } : {}),
-    })),
+    legs: strategy.legs.map((L) => {
+      const leg = { ...L, T: L.T + (T - T0) };
+      if (isOption(L)) {
+        leg.K = Ks[ref.indexOf(L.K)];
+        if (L.notional) leg.qty = L.notional / leg.K;
+      }
+      if (L.style === 'barrier' && H != null) leg.H = H;
+      return leg;
+    }),
   };
 }
 
@@ -497,9 +542,11 @@ const EXOTIC_GROUPS = [
 // reverse when it is positive there.
 export const barrierRegime = (L) => ((L.type === 'call' ? L.H <= L.K : L.H >= L.K) ? 'regular' : 'reverse');
 
-// Sign of the vega at the reference point, as a vol tag.
+// Sign of the vega at the reference point, as a vol tag (an autocall's by Monte Carlo).
 const volTag = (strategy) => {
-  const v = strategyGreeks(strategy, REF_SPOT, 0.2, 0.04).vega;
+  const v = strategy.autocall
+    ? autocallGreeksAt(strategy.autocall, { S: REF_SPOT, sigma: 0.2, r: 0.04 }).vega.value
+    : strategyGreeks(strategy, REF_SPOT, 0.2, 0.04).vega;
   return v > 0 ? 'long vol' : v < 0 ? 'short vol' : null;
 };
 

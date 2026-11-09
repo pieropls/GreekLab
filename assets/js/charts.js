@@ -4,14 +4,15 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, REF_SPOT } from './legs.js';
+import { strategyPrice, strategyGreeks, valueAtFirstExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
 import { instruments, replicaValue } from './replica.js';
+import { maturityValue } from './mc.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
 const d3 = window.d3;
 const DUR = 250;
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const C = {
+export const C = {
   ink: token('--ink') || '#111111',
   accent: token('--accent') || '#2F5BEA',
   pos: token('--pos') || '#1F8A4C',
@@ -19,17 +20,21 @@ const C = {
 };
 
 // Maturities: blue ramp, every line at least 3:1 contrast on white, with a dash
-// pattern as a second cue. The chips are the legend.
-export const MATURITIES = [
-  { id: '3M', tau: 0.25, color: '#7490E8', dash: '6 4', width: 2 },
-  { id: '1M', tau: 1 / 12, color: '#2F5BEA', dash: '2 3', width: 2 },
-  { id: '1W', tau: 7 / DAYS_PER_YEAR, color: '#1E3FA8', dash: null, width: 2 },
-  { id: '1D', tau: 1 / DAYS_PER_YEAR, color: '#0B1F66', dash: null, width: 2.5 },
+// pattern as a second cue. The chips are the legend. A page's chips (chipsOf: 3M 1M 1W 1D,
+// or 1Y 6M 3M 1M for the reverse convertibles) take the styles in order, longest first;
+// the first and third are on by default.
+const STYLES = [
+  { color: '#7490E8', dash: '6 4', width: 2 },
+  { color: '#2F5BEA', dash: '2 3', width: 2 },
+  { color: '#1E3FA8', dash: null, width: 2 },
+  { color: '#0B1F66', dash: null, width: 2.5 },
 ];
-export const DEFAULT_MATURITIES = ['3M', '1W'];
+export const maturitiesOf = (strategy) => chipsOf(strategy).map((id, i) => ({ id, tau: TAUS[id], ...STYLES[i] }));
+export const defaultMaturities = (strategy) => [chipsOf(strategy)[0], chipsOf(strategy)[2]];
 
-// Reference parameters for thumbnails: reference strikes, sigma = 20%, r = 4%, 3M.
-const REF = { sigma: 0.2, r: 0.04, tau: 0.25 };
+// Reference parameters for thumbnails: reference strikes, sigma = 20%, r = 4%, the page's
+// first maturity (3M, or 1Y for the reverse convertibles).
+const REF = { sigma: 0.2, r: 0.04 };
 
 let uid = 0;
 const linspace = (a, b, n) => d3.range(n).map((i) => a + ((b - a) * i) / (n - 1));
@@ -93,11 +98,14 @@ const barrierMarker = (L, H, label) => ({ id: 'H', axis: 'x', value: H, label, p
 // (others fade, never below 60% opacity). Optional labels at the right end of each curve. opts.height is a
 // fixed height in px, or omitted for 320px. opts.clearLabels keeps the labels of vertical
 // markers (top and bottom of the plot) clear of the curves and horizontal markers.
-// data.band = {a, b} shades the area between two series (same x grid) in --neg at 15%;
+// data.band = {a, b, color?, opacity?} shades the area between two series (same x grid),
+// by default in --neg at 15%;
 // a series with tipOnly is not drawn, only listed in the readout; one with noTip is drawn
-// but not listed; endLabel: false drops its end label.
+// but not listed; endLabel: false drops its end label. data.base (default 0) is the level
+// of the reference line, of the gain and loss fills and always inside the y-domain (100,
+// the price paid, on the structured notes).
 
-class Plot {
+export class Plot {
   constructor(mount, opts = {}) {
     this.o = { right: 16, highlight: true, endLabels: false, ...opts };
     this.box = document.createElement('div');
@@ -177,9 +185,10 @@ class Plot {
 
     const x = (this.x = d3.scaleLinear().domain(d.x.domain).range([0, iw]));
     const placed = placeLabels(d.markers || [], x);
+    const B = d.base || 0;
     let [lo, hi] = d.y.domain || d3.extent(d.series.flatMap((s) => s.points.map((p) => p[1])).filter(Number.isFinite));
-    lo = Math.min(lo ?? 0, 0);
-    hi = Math.max(hi ?? 0, 0);
+    lo = Math.min(lo ?? B, B);
+    hi = Math.max(hi ?? B, B);
     if (hi - lo < 1e-15) hi = lo + 1;
     const y = (this.y = d3.scaleLinear().domain([lo, hi]).nice(ih < 200 ? 4 : 5).range([ih, 0]));
     if (this.o.clearLabels) clearLabelBands(y, ih, x, { ...d, markers: placed });
@@ -197,7 +206,7 @@ class Plot {
     const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(W < 800 ? 5 : 7);
     this.gX.attr('transform', `translate(0,${ih})`);
     tr(this.gX).call(xAxis);
-    tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0));
+    tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(B)).attr('y2', y(B));
     // Axis titles: symbol on y, S on x. Units live in the hover readout only.
     // y: left-aligned with the tick labels, bottom 10px above the top tick label.
     // x: right-aligned with the plot area, top 10px below the tick labels.
@@ -216,9 +225,9 @@ class Plot {
 
     // Fill between a series and zero: gains in --pos, losses in --neg.
     const fs = d.fill && d.series.find((s) => s.id === d.fill);
-    const area = d3.area().x((p) => x(p[0])).y0(y(0)).y1((p) => y(p[1]));
-    tr(this.clipPos).attr('x', 0).attr('y', -4).attr('width', iw).attr('height', Math.max(0, y(0) + 4));
-    tr(this.clipNeg).attr('x', 0).attr('y', y(0)).attr('width', iw).attr('height', Math.max(0, ih - y(0) + 4));
+    const area = d3.area().x((p) => x(p[0])).y0(y(B)).y1((p) => y(p[1]));
+    tr(this.clipPos).attr('x', 0).attr('y', -4).attr('width', iw).attr('height', Math.max(0, y(B) + 4));
+    tr(this.clipNeg).attr('x', 0).attr('y', y(B)).attr('width', iw).attr('height', Math.max(0, ih - y(B) + 4));
     for (const p of [this.fillPos, this.fillNeg]) {
       if (fs) tr(p.style('display', null)).attr('d', area(fs.points));
       else p.style('display', 'none');
@@ -227,6 +236,7 @@ class Plot {
     const bb = d.band && d.series.find((s) => s.id === d.band.b);
     if (ba && bb) {
       const between = d3.area().x((p) => x(p[0])).y0((p, i) => y(bb.points[i][1])).y1((p) => y(p[1]));
+      this.band.attr('fill', d.band.color || C.neg).attr('fill-opacity', d.band.opacity ?? 0.15);
       tr(this.band.style('display', null)).attr('d', between(ba.points));
     } else this.band.style('display', 'none');
 
@@ -425,7 +435,7 @@ function clearLabelBands(y, ih, x, d) {
 
 // Readout values: 4 decimals, or 3 significant digits for small values. Values below
 // 1e-10 are numerically zero (deep in or out of the money) and read 0.0000.
-function fmtValue(v) {
+export function fmtValue(v) {
   if (!Number.isFinite(v)) return '–';
   if (Math.abs(v) < 1e-10) return fmt(0, 4);
   if (Math.abs(v) < 1e-3) return (v < 0 ? '−' : '') + Math.abs(v).toExponential(2);
@@ -440,14 +450,14 @@ function swatch({ color, dash, width = 2 }) {
 // ---------------------------------------------------------------------------
 // Small DOM helpers.
 
-function el(tag, cls, html) {
+export function el(tag, cls, html) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
   if (html != null) n.innerHTML = html;
   return n;
 }
 
-function chip(html, on, onClick, style) {
+export function chip(html, on, onClick, style) {
   const b = el('button', `chip${on ? ' on' : ''}`, (style ? swatch(style) : '') + html);
   b.type = 'button';
   b.setAttribute('aria-pressed', on);
@@ -455,7 +465,7 @@ function chip(html, on, onClick, style) {
   return b;
 }
 
-const setOn = (b, on) => {
+export const setOn = (b, on) => {
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on);
 };
@@ -468,7 +478,7 @@ const setOn = (b, on) => {
 // puts the control row back in line with state after another chart changed it.
 
 // Default parameters of the payoff plot, and its control specs.
-export const payoffState = (lv) => ({ S0: 100, ...lv.defaults, sigma: 20, r: 4, T: 91, days: 0 });
+export const payoffState = (lv, strategy) => ({ S0: 100, ...lv.defaults, sigma: 20, r: 4, T: Math.round(Math.min(...strategy.legs.map((L) => L.T)) * DAYS_PER_YEAR), days: 0 });
 const payoffSpecs = (lv) => [
   { key: 'S0', label: 'S₀', title: 'spot at purchase', min: 40, max: 200, step: 0.5 },
   ...lv.specs,
@@ -505,13 +515,13 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
 
   const lv = levelControls(strategy);
   const asian = hasAsianLeg(strategy); // the expiry P&L is drawn against the average G_T
-  const state = shared || payoffState(lv);
+  const state = shared || payoffState(lv, strategy);
   let theo = true;
   const { sync } = payoffControls(controls, lv, state, [], (key) => {
     render();
     onChange?.(key);
   });
-  const tog = chip('theoretical P&amp;L', true, () => {
+  const tog = chip(strategy.notional != null ? 'value today' : 'theoretical P&amp;L', true, () => {
     theo = !theo;
     setOn(tog, theo);
     render();
@@ -519,24 +529,43 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
   tog.title = 'show the value today, before expiry';
   chips.appendChild(tog);
   // Barrier pages: the expiry curve is named in a legend chip (the payoff if the barrier was
-  // never touched for a knock-out, if it was touched for a knock-in).
+  // never touched for a knock-out, if it was touched for a knock-in). A note with a
+  // knock-in (the barrier reverse convertible) has both curves: never touched (dashed, on
+  // the live side) and touched (solid).
+  // Structured notes plot values in percent of the notional against the price paid (100),
+  // not the P&L; markers are still the P&L's (breakeven where the value is 100).
   const knockIn = lv.barrier?.knock === 'in';
+  const note = strategy.notional != null;
+  const twoCurves = note && knockIn;
   let showExpiry = true;
-  if (lv.barrier) {
-    const leg = chip(`expiry, barrier ${knockIn ? 'touched' : 'never touched'}`, true, () => {
-      showExpiry = !showExpiry;
-      setOn(leg, showExpiry);
+  let showNever = true;
+  const legend = (label, style, get, set) => {
+    const b = chip(label, true, () => {
+      set(!get());
+      setOn(b, get());
       render();
-    }, { color: C.ink });
-    leg.title = 'show the P&L at expiry';
-    chips.prepend(leg);
+    }, style);
+    b.title = 'show the value at expiry';
+    return b;
+  };
+  if (twoCurves) {
+    chips.prepend(
+      legend('barrier never touched', { color: C.ink, dash: '6 4' }, () => showNever, (v) => { showNever = v; }),
+      legend('barrier touched', { color: C.ink }, () => showExpiry, (v) => { showExpiry = v; }),
+    );
+  } else if (lv.barrier) {
+    chips.prepend(legend(`expiry, barrier ${knockIn ? 'touched' : 'never touched'}`, { color: C.ink }, () => showExpiry, (v) => { showExpiry = v; }));
   }
 
   function render(animate = true) {
     const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
     const strat = lv.build(state, p.T);
     const near = severalExpiries(strat); // legs expire on different dates: plot the near expiry
-    const premium = strategyPrice(strat, p.S0, p.sigma, p.r, 0);
+    // Amount paid at inception (a note: its notional); plotted values are the P&L (value
+    // minus premium), or for a note the value itself, against the base 100.
+    const premium = note ? strategy.notional : strategyPrice(strat, p.S0, p.sigma, p.r, 0);
+    const shift = note ? 0 : premium;
+    const base = note ? premium : 0;
     const t = state.days / DAYS_PER_YEAR;
     const m = centreOf(strat);
     // The grid plus every strike inside it: the expiry P&L is drawn exactly at its kinks, so a
@@ -549,19 +578,24 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     const xs = [...new Set([...grid, ...levels.filter((k) => k > grid[0] && k < grid.at(-1))])].sort((a, b) => a - b);
     // P&L at expiry; with legs expiring on different dates, at the near expiry, the later
     // legs priced at their remaining time.
-    const expiry = xs.map((S) => [S, valueAtFirstExpiry(strat, S, p.sigma, p.r) - premium]);
+    const expiry = xs.map((S) => [S, valueAtFirstExpiry(strat, S, p.sigma, p.r) - shift]);
     // Fixed y-range for given parameters, so the convergence reads clearly.
-    const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - premium);
+    const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - shift);
     // Max loss and max gain are marked when they are reached inside the plotted spot range.
     const loss = maxLoss(strat, premium, p.sigma, p.r);
-    const showLoss = Number.isFinite(loss) && Math.abs(d3.min(expiry, (q) => q[1]) + loss) < 1e-9 * (1 + loss);
+    const showLoss = Number.isFinite(loss) && Math.abs(d3.min(expiry, (q) => q[1]) - (base - loss)) < 1e-9 * (1 + loss + base);
     const gain = maxGain(strat, premium, p.sigma, p.r);
-    const showGain = Number.isFinite(gain) && Math.abs(d3.max(expiry, (q) => q[1]) - gain) < 1e-9 * (1 + Math.abs(gain));
+    const showGain = Number.isFinite(gain) && Math.abs(d3.max(expiry, (q) => q[1]) - (base + gain)) < 1e-9 * (1 + Math.abs(gain) + base);
     const ys = [...expiry.map((q) => q[1]), ...start];
     const series = [];
     const b = lv.barrier && barrierLeg(strat);
     if (!b) series.push({ id: 'expiry', label: near ? 'near expiry' : 'expiry', color: C.ink, width: 2, points: expiry });
-    else if (showExpiry) {
+    else if (twoCurves) {
+      const live = (S) => (barrierDir(b) === 'down' ? S >= b.H : S <= b.H);
+      const never = { ...strat, legs: strat.legs.filter((L) => !(L.style === 'barrier' && L.knock === 'in')) };
+      if (showNever) series.push({ id: 'never', label: 'never touched', color: C.ink, width: 2, dash: '6 4', points: xs.filter(live).map((S) => [S, valueAtFirstExpiry(never, S, p.sigma, p.r) - shift]), endLabel: false });
+      if (showExpiry) series.push({ id: 'expiry', label: 'touched', color: C.ink, width: 2, points: expiry, endLabel: false });
+    } else if (showExpiry) {
       // Labelled by the chip. A knock-in: dashed on the live side (paid only if the barrier
       // was touched), solid beyond H; one readout row for both.
       const live = (S) => (barrierDir(b) === 'down' ? S >= b.H : S <= b.H);
@@ -574,9 +608,9 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     }
     const dots = [];
     if (theo) {
-      const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - premium]);
+      const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - shift]);
       series.push({ id: 'today', label: 'today', color: C.accent, width: 2, points: today });
-      dots.push({ id: 's0', x: p.S0, y: strategyPrice(strat, p.S0, p.sigma, p.r, t) - premium, color: C.accent });
+      dots.push({ id: 's0', x: p.S0, y: strategyPrice(strat, p.S0, p.sigma, p.r, t) - shift, color: C.accent });
     }
     const strikes = strikesOf(strat);
     // A max-loss or max-gain label sits at the end of its line where the expiry P&L
@@ -590,19 +624,20 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
         anchor: i > 0 && i === strikes.length - 1 ? 'start' : 'end',
       })),
       ...breakevens(strat, premium, p.sigma, p.r).map((v, i) => ({ id: `be${i}`, axis: 'x', value: v, label: `breakeven ${v.toFixed(2)}${knockIn ? ' if touched' : ''}`, pos: 'top' })),
-      ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
-      ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
+      ...(showLoss ? [{ id: 'ml', axis: 'y', value: base - loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(base - loss) }] : []),
+      ...(showGain ? [{ id: 'mg', axis: 'y', value: base + gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(base + gain) }] : []),
       ...(lv.barrier ? [barrierMarker(lv.barrier, state.H, `barrier ${state.H}`)] : []),
     ];
     plot.render(
       {
         x: { domain: [xs[0], xs.at(-1)], tex: asian ? 'G_T' : near ? 'S_{T_1}' : 'S_T' },
-        y: { domain: [d3.min(ys), d3.max(ys)], label: 'P&L' },
+        y: { domain: [d3.min(ys), d3.max(ys)], label: note ? 'value (% of notional)' : 'P&L' },
+        base,
         tip: {
           head: asian
             ? (v) => `P&amp;L · G<sub>T</sub> = ${v.toFixed(2)} (expiry), S = ${v.toFixed(2)} (today)`
-            : (v) => `P&amp;L · S<sub>T${near ? '<sub>1</sub>' : ''}</sub> = ${v.toFixed(2)}`,
-          val: (v) => fmtSigned(v, 2), order: ['today', 'expiry', 'expiry-tip'],
+            : (v) => `${note ? 'value' : 'P&amp;L'} · S<sub>T${near ? '<sub>1</sub>' : ''}</sub> = ${v.toFixed(2)}`,
+          val: note ? (v) => fmt(v, 2) : (v) => fmtSigned(v, 2), order: ['today', 'expiry', 'never', 'expiry-tip'],
         },
         series,
         fill: 'expiry',
@@ -752,12 +787,17 @@ const num = (v) => (v < 0 ? '−' : '') + String(+Math.abs(v).toFixed(4));
 export function greekTiles(mount, greeks, { strategy, href }) {
   const m = centreOf(strategy);
   const xs = spotGrid(m, 0.4 * m, 121);
-  const strat = withParams(strategy, strikesOf(strategy), REF.tau);
+  const strat = withParams(strategy, strikesOf(strategy), TAUS[chipsOf(strategy)[0]]);
   const values = xs.map((S) => toDesk(strategyGreeks(strat, S, REF.sigma, REF.r)));
+  // A Greek identically zero is drawn as a flat line on zero, not as numerical noise.
+  tilesFrom(mount, greeks, xs, (g) => (isZeroGreek(strategy, g.key) ? values.map(() => 0) : values.map((v) => v[g.key])), href);
+}
+
+// Tiles from given curves: ysOf(greek) on the grid xs (desk units).
+export function tilesFrom(mount, greeks, xs, ysOf, href) {
   mount.innerHTML = greeks
     .map((g) => {
-      // A Greek identically zero is drawn as a flat line on zero, not as numerical noise.
-      const ys = isZeroGreek(strategy, g.key) ? values.map(() => 0) : values.map((v) => v[g.key]);
+      const ys = ysOf(g);
       return `<a class="gtile" href="${href(g)}">
         <span class="gtile-name">${g.name}${g.symbol ? ` <span class="sym">$${g.symbol}$</span>` : ''}</span>
         <span class="gtile-def">$\\displaystyle ${g.definition}$</span>
@@ -795,6 +835,7 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
   mount.appendChild(controls);
   const chips = el('div', 'ctl-chips');
   controls.appendChild(chips);
+  const MATURITIES = maturitiesOf(strategy);
   for (const mt of MATURITIES) {
     const b = chip(mt.id, state.on.has(mt.id), () => {
       if (state.on.has(mt.id) && state.on.size === 1) return;
@@ -855,13 +896,15 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
 
 // ---------------------------------------------------------------------------
 // Catalogue sparkline: P&L at expiry, net of the Black-Scholes premium paid at
-// S = REF_SPOT, on [0.5m, 1.5m] around the centre m of the strikes.
+// S = REF_SPOT (a note: its notional), on [0.5m, 1.5m] around the centre m of the strikes;
+// an autocall: its redemption at maturity, net of 100, on [50, 150].
 
 export function sparkline(strategy, { w = 64, h = 24, sigma = 0.2, r = 0.04 } = {}) {
-  const m = centreOf(strategy);
-  const premium = strategyPrice(strategy, REF_SPOT, sigma, r, 0);
-  const xs = linspace(0.5 * m, 1.5 * m, 41);
-  const ys = xs.map((S) => valueAtFirstExpiry(strategy, S, sigma, r) - premium);
+  const auto = strategy.autocall;
+  const m = auto ? 100 : centreOf(strategy);
+  const premium = auto ? 100 : strategy.notional ?? strategyPrice(strategy, REF_SPOT, sigma, r, 0);
+  const xs = linspace(0.5 * m, 1.5 * m, auto ? 201 : 41);
+  const ys = xs.map((S) => (auto ? maturityValue(auto, S) : valueAtFirstExpiry(strategy, S, sigma, r)) - premium);
   const x = d3.scaleLinear().domain([xs[0], xs.at(-1)]).range([0, w]);
   const y = d3.scaleLinear().domain(d3.extent([...ys, 0])).range([h - 1, 1]);
   const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);

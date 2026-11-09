@@ -265,6 +265,24 @@ table.replica-legs tr.total td { font-weight: 700; }
 .replica-caption { margin: -12px 0 6px; }
 .replica-caption + .replica-caption { margin-top: 0; }
 
+/* Autocall pages: payoff panel (value, simulated paths, outcomes) and replication pieces. */
+.panel-title { font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
+.panel-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 4px; }
+.panel-legend span, .outcome-list span { display: inline-flex; align-items: center; gap: 6px; }
+.chart.paths, .chart.pieces { position: relative; }
+.paths .sim { fill: none; stroke-width: 1.2; opacity: 0.75; }
+.paths .level { stroke: var(--ink); stroke-width: 1; }
+.paths .gridline { stroke: var(--line); shape-rendering: crispEdges; }
+.paths .axisline, .pieces .axisline { stroke: #C9C9C4; }
+.paths .tick, .pieces .tick { font-size: 11px; fill: var(--muted); }
+.pieces .piece { font-size: 11px; fill: #fff; }
+.outcome { margin: 0 0 24px; }
+.outcome-bar { display: flex; height: 28px; border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
+.outcome-bar span { display: flex; align-items: center; justify-content: center; min-width: 0; font-size: 11px; }
+.outcome-bar b { font-weight: 400; white-space: nowrap; }
+.outcome-list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; }
+.outcome-list i { display: inline-block; width: 10px; height: 10px; border-radius: 1px; }
+
 /* Derivations */
 
 details.derivation {
