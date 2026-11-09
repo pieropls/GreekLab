@@ -928,6 +928,20 @@ B4['risk-reversal'] = {
   },
 };
 
+// D.3: calls (-1 at 90, +1 at 100, -1 at 110) plus one share plus a bond paying -90.
+B4['seagull'] = {
+  legs: [['put', -1, 90], ['call', +1, 100], ['call', -1, 110]],
+  value: 2.763339, be: [102.7633], loss: 92.7633, gain: 7.2367,
+  greeks: [0.463031, -0.008784, -4.391970, 0.015198, 10.884937, -0.336585, -115.862767, 0.169770, 56.299709, -0.000497],
+  twin: { legs: [['call', -1, 90], ['call', +1, 100], ['call', -1, 110]], stock: 1, bond: -90 },
+  tags: {
+    delta: 'long', gamma: 'short', vega: 'short', theta: 'short far below K₁, long below K₁, long above K₂',
+    rho: 'long, short far above K₃', vanna: 'short below K₁, long K₁ to K₂, short K₂ to K₃, long above K₃',
+    volga: 'short below K₂, short above K₃', charm: 'long below K₁, short K₁ to K₂, long K₂ to K₃, short above K₃',
+    veta: 'long', speed: 'short below K₁, long K₁ to K₂, short K₂ to K₃, long above K₃',
+  },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });

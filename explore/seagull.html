@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seagull · GreekLab</title>
+<meta name="description" content="Seagull: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="seagull">
+
+<section data-slot="definition">
+<p>A seagull buys a call spread, long a call at $K_2$ and short a call at $K_3$, and finances it by selling a put at $K_1 &lt; K_2$, with the same expiry. You pay $D_0 = C_0(K_2) - C_0(K_3) - P_0(K_1)$, small or zero, for a capped upside and an open downside below $K_1$.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = -(K_1 - S_T)^+ + (S_T - K_2)^+ - (S_T - K_3)^+, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= -P(K_1) + C(K_2) - C(K_3) \\ &amp;= S\sum_i w_i\,N\big(d_1^{(i)}\big) - e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + S - K_1e^{-r\tau}, \qquad (w_1, w_2, w_3) = (-1, 1, -1), \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2, 3.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is short one put at $K_1$, long one call at $K_2$ and short one call at $K_3$, so $V = -P(K_1) + C(K_2) - C(K_3)$. Each option is priced as on the <a href="long-put.html">Long Put</a> and <a href="long-call.html">Long Call</a> pages, at its own strike, each put written through put-call parity as $P(K) = C(K) - S + Ke^{-r\tau}$, and the terms in $S$ and in $e^{-r\tau}$ are grouped. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds and breakeven</summary>
+<p>At expiry the payoff is $-(K_1 - S_T)$ below $K_1$, zero up to $K_2$, $S_T - K_2$ up to $K_3$, and $K_3 - K_2$ above:</p>
+<div class="eq">$$\text{Max gain} = K_3 - K_2 - D_0, \qquad \text{Breakeven} = K_2 + D_0 \;(D_0 &gt; 0), \qquad \text{Max loss} = K_1 + D_0 \text{ (if the stock goes to zero)} .$$</div>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect a moderate rise and want the call spread for little or no cash.</li>
+<li><em>Financed by the downside</em>: the put sold pays for the spread; below $K_1$ you lose like a long share.</li>
+<li>Common in commodity and currency hedging: a producer or importer buys protection in one direction and pays for it with the other.</li>
+<li>Mostly <em>short volatility</em>: the put sold and the call sold outweigh the call bought over most of the range.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Long: close to 1 below the put strike, highest between $K_2$ and $K_3$."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Mostly short convexity; long near the call bought."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Mostly loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Mostly gains with time; loses far below $K_1$."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-(K_3 - K_2)\\tau e^{-r\\tau},\\,K_1\\tau e^{-r\\tau}\\big)$",
+    "effect": "Mostly positive; negative far above $K_3$."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= -\Delta_P(K_1) + \Delta_C(K_2) - \Delta_C(K_3) \\ &amp;= \sum_i w_i\,N\big(d_1^{(i)}\big) + 1, \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Positive everywhere: close to 1 far below $K_1$, where the put sold behaves like a long share, and between the call strikes; small between $K_1$ and $K_2$ and above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\Delta = -\Delta_P(K_1) + \Delta_C(K_2) - \Delta_C(K_3) = \sum_i w_i\,N\big(d_1^{(i)}\big) + 1, \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's delta are derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> and <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= -\Gamma_P(K_1) + \Gamma_C(K_2) - \Gamma_C(K_3) \\ &amp;= \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Negative over most of the range, with a positive bump near the call bought at $K_2$: the two options sold carry more gamma than the one bought.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\Gamma = -\Gamma_P(K_1) + \Gamma_C(K_2) - \Gamma_C(K_3) = \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's gamma are derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> and <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= -\nu_P(K_1) + \nu_C(K_2) - \nu_C(K_3) \\ &amp;= S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Negative over most of the range: the position gains when implied volatility falls.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\nu = -\nu_P(K_1) + \nu_C(K_2) - \nu_C(K_3) = S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's vega are derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> and <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= -\Theta_P(K_1) + \Theta_C(K_2) - \Theta_C(K_3) \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) - rK_1e^{-r\tau}, \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Positive below $K_1$ and above $K_2$, where the options sold decay in the seller's favour; negative far below $K_1$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\Theta = -\Theta_P(K_1) + \Theta_C(K_2) - \Theta_C(K_3) = -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) - rK_1e^{-r\tau}, \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's theta are derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> and <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= -\rho_P(K_1) + \rho_C(K_2) - \rho_C(K_3) \\ &amp;= \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + \tau K_1e^{-r\tau}, \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Positive, except far above $K_3$, where the position is worth the discounted $K_3 - K_2$ and a higher rate lowers it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\rho = -\rho_P(K_1) + \rho_C(K_2) - \rho_C(K_3) = \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big) + \tau K_1e^{-r\tau}, \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's rho are derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> and <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= -\text{vanna}_P(K_1) + \text{vanna}_C(K_2) - \text{vanna}_C(K_3) \\ &amp;= -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Alternates at each strike: negative below $K_1$, positive between $K_1$ and $K_2$, negative between $K_2$ and $K_3$, positive above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\text{vanna} = -\text{vanna}_P(K_1) + \text{vanna}_C(K_2) - \text{vanna}_C(K_3) = -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's vanna are derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> and <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= -\text{volga}_P(K_1) + \text{volga}_C(K_2) - \text{volga}_C(K_3) \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Negative below $K_2$ and above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\text{volga} = -\text{volga}_P(K_1) + \text{volga}_C(K_2) - \text{volga}_C(K_3) = \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's volga are derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> and <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= -\text{charm}_P(K_1) + \text{charm}_C(K_2) - \text{charm}_C(K_3) \\ &amp;= -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Alternates at each strike: positive below $K_1$, negative between $K_1$ and $K_2$, positive between $K_2$ and $K_3$, negative above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\text{charm} = -\text{charm}_P(K_1) + \text{charm}_C(K_2) - \text{charm}_C(K_3) = -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's charm are derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> and <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= -\text{veta}_P(K_1) + \text{veta}_C(K_2) - \text{veta}_C(K_3) \\ &amp;= S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Positive: the short vega shrinks as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\text{veta} = -\text{veta}_P(K_1) + \text{veta}_C(K_2) - \text{veta}_C(K_3) = S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's veta are derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> and <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= -\text{speed}_P(K_1) + \text{speed}_C(K_2) - \text{speed}_C(K_3) \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (-1, 1, -1) \end{aligned}$$</div>
+<p>Alternates at each strike: negative below $K_1$, positive between $K_1$ and $K_2$, negative between $K_2$ and $K_3$, positive above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seagull is worth $V = -P(K_1) + C(K_2) - C(K_3)$. Greeks add across legs: $\text{speed} = -\text{speed}_P(K_1) + \text{speed}_C(K_2) - \text{speed}_C(K_3) = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (-1, 1, -1)$. The put's and the call's speed are derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> and <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> pages; here $d_1$ and $d_2$ are evaluated at each strike.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Open downside.</em> The seagull protects nothing: below $K_1$ it loses like a long share. Hedgers use the mirror structure, which caps their exposure on the side they fear.</li>
+<li><em>Skew.</em> The put sold carries the downside skew, which is what makes the structure cheap on equities.</li>
+<li><em>Early assignment.</em> The put sold can be assigned early when deep in the money.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
