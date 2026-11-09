@@ -899,6 +899,8 @@ B4['long-iron-condor'] = {
   },
 };
 
+B4['short-iron-condor'] = mirrorOf('long-iron-condor', B4['long-iron-condor'], { legs: [['put', +1, 90], ['put', -1, 95], ['call', -1, 105], ['call', +1, 110]], twin: null });
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
