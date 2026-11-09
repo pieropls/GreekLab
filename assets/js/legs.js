@@ -496,6 +496,7 @@ const LIVE = {
   'down-and-in-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'in', H: 90 }] },
   'up-and-out-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'out', H: 110 }] },
   'up-and-in-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'in', H: 110 }] },
+  'down-and-out-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'out', H: 90 }] },
   'asian-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'asian' }] },
 };
 

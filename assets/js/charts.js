@@ -757,7 +757,8 @@ export function replicationChart(mount, { strategy, replica, state, onChange }) 
           ...(show.difference ? [{ id: 'difference', label: 'difference', ...STYLE.difference, points: diff, tipOnly: true }] : []),
         ],
         band: show.difference && !exact ? { a: 'product', b: 'replica' } : null,
-        markers: b ? [barrierMarker(b, b.H, `barrier ${+b.H.toFixed(2)}`)] : [],
+        // A barrier at the edge of the grid (live side only) keeps its label inside the plot.
+        markers: b ? [{ ...barrierMarker(b, b.H, `barrier ${+b.H.toFixed(2)}`), ...(b.H <= xs[0] ? { anchor: 'start' } : b.H >= xs.at(-1) ? { anchor: 'end' } : {}) }] : [],
       },
       animate,
     );

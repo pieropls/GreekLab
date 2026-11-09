@@ -1180,6 +1180,13 @@ B5['up-and-in-call'] = {
   tags: { delta: 'long', gamma: 'long', vega: 'long', theta: 'short', rho: 'long', vanna: 'long OTM, short ITM', volga: 'long OTM, short ITM', charm: 'short, long deep ITM', veta: 'short', speed: 'long OTM, short ITM' },
 };
 
+B5['down-and-out-put'] = {
+  legs: [['put', +1, 100, 1, 0.25, { style: 'barrier', dir: 'down', knock: 'out', H: 90 }]],
+  value: 0.795124, be: [99.2049], loss: 0.795124, gain: 9.204876,
+  greeks: [-0.003709, -0.014248, -6.692241, 2.896262, -1.371035, 0.783914, 45.671327, -0.283380, -8.774558, 0.001987],
+  tags: { delta: 'long ITM, short OTM', gamma: 'short ITM, long OTM', vega: 'short ITM, long OTM', theta: 'long ITM, short OTM', rho: 'short, long deep ITM', vanna: 'short deep ITM, long ITM, short OTM', volga: 'long ITM, long deep OTM', charm: 'long deep ITM, short ITM, long OTM', veta: 'short', speed: 'short deep ITM, long ITM, short OTM' },
+};
+
 section('batch 05 barrier pages: legs, value, markers, Greeks, exposure tags', () => {
   for (const [slug, w] of Object.entries(B5)) checkStrategy(slug, w);
 });

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Down-and-Out Put · GreekLab</title>
+<meta name="description" content="Down-and-Out Put: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="down-and-out-put">
+
+<section data-slot="definition">
+<p>A down-and-out put is a put that dies if the spot falls to the barrier $H &lt; K$ before expiry ($K = 100$, $H = 90$). It pays at most $K - H$, and only if the stock falls without ever touching $H$: cheap protection against a moderate fall, which disappears in a crash.</p>
+</section>
+
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, spot 100"],
+  ["Type", "put, knock-out"],
+  ["Strike", "K = 100"],
+  ["Barrier", "H = 90, down, continuous"],
+  ["Regime", "{regime}"],
+  ["Maturity", "3 months"],
+  ["Payoff", "(K − S_T)^+ if S never touched H"],
+  ["Rebate", "none"]
+]
+</script>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (K - S_T)^+\,\mathbf{1}_{\{\min_{t \le T} S_t &gt; H\}} .$$</div>
+</section>
+
+<section data-slot="price">
+<p>For $S &gt; H$:</p>
+<div class="eq">$$V = f(S) - \Big(\frac{H}{S}\Big)^{\alpha} f\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2} - 1, \qquad f = P(K) - P(H) - (K - H)\,D_P(H),$$</div>
+<p>a put spread from $H$ to $K$ minus a digital paying $K - H$ below $H$.</p>
+<div class="eq">$$d_{1,2}(X) = \frac{\ln(S/X) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad D_C(X) = e^{-r\tau}N\big(d_2(X)\big), \qquad D_P(X) = e^{-r\tau}N\big(-d_2(X)\big),$$</div>
+<p>with $C(X)$, $P(X)$, $D_C(X)$ and $D_P(X)$ the call, the put and the unit cash digitals struck at $X$ ($K$ or $H$).</p>
+<p>and $V = 0$ once the barrier has been touched.</p>
+<details class="derivation"><summary>Derivation (reflection)</summary>
+<ol>
+<li>Let $R(S) = (H/S)^{\alpha}\,f(H^2/S)$. The map $S \mapsto H^2/S$ reflects $\ln S$ about $\ln H$, which reverses the drift of $\ln S$; the factor $(H/S)^{\alpha}$ restores it. Direct substitution shows that $R$ solves the Black-Scholes equation $\partial_t V + \tfrac12\sigma^2S^2\partial_{SS}V + rS\partial_SV - rV = 0$, so $V = f - R$ solves it too.</li>
+<li>At the barrier, $H^2/H = H$ and $(H/H)^{\alpha} = 1$, so $V(H) = f(H) - f(H) = 0$: the knock-out condition holds.</li>
+<li>At expiry, for $S_T &gt; H$: $H^2/S_T &lt; H$, so $f(H^2/S_T) = (K - H^2/S_T) - (H - H^2/S_T) - (K - H) = 0$ and $V = f(S_T) = (K - S_T)^+$: the payoff holds on the live side.</li>
+<li>The Black-Scholes equation with these boundary and terminal conditions has one solution, so $V$ is the price. $\blacksquare$</li>
+</ol>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the live-side payoff</summary>
+<p>$\text{Max loss} = D_0$, $\text{Max gain} = K - H - D_0$ (spot just above $H$ at expiry, barrier never touched), $\text{Breakeven} = K - D_0$.</p>
+<p><em>Notation for the Greeks.</em> $S^* = H^2/S$, $\lambda = (H/S)^{\alpha}$, $L = \ln(H/S)$, $\alpha' = \partial\alpha/\partial\sigma = -4r/\sigma^3$, $\alpha'' = 12r/\sigma^4$; $f^*$ and $X^*$ are the price and Greek $X$ of $f$ at the spot $S^*$. Then $\partial\lambda/\partial S = -\alpha\lambda/S$, $\partial S^*/\partial S = -S^*/S$, $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $\lambda$ and $S^*$ do not depend on $t$.</p>
+</details>
+</section>
+
+<section data-slot="who">
+<ul>
+<li>Cheap protection against a correction, for an investor who accepts having none in a crash.</li>
+<li>The mirror image of the up-and-out call, with the same hedging difficulty at the barrier.</li>
+</ul>
+</section>
+
+<section data-slot="replication">
+<p>There is no static hedge with vanillas. The chart compares the down-and-out put with its live-side payoff $f$, priced as a European option without the barrier: the shaded difference is the reflection term, the value the barrier removes. It is largest just above $H$, where $f$ still holds the put spread's full value. Desks hedge dynamically and price with the barrier shifted toward the spot, keeping the difference as a reserve.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "live-side payoff f, no barrier",
+  "liveSide": true,
+  "instruments": [
+    {
+      "type": "put",
+      "K": "K",
+      "qty": 1
+    },
+    {
+      "type": "put",
+      "K": "H",
+      "qty": -1
+    },
+    {
+      "type": "digital",
+      "option": "put",
+      "K": "H",
+      "Q": "K - H",
+      "qty": -1
+    }
+  ]
+}
+</script>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,+\\infty)$",
+    "effect": "Short above the strike, long in the money."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity in the money, long above the strike."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility in the money, gains above the strike."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time in the money, loses above the strike."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Small; negative over most of the range."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_f(S) - \Delta_R, \\ \Delta_R &amp;= -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\Delta_f = \Delta_P(K) - \Delta_P(H) - (K - H)\,\Delta_{D_P}(H)$</p>
+<p>Negative above the strike, positive in the money: below $K$, a further fall brings the knock-out closer, and that costs more than the put gains. Close to expiry, just above $H$, delta is large and positive, then jumps to zero at the barrier.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Delta = \Delta_f(S) - \Delta_R$, with $\Delta_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=delta">Digital Put Delta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $R = \lambda f(S^*)$ in $S$, with $\partial\lambda/\partial S = -\alpha\lambda/S$ and $\partial S^*/\partial S = -S^*/S$:</p>
+<div class="eq">$$\Delta_R = \frac{\partial \lambda}{\partial S}f^* + \lambda\,\Delta^*\frac{\partial S^*}{\partial S} = -\frac{\alpha\lambda}{S}f^* - \lambda\Delta^*\frac{S^*}{S} = -\frac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_f(S) - \Gamma_R, \\ \Gamma_R &amp;= \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\Gamma_f = \Gamma_P(K) - \Gamma_P(H) - (K - H)\,\Gamma_{D_P}(H)$</p>
+<p>Negative in the money, very negative just above the barrier close to expiry; positive above the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Gamma = \Gamma_f(S) - \Gamma_R$, with $\Gamma_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=gamma">Digital Put Gamma</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $S$. The first factor gives $\partial(-\lambda/S)/\partial S = \alpha\lambda/S^2 + \lambda/S^2 = (\alpha + 1)\lambda/S^2$; the bracket gives</p>
+<div class="eq">$$\frac{\partial}{\partial S}\big(\alpha f^* + S^*\Delta^*\big) = \big(\alpha\Delta^* + \Delta^* + S^*\Gamma^*\big)\frac{\partial S^*}{\partial S} = -\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] .$$</div>
+<p>So</p>
+<div class="eq">$$\Gamma_R = \frac{(\alpha + 1)\lambda}{S^2}\big(\alpha f^* + S^*\Delta^*\big) + \frac{\lambda}{S}\cdot\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] = \frac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_f(S) - \nu_R, \\ \nu_R &amp;= \lambda\big(\alpha' L\,f^* + \nu^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\nu_f = \nu_P(K) - \nu_P(H) - (K - H)\,\nu_{D_P}(H)$</p>
+<p>Negative in the money, where more volatility mostly raises the chance of a knock-out; positive above the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\nu = \nu_f(S) - \nu_R$, with $\nu_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=vega">Digital Put Vega</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>$\lambda = e^{\alpha L}$ depends on $\sigma$ through $\alpha$, so $\partial\lambda/\partial\sigma = \alpha' L\lambda$; $S^*$ does not depend on $\sigma$, and $f(S^*)$ has vega $\nu^*$:</p>
+<div class="eq">$$\nu_R = \frac{\partial \lambda}{\partial \sigma}f^* + \lambda\,\nu^* = \lambda\big(\alpha' L\,f^* + \nu^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_f(S) - \Theta_R, \\ \Theta_R &amp;= \lambda\,\Theta^* \end{aligned}$$</div>
+<p class="formula-note">$\Theta_f = \Theta_P(K) - \Theta_P(H) - (K - H)\,\Theta_{D_P}(H)$</p>
+<p>Positive in the money, negative above the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Theta = \Theta_f(S) - \Theta_R$, with $\Theta_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=theta">Digital Put Theta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>$\lambda$ and $S^*$ do not depend on $t$, so only $f(S^*)$ moves with time:</p>
+<div class="eq">$$\Theta_R = \lambda\,\frac{\partial f^*}{\partial t} = \lambda\,\Theta^* . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_f(S) - \rho_R, \\ \rho_R &amp;= \lambda\Big(\dfrac{2}{\sigma^2}L\,f^* + \rho^*\Big) \end{aligned}$$</div>
+<p class="formula-note">$\rho_f = \rho_P(K) - \rho_P(H) - (K - H)\,\rho_{D_P}(H)$</p>
+<p>Negative over most of the range, positive deep in the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\rho = \rho_f(S) - \rho_R$, with $\rho_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=rho">Digital Put Rho</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2 - 1$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $f(S^*)$ has rho $\rho^*$:</p>
+<div class="eq">$$\rho_R = \frac{\partial \lambda}{\partial r}f^* + \lambda\,\rho^* = \lambda\Big(\frac{2}{\sigma^2}L\,f^* + \rho^*\Big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_f(S) - \text{vanna}_R, \\ \text{vanna}_R &amp;= -\dfrac{\lambda}{S}\big[\alpha' L(\alpha f^* + S^*\Delta^*) + \alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\text{vanna}_f = \text{vanna}_P(K) - \text{vanna}_P(H) - (K - H)\,\text{vanna}_{D_P}(H)$</p>
+<p>Positive in the money, negative above the strike and deep in the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{vanna} = \text{vanna}_f(S) - \text{vanna}_R$, with $\text{vanna}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=vanna">Digital Put Vanna</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $\sigma$: $\partial\lambda/\partial\sigma = \alpha' L\lambda$, and the bracket gives $\alpha' f^* + \alpha\nu^* + S^*\,\text{vanna}^*$:</p>
+<div class="eq">$$\text{vanna}_R = -\frac{1}{S}\Big[\alpha' L\lambda\big(\alpha f^* + S^*\Delta^*\big) + \lambda\big(\alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big)\Big] = -\frac{\lambda}{S}\big[\alpha' L(\alpha f^* + S^*\Delta^*) + \alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_f(S) - \text{volga}_R, \\ \text{volga}_R &amp;= \lambda\big[\alpha'^2L^2f^* + 2\alpha' L\nu^* + \alpha'' L\,f^* + \text{volga}^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\text{volga}_f = \text{volga}_P(K) - \text{volga}_P(H) - (K - H)\,\text{volga}_{D_P}(H)$</p>
+<p>Positive in the money and far above the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{volga} = \text{volga}_f(S) - \text{volga}_R$, with $\text{volga}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=volga">Digital Put Volga</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,f^* + \nu^*\big)$ in $\sigma$, with $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\alpha'/\partial\sigma = \alpha''$ and $\partial f^*/\partial\sigma = \nu^*$:</p>
+<div class="eq">$$\text{volga}_R = \alpha' L\lambda\big(\alpha' L\,f^* + \nu^*\big) + \lambda\big(\alpha'' L\,f^* + \alpha' L\,\nu^* + \text{volga}^*\big) = \lambda\big[\alpha'^2L^2f^* + 2\alpha' L\nu^* + \alpha'' L\,f^* + \text{volga}^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_f(S) - \text{charm}_R, \\ \text{charm}_R &amp;= -\dfrac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\text{charm}_f = \text{charm}_P(K) - \text{charm}_P(H) - (K - H)\,\text{charm}_{D_P}(H)$</p>
+<p>Changes sign at the strike and again close to the barrier.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{charm} = \text{charm}_f(S) - \text{charm}_R$, with $\text{charm}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=charm">Digital Put Charm</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $t$; $\lambda$, $\alpha$ and $S^*$ do not depend on $t$:</p>
+<div class="eq">$$\text{charm}_R = -\frac{\lambda}{S}\Big(\alpha\frac{\partial f^*}{\partial t} + S^*\frac{\partial \Delta^*}{\partial t}\Big) = -\frac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_f(S) - \text{veta}_R, \\ \text{veta}_R &amp;= \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) \end{aligned}$$</div>
+<p class="formula-note">$\text{veta}_f = \text{veta}_P(K) - \text{veta}_P(H) - (K - H)\,\text{veta}_{D_P}(H)$</p>
+<p>Negative.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{veta} = \text{veta}_f(S) - \text{veta}_R$, with $\text{veta}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=veta">Digital Put Veta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,f^* + \nu^*\big)$ in $t$; only $f^*$ and $\nu^*$ depend on $t$:</p>
+<div class="eq">$$\text{veta}_R = \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_f(S) - \text{speed}_R, \\ \text{speed}_R &amp;= -\dfrac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)f^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] \end{aligned}$$</div>
+<p class="formula-note">$\text{speed}_f = \text{speed}_P(K) - \text{speed}_P(H) - (K - H)\,\text{speed}_{D_P}(H)$</p>
+<p>Positive in the money, negative above the strike and deep in the money.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{speed} = \text{speed}_f(S) - \text{speed}_R$, with $\text{speed}_f$ from the <a href="../vanillas/greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page and the digital's from the <a href="greek.html?s=digital-put&amp;g=speed">Digital Put Speed</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>Differentiate $\Gamma_R = \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big]$ in $S$. The first factor gives $\partial(\lambda/S^2)/\partial S = -(\alpha + 2)\lambda/S^3$; the bracket gives</p>
+<div class="eq">$$-\frac{S^*}{S}\big[(\alpha+1)(\alpha+2)\Delta^* + 2(\alpha+2)S^*\Gamma^* + S^{*2}\text{speed}^*\big] .$$</div>
+<p>Collecting the terms:</p>
+<div class="eq">$$\text{speed}_R = -\frac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)f^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Monitoring.</em> The formula assumes the barrier is watched continuously. With daily fixings, shift the barrier away from the spot by the factor $e^{-0.5826\,\sigma\sqrt{\Delta t}}$ (Broadie, Glasserman and Kou, 1997), $\Delta t$ the time between fixings.</li>
+<li><em>Gap risk at the barrier.</em> Near $H$ the hedge changes fast and a gap through the barrier can leave the hedger long or short the stock with no option behind it.</li>
+<li><em>Barrier shift.</em> Because the hedge cannot be executed exactly at $H$, desks price and risk-manage the option with a barrier moved up toward the spot, by an amount that grows with the size of the digital, $K - H$.</li>
+</ul>
+</section>
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
