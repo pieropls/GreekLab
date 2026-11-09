@@ -856,6 +856,8 @@ B4['long-call-butterfly'] = {
   },
 };
 
+B4['short-call-butterfly'] = mirrorOf('long-call-butterfly', B4['long-call-butterfly'], { legs: [['call', -1, 95], ['call', +1, 100, 2], ['call', -1, 105]] });
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });

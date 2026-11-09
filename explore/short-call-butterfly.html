@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Call Butterfly · GreekLab</title>
+<meta name="description" content="Short Call Butterfly: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-call-butterfly">
+
+<section data-slot="definition">
+<p>A short call butterfly sells one call struck at $K_1$, buys two struck at $K_2$ and sells one struck at $K_3$, with the same expiry: the reverse of the long butterfly. You receive $D_0 = C_0(K_1) - 2C_0(K_2) + C_0(K_3)$ and keep it if the underlying ends outside the wings; you lose the most if it ends at the middle strike.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = -(S_T - K_1)^+ + 2(S_T - K_2)^+ - (S_T - K_3)^+, \qquad \text{P\&amp;L}_T = D_0 + \text{Payoff} .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= -\big[C(K_1) - 2C(K_2) + C(K_3)\big] \\ &amp;= S\sum_i w_i\,N\big(d_1^{(i)}\big) - e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 2, -1), \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2, 3.$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The seller receives the long butterfly's value today and owes its payoff at expiry, so the position is worth minus the long call butterfly, whose price is derived on the <a href="long-call-butterfly.html">Long Call Butterfly</a> page.</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds and breakevens</summary>
+<div class="eq">$$\text{Max gain} = D_0, \qquad \text{Max loss} = K_2 - K_1 - D_0, \qquad \text{Breakevens} = K_1 + D_0 \;\text{ and }\; K_3 - D_0 .$$</div>
+<p>The maximum loss is reached at $S_T = K_2$, the maximum gain anywhere outside the wings.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect a move away from $K_2$ in either direction, but want a defined risk and accept a small gain.</li>
+<li><em>Defined both ways</em>: the gain is capped at the credit $D_0$, the loss at $K_2 - K_1 - D_0$.</li>
+<li>You are <em>long volatility</em> between the wings: long gamma and vega near the middle strike, with time decay against you.</li>
+<li>A cheap alternative to the long straddle when the expected move is moderate: it pays less, and costs nothing upfront.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Short below $K_2$, long above it: the position wants the spot to leave the middle."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity between the wings, short outside them."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains from rising volatility between the wings, loses outside them."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses value with time between the wings, gains outside them."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-K_1\\tau e^{-r\\tau},\\,(2K_2-K_1)\\tau e^{-r\\tau}\\big)$",
+    "effect": "Small; negative below $K_2$, positive above it."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= -\big[\Delta_C(K_1) - 2\Delta_C(K_2) + \Delta_C(K_3)\big] \\ &amp;= \sum_i w_i\,N\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Negative below the middle strike, positive above it: the position profits when the spot moves away from $K_2$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its delta is minus the long call butterfly's: $\Delta = \sum_i w_i\,N\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's delta is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=delta">Long Call Butterfly Delta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= -\big[\Gamma_C(K_1) - 2\Gamma_C(K_2) + \Gamma_C(K_3)\big] \\ &amp;= \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Positive between the wings, most at $K_2$; negative outside them. Delta-hedged, the position gains on large moves while the spot is near the middle.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its gamma is minus the long call butterfly's: $\Gamma = \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's gamma is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=gamma">Long Call Butterfly Gamma</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= -\big[\nu_C(K_1) - 2\nu_C(K_2) + \nu_C(K_3)\big] \\ &amp;= S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Positive between the wings: the position gains when implied volatility rises. Negative outside them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its vega is minus the long call butterfly's: $\nu = S\sqrt{\tau}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's vega is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=vega">Long Call Butterfly Vega</a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= -\big[\Theta_C(K_1) - 2\Theta_C(K_2) + \Theta_C(K_3)\big] \\ &amp;= -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Negative between the wings, most at $K_2$: the cost of the long convexity. Positive outside them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its theta is minus the long call butterfly's: $\Theta = -\dfrac{S\sigma}{2\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big) - re^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's theta is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=theta">Long Call Butterfly Theta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= -\big[\rho_C(K_1) - 2\rho_C(K_2) + \rho_C(K_3)\big] \\ &amp;= \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Small: negative below $K_2$, positive above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its rho is minus the long call butterfly's: $\rho = \tau e^{-r\tau}\sum_i w_iK_iN\big(d_2^{(i)}\big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's rho is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=rho">Long Call Butterfly Rho</a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= -\big[\text{vanna}_C(K_1) - 2\text{vanna}_C(K_2) + \text{vanna}_C(K_3)\big] \\ &amp;= -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>The mirror image of the long butterfly's: positive between $K_1$ and $K_2$, negative between $K_2$ and $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its vanna is minus the long call butterfly's: $\text{vanna} = -\dfrac{1}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_2^{(i)}, \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's vanna is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=vanna">Long Call Butterfly Vanna</a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= -\big[\text{volga}_C(K_1) - 2\text{volga}_C(K_2) + \text{volga}_C(K_3)\big] \\ &amp;= \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Negative between the wings and far outside them, positive just above $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its volga is minus the long call butterfly's: $\text{volga} = \dfrac{S\sqrt{\tau}}{\sigma}\sum_i w_i\,N'\big(d_1^{(i)}\big)\,d_1^{(i)}d_2^{(i)}, \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's volga is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=volga">Long Call Butterfly Volga</a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= -\big[\text{charm}_C(K_1) - 2\text{charm}_C(K_2) + \text{charm}_C(K_3)\big] \\ &amp;= -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Delta moves toward −1 between $K_1$ and $K_2$ and toward 1 between $K_2$ and $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its charm is minus the long call butterfly's: $\text{charm} = -\dfrac{1}{2\tau\,\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\big(2r\tau - d_2^{(i)}\sigma\sqrt{\tau}\big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's charm is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=charm">Long Call Butterfly Charm</a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= -\big[\text{veta}_C(K_1) - 2\text{veta}_C(K_2) + \text{veta}_C(K_3)\big] \\ &amp;= S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>Negative near the wings, positive far outside them.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its veta is minus the long call butterfly's: $\text{veta} = S\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(\dfrac{r\,d_1^{(i)}}{\sigma} - \dfrac{1 + d_1^{(i)}d_2^{(i)}}{2\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's veta is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=veta">Long Call Butterfly Veta</a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= -\big[\text{speed}_C(K_1) - 2\text{speed}_C(K_2) + \text{speed}_C(K_3)\big] \\ &amp;= -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \qquad (w_1, w_2, w_3) = (-1, 2, -1) \end{aligned}$$</div>
+<p>The mirror image of the long butterfly's: positive between $K_1$ and $K_2$, negative between $K_2$ and $K_3$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short call butterfly is worth $V = -\big[C(K_1) - 2C(K_2) + C(K_3)\big]$, minus the long call butterfly, so its speed is minus the long call butterfly's: $\text{speed} = -\dfrac{1}{S^2\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big)\Big(1 + \dfrac{d_1^{(i)}}{\sigma\sqrt{\tau}}\Big), \quad (w_1, w_2, w_3) = (-1, 2, -1)$. The long call butterfly's speed is derived on the <a href="greek.html?s=long-call-butterfly&amp;g=speed">Long Call Butterfly Speed</a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Worst case at the middle.</em> The maximum loss is reached if the spot ends exactly at $K_2$; a quiet market is the risk.</li>
+<li><em>Early assignment.</em> With dividends, the calls sold at $K_1$ and $K_3$ can be assigned just before an ex-dividend date when deep in the money; the two calls bought at $K_2$ cover them.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
