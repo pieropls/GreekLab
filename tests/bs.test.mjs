@@ -863,6 +863,23 @@ B4['long-put-butterfly'] = { ...B4['long-call-butterfly'], legs: [['put', +1, 95
 
 B4['short-put-butterfly'] = mirrorOf('long-put-butterfly', B4['long-put-butterfly'], { legs: [['put', -1, 95], ['put', +1, 100, 2], ['put', -1, 105]], twin: null });
 
+// D.3: the short call butterfly plus a bond paying K2 - K1 = 5.
+B4['long-iron-butterfly'] = {
+  legs: [['put', -1, 95], ['put', +1, 100], ['call', +1, 100], ['call', -1, 105]],
+  value: 3.983974, be: [96.0160, 103.9840], loss: 3.9840, gain: 1.0160,
+  greeks: [0.005203, 0.009191, 4.595584, -1.699689, -0.865907, -0.120884, -42.336959, 0.011589, 8.410974, -0.000426],
+  twin: { legs: [['call', -1, 95], ['call', +1, 100, 2], ['call', -1, 105]], bond: 5 },
+  tags: {
+    delta: 'short below K₂, long above K₂', gamma: 'short below K₁, long K₁ to K₃, short above K₃',
+    vega: 'short below K₁, long K₁ to K₃, short above K₃', theta: 'long below K₁, short K₁ to K₃, long above K₃',
+    rho: 'short below K₂, long above K₃, short far above K₃', vanna: 'short far below K₁, long below K₂, short above K₂, long far above K₃',
+    volga: 'short far below K₁, short K₁ to K₃, long above K₃, short far above K₃',
+    charm: 'long far below K₁, short below K₂, long above K₂, short far above K₃',
+    veta: 'long far below K₁, short below K₁, short above K₃, long far above K₃',
+    speed: 'short far below K₁, long below K₂, short above K₂, long far above K₃',
+  },
+};
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
