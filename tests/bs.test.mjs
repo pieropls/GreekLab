@@ -969,6 +969,8 @@ B4['long-call-calendar'] = {
   },
 };
 
+B4['short-call-calendar'] = mirrorOf('long-call-calendar', B4['long-call-calendar'], { legs: [['call', +1, 100, 1, 0.25], ['call', -1, 100, 1, 0.5]] });
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });

@@ -423,6 +423,7 @@ const LIVE = {
   'seagull': { legs: [{ type: 'put', side: -1, K: 90, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 110, T: 0.25, qty: 1 }] },
   'put-spread-collar': { legs: [{ type: 'put', side: -1, K: 85, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 95, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }], stock: 1 },
   'long-call-calendar': { legs: [{ type: 'call', side: -1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.5, qty: 1 }] },
+  'short-call-calendar': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'call', side: -1, K: 100, T: 0.5, qty: 1 }] },
 };
 
 const GROUPS = [
