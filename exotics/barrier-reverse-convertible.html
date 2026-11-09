@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barrier Reverse Convertible · GreekLab</title>
+<meta name="description" content="Barrier Reverse Convertible: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="barrier-reverse-convertible">
+
+<section data-slot="definition">
+<p>A barrier reverse convertible is a reverse convertible whose capital is at risk only if the underlying touches a barrier during the life of the note. The investor has sold a down-and-in put instead of a put: protection down to the barrier, for a lower coupon.</p>
+</section>
+
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, spot 100"],
+  ["Notional", "100"],
+  ["Maturity", "1 year"],
+  ["Coupon", "5%, paid at maturity"],
+  ["Strike", "K = 100"],
+  ["Barrier", "H = 70, continuous"],
+  ["Redemption", "100, unless S touched H and S_T < K: then 100·S_T/K"]
+]
+</script>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = 100 + c - \frac{100}{K}(K - S_T)^+\,\mathbf{1}_{\{\min_{t\le T} S_t \le H\}}, \qquad \text{P\&amp;L}_T = \text{Payoff} - 100 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = (100 + c)\,e^{-r\tau} - \frac{100}{K}\,P_{\text{DI}}(K, H),$$</div>
+<p>with $P_{\text{DI}}$ the down-and-in put of the <a href="down-and-in-put.html">Down-and-In Put</a> page.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The payoff identity above splits the note into a zero-coupon bond paying $100 + c$ and a short position in $100/K$ down-and-in puts struck at $K$ with barrier $H$. Each is priced as in Basics and on the <a href="down-and-in-put.html">Down-and-In Put</a> page. $\blacksquare$</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the fair coupon</summary>
+<p>$\text{Max gain} = c$. If the barrier was touched: $\text{Breakeven} = K(1 - c/100)$, $\text{Max loss} = 100 - c$. Fair coupon $c^* = \big(100 + \tfrac{100}{K}P_{\text{DI}}\big)e^{r\tau} - 100$, shown computed (<span data-live="fair-coupon"></span>). The barrier makes the put sold cheaper, so the coupon is lower than the reverse convertible's.</p>
+</details>
+</section>
+
+<section data-slot="who">
+<ul>
+<li>Investors who accept a loss only in a large fall, and want a coupon above the rate.</li>
+<li>The most common structured note in European private banking, usually on the worst of several stocks.</li>
+</ul>
+</section>
+
+<section data-slot="replication">
+<p>The note is exactly a bond paying $100 + c$ minus $100/K$ down-and-in puts; by in-out parity, each down-and-in put is a put minus a down-and-out put. The issuer holds the knock-in puts: long volatility on the downside, with the hedging difficulty of a reverse barrier near 70.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "bond, puts and down-and-out puts",
+  "instruments": [
+    {
+      "type": "bond",
+      "face": "100 + c",
+      "qty": 1
+    },
+    {
+      "type": "put",
+      "K": "K",
+      "qty": "-100/K"
+    },
+    {
+      "type": "knock-out",
+      "option": "put",
+      "dir": "down",
+      "K": "K",
+      "H": "H",
+      "qty": "100/K"
+    }
+  ]
+}
+</script>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when the spot rises; most sensitive just above the barrier."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity, most just above the barrier."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(rce^{-r\\tau},\\,+\\infty)$",
+    "effect": "Gains as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$\\big(-(100 + c)\\tau e^{-r\\tau},\\,-c\\,\\tau e^{-r\\tau}\\big)$",
+    "effect": "Loses when rates rise, like a bond."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = -\dfrac{100}{K}\,\Delta_{\text{DI}}$$<p class="formula-line">$\Delta_{\text{DI}} = \Delta_P(K) - \Delta_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=delta">Down-and-In Put Delta</a></p></div>
+<p>Positive and small near the spot, where the barrier is far; it rises steeply toward the barrier and can exceed 1 just above it, where the put sold is about to knock in.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=delta">Down-and-In Put <em>Delta</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\dfrac{100}{K}\,\Gamma_{\text{DI}}$$<p class="formula-line">$\Gamma_{\text{DI}} = \Gamma_P(K) - \Gamma_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=gamma">Down-and-In Put Gamma</a></p></div>
+<p>Negative, most negative just above the barrier.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=gamma">Down-and-In Put <em>Gamma</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -\dfrac{100}{K}\,\nu_{\text{DI}}$$<p class="formula-line">$\nu_{\text{DI}} = \nu_P(K) - \nu_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=vega">Down-and-In Put Vega</a></p></div>
+<p>Negative, and larger than the reverse convertible's near the barrier: more volatility raises the chance of touching it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=vega">Down-and-In Put <em>Vega</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = -\dfrac{100}{K}\,\Theta_{\text{DI}} + r(100 + c)e^{-r\tau}$$<p class="formula-line">$\Theta_{\text{DI}} = \Theta_P(K) - \Theta_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=theta">Down-and-In Put Theta</a></p></div>
+<p>Positive: each day without touching the barrier makes the redemption safer.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=theta">Down-and-In Put <em>Theta</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -\dfrac{100}{K}\,\rho_{\text{DI}} - \tau(100 + c)e^{-r\tau}$$<p class="formula-line">$\rho_{\text{DI}} = \rho_P(K) - \rho_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=rho">Down-and-In Put Rho</a></p></div>
+<p>Negative, like a bond's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=rho">Down-and-In Put <em>Rho</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = -\dfrac{100}{K}\,\text{vanna}_{\text{DI}}$$<p class="formula-line">$\text{vanna}_{\text{DI}} = \text{vanna}_P(K) - \text{vanna}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=vanna">Down-and-In Put Vanna</a></p></div>
+<p>Positive over most of the range, negative far below the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=vanna">Down-and-In Put <em>Vanna</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -\dfrac{100}{K}\,\text{volga}_{\text{DI}}$$<p class="formula-line">$\text{volga}_{\text{DI}} = \text{volga}_P(K) - \text{volga}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=volga">Down-and-In Put Volga</a></p></div>
+<p>Negative far below the strike and above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=volga">Down-and-In Put <em>Volga</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = -\dfrac{100}{K}\,\text{charm}_{\text{DI}}$$<p class="formula-line">$\text{charm}_{\text{DI}} = \text{charm}_P(K) - \text{charm}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=charm">Down-and-In Put Charm</a></p></div>
+<p>Negative over most of the range, positive far below the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=charm">Down-and-In Put <em>Charm</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -\dfrac{100}{K}\,\text{veta}_{\text{DI}}$$<p class="formula-line">$\text{veta}_{\text{DI}} = \text{veta}_P(K) - \text{veta}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=veta">Down-and-In Put Veta</a></p></div>
+<p>Positive far below the strike and above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=veta">Down-and-In Put <em>Veta</em></a> page.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = -\dfrac{100}{K}\,\text{speed}_{\text{DI}}$$<p class="formula-line">$\text{speed}_{\text{DI}} = \text{speed}_P(K) - \text{speed}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=speed">Down-and-In Put Speed</a></p></div>
+<p>Positive over most of the range, negative far below the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=speed">Down-and-In Put <em>Speed</em></a> page.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Gap through the barrier.</em> A sudden fall through 70 turns a safe note into a share position overnight; the issuer's hedge jumps with it.</li>
+<li><em>Worst-of.</em> Most notes reference the worst of several stocks, which raises the coupon and leaves the issuer short correlation; this page uses one underlying.</li>
+<li><em>Issuer credit.</em> A note is unsecured debt of the issuing bank. Its bond leg is discounted at the bank's funding rate, not at $r$: a higher funding spread pays for part of the coupon, and the investor carries the bank's credit risk.</li>
+</ul>
+</section>
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
