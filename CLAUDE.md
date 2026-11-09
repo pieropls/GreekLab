@@ -9,7 +9,8 @@
 
 ## Content
 - Educational content (text, formulas, derivations) is authored by the team. Never add,
-  rewrite or remove it; flag suspected errors. A team spec in docs/ may override this.
+  rewrite or remove it; flag suspected errors. A team spec may override this. Specs,
+  progress files and reports live outside the repo, in ../greeklab-specs; never commit them.
 - Definitions (notation, conventions, moneyness, Black-Scholes, parity, the identity, the
   Greeks) live once, in basics/index.html; strategy pages never redefine them.
 - Derivations are complete, step by step, never "it can be shown"; authored as
@@ -21,9 +22,11 @@
 - 01 Introduction (Definition, Payoff, Black-Scholes price, Plot) · 02 Tradability (When to
   use it, Greek exposure) · 03 Greeks (ten tiles) · 04 Practical notes. Sticky TOC; header
   = name and tags from CATALOGUE.
-- LIVE (legs.js) holds strategy objects {legs, stock?}; consumers use entry.strategy. One
-  strike slider per distinct strike (K, or K₁ K₂, order kept); plots centred on the
-  strikes' midpoint m (payoff 0.5m to 1.5m, Greek charts and tiles 0.6m to 1.4m).
+- LIVE (legs.js): all 45 strategies, as objects {legs, stock?}; legs may have their own T
+  (near expiry = earliest) and a style (digital Q, barrier H, asian). Consumers use
+  entry.strategy. One slider per distinct strike (K, or K₁…K₄, order kept), plus H for a
+  barrier; T shifts every leg. Plots centred on the strikes' midpoint m (payoff 0.5m to
+  1.5m, Greek charts and tiles 0.6m to 1.4m); several expiries: value at the near expiry.
 - Plot: controls above the chart; strike, breakeven, max-loss and max-gain markers from the
   legs, only inside the plotted range. Exposure table: Sign computed, Range, Effect authored.
 - Tiles: 5 × 2 in GREEKS order; name + symbol, definition, thumbnail (3M, reference strikes,
@@ -34,11 +37,11 @@
   slot fetched from explore/<slug>.html (the strategy file is the only source).
 - Breadcrumb · title · chips (exposure tags + definition chip to Basics) · Introduction ·
   Closed form · Plot · bottom nav (prev · ten Greeks · next, Back to the strategy).
-  Unnumbered h3 subtitles. Arrow keys navigate; K (or K1, K2), σ, r, maturities in the URL.
+  Unnumbered h3 subtitles. Arrow keys navigate; K (or K1…K4), H, σ, r, maturities in URL.
 - Closed form: formulaBox (ui.js). Formula centered (24px padding); "Derivation ↓/↑"
   toggle out of the flow, 12px from right and bottom; derivation below a 1px divider,
   left-aligned. No derivation: formula only.
-- Exposure tags: "long"/"short"; if the sign changes, one tag per zone in increasing spot,
+- Exposure tags: "long"/"short", or a grey "zero" for a Greek identically zero; if the sign changes, one tag per zone in increasing spot,
   ITM/OTM for single-option strategies, strike zones (below K₁, K₁ to K₂, above K₂; below K /
   above K for several legs on one strike) otherwise. Classifier in legs.js (reference legs), never authored: area share above 1%
   per zone, 3M and 1W; mixed at one maturity takes the other's sign; an outer zone mixed at
@@ -46,7 +49,7 @@
 
 ## Charts
 - Custom D3 SVG; no chart background or border; gridlines and axes in --line. Marker
-  labels have a halo in the page colour: no line runs through text.
+  labels sit above all marker lines with a halo in the page colour; colliding labels flip.
 - Axis titles: y = Greek symbol or name (P&L on payoffs), x = S (S_T on payoffs); never
   over a tick label.
 - One control row everywhere: chips, then sliders (min 160px, 32px gap, 2px #D2D2CC).

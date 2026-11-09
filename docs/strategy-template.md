@@ -4,7 +4,7 @@ Every strategy page is rendered by `assets/js/strategy.js` from the content slot
 
 ## 1. Strategy object
 
-All 45 strategies are already listed in `CATALOGUE` (`assets/js/legs.js`, array `GROUPS`: name, direction tag, vol tag). To make one live, add its strategy object to `LIVE`, keyed by its slug:
+All 45 strategies of `CATALOGUE` (`assets/js/legs.js`, array `GROUPS`: name, direction tag, vol tag) are live. A new strategy goes into `GROUPS`, and its strategy object into `LIVE`, keyed by its slug:
 
 ```js
 const LIVE = {
@@ -15,6 +15,8 @@ const LIVE = {
 ```
 
 - `legs`: `type` is `call` or `put`; `side` is `+1` (bought) or `-1` (sold); `qty` is the number of options (2 for the leg sold twice in a 1×2 ratio spread). Several legs may share a strike (a straddle). Write them at the reference strikes (around 100) and maturity `T = 0.25`.
+- `T` may differ between legs (calendars, diagonals): the earliest is the near expiry $T_1$. Write near legs at `T = 0.25` and far legs at `T = 0.5`.
+- `style` (optional, default `'vanilla'`): `'digital'` (with `Q`, the cash paid in the money), `'barrier'` (with `H`; a call is down-and-out with $H < K$, a put up-and-out with $H > K$) or `'asian'` (geometric average over the remaining life; call only). The leg keeps its `type`, so moneyness and tags work as for vanilla legs. Prices and Greeks are the closed forms of `bs.js` (`digitalPrice`, `barrierPrice`, `asianPrice` and their `…Greeks`).
 - `stock` (optional): the number of shares held. A share adds 1 to delta and nothing to the other Greeks; price, payoff, breakevens, max loss and max gain include it.
 - `CATALOGUE` entries expose `strategy`, `{ name, legs, stock? }` (or `null` when not live). Every consumer (strategy page, Greek pages, tiles, catalogue sparkline, tests) uses `entry.strategy` and never rebuilds it from the legs.
 
@@ -56,10 +58,12 @@ Content only: no headings, wrappers or scripts inside the slots.
 - **Header and catalogue:** name and direction/vol tags from `CATALOGUE`; the catalogue card with its payoff sparkline (premium paid at `REF_SPOT = 100`, plotted on 0.5m to 1.5m).
 - **Strategy page:** section numbering, subsection titles, TOC, the plot and its controls, markers for each strike, each breakeven, and the max loss and max gain when they lie inside the plotted range (all from the strategy object), the exposure table's `Sign` column, and the ten Greek tiles with their thumbnails.
 - **Greek pages:** `explore/greek.html?s=<slug>&g=<key>` for all ten Greeks: title, exposure tags, definition chip (links to Basics), closed form with its derivation, chart with controls, navigation. Parameters persist in the URL.
-- **Strike controls:** one slider per distinct strike of the reference legs, defaulting to the reference strikes, range 40 to 200, step 1: `K` for one strike, `K₁` and `K₂` (lower strike, upper strike) for two. Order is kept: moving `K₁` onto or above `K₂` pushes `K₂` to `K₁ + 1`, and the reverse. `withParams(strategy, Ks, T)` gives each leg the value of `Ks` at the index of its reference strike and scales maturities by `T / T₀`. Greek-page URL parameters: `K` (one strike) or `K1`, `K2`, then `sigma`, `r`, `m`. The payoff plot's `S₀` slider is independent of the strikes (default 100).
+- **Strike controls:** one slider per distinct strike of the reference legs (up to four), defaulting to the reference strikes, range 40 to 200, step 1: `K` for one strike; `K₁ … Kₙ` for several, titled `lower strike`, `strike 2`, `strike 3`, `upper strike`. Order is kept: moving a strike onto or past a neighbour pushes the neighbour 1 beyond it. A barrier leg adds an `H` slider (title `barrier`), kept on the knocked-out side of the strike by the same rule, and a dashed `--neg` marker. `withParams(strategy, Ks, T, H)` gives each leg the value of `Ks` at the index of its reference strike, sets barrier levels to `H`, and shifts every maturity by `T − T₀` (`T₀` the earliest reference maturity), so the gap between expiries is kept: the `T` slider and the maturity chips set the near expiry. Greek-page URL parameters: `K` (one strike) or `K1` … `K4`, `H` for a barrier, then `sigma`, `r`, `m`. The payoff plot's `S₀` slider is independent of the strikes (default 100).
+- **Several expiries:** the payoff plot shows the value at the near expiry, `valueAtFirstExpiry` (legs expiring at $T_1$ pay their payoff, later legs are priced at their remaining time, σ and r unchanged), labelled `near expiry`, on an $S_{T_1}$ axis. Breakevens, max loss and max gain are then found numerically (20,001 points on $[0, 4\max K]$, bisection to $10^{-8}$, the values at the strikes included); the same numerical method serves digital legs, whose P&L is a step. With one expiry the exact piecewise-linear method is used. An Asian leg puts the expiry curve on a $G_T$ axis.
 - **Plot centre:** m is the midpoint of the lowest and the highest strike (the strike itself for one strike). Payoff plot on `spotGrid(m, 0.5m)`, Greek charts on `spotGrid(m, 0.4m)`; tiles and the exposure classifier on `spotGrid(m, 0.4m)` at the reference legs (not the slider values).
-- **Marker labels:** strike labels sit at the bottom, left of their line (with several strikes, the highest one's right of it); breakeven labels at the top. Every marker label has a halo in the page colour, so no line runs through text. Where a curve or a max-loss/max-gain line would cross a label, the payoff plot's y-range widens until it clears. The payoff grid includes the strikes, so a peak at a strike (a ratio spread's max gain) is drawn and marked exactly.
+- **Marker labels:** strike labels sit at the bottom, left of their line (with several strikes, the highest one's right of it); breakeven labels at the top. In a row, a label that would run into the next one moves to the left of its line. Labels are drawn above every marker line, with a halo in the page colour, so no line runs through text. Where a curve or a max-loss/max-gain line would cross a label, the payoff plot's y-range widens until it clears. The payoff grid includes the strikes, so a peak at a strike (a ratio spread's max gain) is drawn and marked exactly.
 - **Exposure tags and Sign column:** one classifier (`exposureTags` and `exposureSign` in `legs.js`):
+  0. A Greek identically zero (its largest absolute value over the grid, at both maturities, below $10^{-9}$ times the same Greek's for one long call struck at m, as a synthetic's gamma) is `zero`: a grey outlined tag, Sign `0`, a flat curve on the Greek chart and the tile.
   1. Evaluate the Greek over the plotted spot grid (0.6m to 1.4m) at the reference legs and the default parameters (σ = 20%, r = 4%), for the 3M and 1W maturities.
   2. Split the grid into zones at the strikes.
   3. In each zone, a sign counts if its share of the zone's area under the curve exceeds 1%: `+`, `−`, or `±` if both.
@@ -88,10 +92,16 @@ Content only: no headings, wrappers or scripts inside the slots.
 
 ### Several legs
 
-- Notation (Basics): $K_1 < K_2$, $C(K)$ and $P(K)$, $C_0(K)$ and $P_0(K)$, the net premium $D_0$, $d_{1,2}^{(i)}$ at the strike $K_i$, and $X_C(K)$, $X_P(K)$ for the Greek $X$ of one long call or put at $K$.
+- Notation (Basics): $K_1 < K_2 < \dots < K_n$, $\tau_1 < \tau_2$ for near and far expiries, $d_{1,2}(K, \tau)$, $C(K)$ and $P(K)$, $C_0(K)$ and $P_0(K)$, the net premium $D_0$, $d_{1,2}^{(i)}$ at the strike $K_i$, and $X_C(K)$, $X_P(K)$ for the Greek $X$ of one long call or put at $K$.
 - Price slot: the price, then a second display line `$$d_{1,2}^{(i)} = \dfrac{\ln(S/K_i) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad i = 1, 2.$$`
 - Formula slots: a two-line `aligned` display, line 1 the leg form, line 2 the explicit form, on every page with more than one option leg, including legs on one strike (straddle: $X_C(K) + X_P(K)$, with $d_1$, $d_2$ unindexed). Quantities appear in the leg form: $X_C(K_1) - 2X_C(K_2)$. Second-order Greeks are named in the leg form (`\text{vanna}_C(K_1)`); the subscripts $C$ and $P$ name a leg, so they are allowed. Pages with one option leg (single options, covered call, protective put) stay one line.
 - Price slot with one strike and several legs (straddle): the price, then the single-option pages' $d_{1,2}$ expression as a second display line.
+- **Explicit forms (line 2), by rule**, and checked against the engine (convert to code, evaluate on a grid of S, τ, σ, r; worst relative error below 1e-10):
+  - two legs: the bracket form of the batch-03 pages, legs in the order of the leg form;
+  - three or more legs: every put written through parity as a call, a share and a bond, $P(K) = C(K) - S + Ke^{-r\tau}$, so the form is a weighted sum over the calls, the weight vector written after it, plus the constants: $+1$ to delta for each net share, $+\,rBe^{-r\tau}$ to theta and $-\,\tau Be^{-r\tau}$ to rho for the net bond $B$, e.g. $\Gamma = \dfrac{1}{S\sigma\sqrt{\tau}}\sum_i w_i\,N'\big(d_1^{(i)}\big), \quad (w_1, w_2, w_3) = (1, -2, 1)$;
+  - legs with different expiries: $d_{1,2}(K, \tau)$ written in full, each leg with its own $\sqrt{\tau_i}$ (sums list $(w_i, K_i, \tau_i)$);
+  - the integrands are those of `bs.js` (call: delta $N(d_1)$, theta $-S\sigma N'(d_1)/(2\sqrt\tau) - rKe^{-r\tau}N(d_2)$, …); a formula wider than the formula box is broken in its `aligned` display after a $+$ or $-$, never inside a bracket.
+  - The price slot uses the same rule: the leg form, the explicit form, then the $d$ line.
 
 ```latex
 $$\begin{aligned} \Delta &= \Delta_C(K_1) - \Delta_C(K_2) \\ &= N\big(d_1^{(1)}\big) - N\big(d_1^{(2)}\big) \end{aligned}$$
@@ -107,10 +117,10 @@ $$\begin{aligned} \Delta &= \Delta_C(K_1) - \Delta_C(K_2) \\ &= N\big(d_1^{(1)}\
 
 Add an entry to the current batch's table (`B2`, `B3`, …; each entry runs through `checkStrategy`), at $S = S_0 = 100$, $\tau = 0.25$, $\sigma = 0.2$, $r = 0.04$:
 
-- **Legs:** the strategy object, as in `LIVE` (rows `[type, side, K, qty = 1]`, plus `stock`).
+- **Legs:** the strategy object, as in `LIVE` (rows `[type, side, K, qty = 1, T = 0.25, extra]`, `extra` holding `style`, `Q`, `H`; plus `stock`).
 - **Value and markers:** the value at inception, the breakevens, the max loss and the max gain (`Infinity` when unlimited).
 - **Greeks:** the ten Greeks at $S = 100$ in raw units (per unit of spot, $\sigma$, year, $r$), in `GREEKS` order.
-- **Parity twin** (if any): its legs (and stock) and the bond $B$; checked on the test grid to 1e-12 for the value and all ten Greeks.
+- **Parity twin** (if any): its legs (and stock) and the bond $B$, or `bonds: [[B, dt], …]` for bonds paying at the near expiry plus `dt` (a put calendar's bond pair); checked on the test grid to 1e-12 for the value and all ten Greeks.
 - **Mirror** (if the page is minus another live page, such as a short position or a backspread): `mirror: '<slug>'`, checked on the grid; `mirrorOf` builds such an entry from its counterpart.
 - **Exposure tags:** the expected tags for all ten Greeks, and the Sign cells where zones split.
 - **Formulas:** any new formula in `bs.js` with reference values and finite differences.
