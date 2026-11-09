@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barrier Call · GreekLab</title>
+<meta name="description" content="Barrier Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="barrier-call">
+
+<section data-slot="definition">
+<p>A barrier call is here a down-and-out call: a call struck at $K$ that dies if the spot touches the barrier $H &lt; K$ at any time before expiry ($K = 100$, $H = 90$ on the plots). It costs less than the call because it gives up the paths that dip to $H$ and recover. It suits a bullish view with the conviction that the stock will not fall to $H$.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = (S_T - K)^+\,\mathbf{1}_{\{\min_{t \le T} S_t &gt; H\}}, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<p>For $S &gt; H$, with $\alpha = 2r/\sigma^2$:</p>
+<div class="eq">$$V = C(S) - \Big(\frac{H}{S}\Big)^{\alpha} C\Big(\frac{H^2}{S}\Big),$$</div>
+<p>and $V = 0$ once the barrier has been touched.</p>
+<details class="derivation"><summary>Derivation (reflection)</summary>
+<ol>
+<li>Let $R(S) = (H/S)^{\alpha}\,C(H^2/S)$. The map $S \mapsto H^2/S$ reflects $\ln S$ about $\ln H$, which reverses the drift of $\ln S$; the factor $(H/S)^{\alpha}$ restores it. Direct substitution shows that $R$ solves the Black-Scholes equation $\partial_t V + \tfrac12\sigma^2S^2\partial_{SS}V + rS\partial_SV - rV = 0$, so $V = C - R$ solves it too.</li>
+<li>At the barrier, $H^2/H = H$ and $(H/H)^{\alpha} = 1$, so $V(H) = C(H) - C(H) = 0$: the knock-out condition holds.</li>
+<li>At expiry, for $S_T &gt; H$: $H^2/S_T &lt; H \le K$, so $C(H^2/S_T) = (H^2/S_T - K)^+ = 0$ and $V = (S_T - K)^+$: the payoff holds on the live side.</li>
+<li>The Black-Scholes equation with these boundary and terminal conditions has one solution, so $V$ is the price. $\blacksquare$</li>
+</ol>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the knock-out</summary>
+<div class="eq">$$\text{Max loss} = D_0, \qquad \text{Breakeven} = K + D_0,$$</div>
+<p>and the gain is unlimited if the barrier is never touched. The discount against the call is $R(S)$, the price of the down-and-in call: a down-and-in and a down-and-out call together are a call (in-out parity). With $H = 90$ and the spot at 100 the discount is small, since paths that touch 90 rarely finish above 100 within three months.</p>
+<p><em>Notation for the Greeks.</em> $S^* = H^2/S$, $\lambda = (H/S)^{\alpha}$, $L = \ln(H/S)$, $\alpha' = \partial\alpha/\partial\sigma = -4r/\sigma^3$, $\alpha'' = 12r/\sigma^4$; $C^*$ and $X^*$ are the call's price and Greek $X$ at the spot $S^*$. Then $\partial\lambda/\partial S = -\alpha\lambda/S$, $\partial S^*/\partial S = -S^*/S$, $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $\lambda$ and $S^*$ do not depend on $t$.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You are bullish and confident the stock will not fall to $H$ first; you want a cheaper call.</li>
+<li>Common in structured products and in currency hedging, where the knock-out level is set below a level the client considers unlikely.</li>
+<li>The price of the discount is a path risk: a brief dip to $H$ ends the option, even if the stock recovers.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when the spot rises, more than a call near the barrier."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity over the plotted range."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises over the plotted range."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses value as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_C(S) - \Delta_R, \\ \Delta_R &amp;= -\dfrac{\lambda}{S}\big(\alpha C^* + S^*\Delta^*\big) \end{aligned}$$</div>
+<p>Positive, and above the call's delta near the barrier: a fall toward $H$ brings the knock-out closer, so the option loses value faster than a call. Just above the barrier delta can exceed 1; at the barrier the option dies and delta drops to zero, a jump no hedge can follow.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\Delta = \Delta_C(S) - \Delta_R$, with the call's delta from the <a href="greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page. For $R = \lambda C(S^*)$:</p>
+<p>Differentiate $R = \lambda C(S^*)$ in $S$, with $\partial\lambda/\partial S = -\alpha\lambda/S$ and $\partial S^*/\partial S = -S^*/S$:</p>
+<div class="eq">$$\Delta_R = \frac{\partial \lambda}{\partial S}C^* + \lambda\,\Delta^*\frac{\partial S^*}{\partial S} = -\frac{\alpha\lambda}{S}C^* - \lambda\Delta^*\frac{S^*}{S} = -\frac{\lambda}{S}\big(\alpha C^* + S^*\Delta^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_C(S) - \Gamma_R, \\ \Gamma_R &amp;= \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)C^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] \end{aligned}$$</div>
+<p>Positive over the plotted range, like a call's. Just above the barrier, at long maturities, it turns negative: the knock-out outweighs the call's convexity there.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\Gamma = \Gamma_C(S) - \Gamma_R$, with the call's gamma from the <a href="greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page. For $R = \lambda C(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha C^* + S^*\Delta^*\big)$ in $S$. The first factor gives $\partial(-\lambda/S)/\partial S = \alpha\lambda/S^2 + \lambda/S^2 = (\alpha + 1)\lambda/S^2$; the bracket gives</p>
+<div class="eq">$$\frac{\partial}{\partial S}\big(\alpha C^* + S^*\Delta^*\big) = \big(\alpha\Delta^* + \Delta^* + S^*\Gamma^*\big)\frac{\partial S^*}{\partial S} = -\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] .$$</div>
+<p>So</p>
+<div class="eq">$$\Gamma_R = \frac{(\alpha + 1)\lambda}{S^2}\big(\alpha C^* + S^*\Delta^*\big) + \frac{\lambda}{S}\cdot\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] = \frac{\lambda}{S^2}\big[\alpha(\alpha+1)C^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_C(S) - \nu_R, \\ \nu_R &amp;= \lambda\big(\alpha' L\,C^* + \nu^*\big) \end{aligned}$$</div>
+<p>Positive over the plotted range: more volatility raises the call's upside more than the chance of a knock-out. Just above the barrier the two effects can reverse it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\nu = \nu_C(S) - \nu_R$, with the call's vega from the <a href="greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page. For $R = \lambda C(S^*)$:</p>
+<p>$\lambda = e^{\alpha L}$ depends on $\sigma$ through $\alpha$, so $\partial\lambda/\partial\sigma = \alpha' L\lambda$; $S^*$ does not depend on $\sigma$, and $C(S^*)$ has vega $\nu^*$:</p>
+<div class="eq">$$\nu_R = \frac{\partial \lambda}{\partial \sigma}C^* + \lambda\,\nu^* = \lambda\big(\alpha' L\,C^* + \nu^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_C(S) - \Theta_R, \\ \Theta_R &amp;= \lambda\,\Theta^* \end{aligned}$$</div>
+<p>Negative everywhere: the call's time decay, reduced by the decay of the knock-out discount.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\Theta = \Theta_C(S) - \Theta_R$, with the call's theta from the <a href="greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page. For $R = \lambda C(S^*)$:</p>
+<p>$\lambda$ and $S^*$ do not depend on $t$, so only $C(S^*)$ moves with time:</p>
+<div class="eq">$$\Theta_R = \lambda\,\frac{\partial C^*}{\partial t} = \lambda\,\Theta^* . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_C(S) - \rho_R, \\ \rho_R &amp;= \lambda\Big(\dfrac{2}{\sigma^2}L\,C^* + \rho^*\Big) \end{aligned}$$</div>
+<p>Positive: a higher rate raises the call and pushes the risk-neutral drift away from the barrier.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\rho = \rho_C(S) - \rho_R$, with the call's rho from the <a href="greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page. For $R = \lambda C(S^*)$:</p>
+<p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $C(S^*)$ has rho $\rho^*$:</p>
+<div class="eq">$$\rho_R = \frac{\partial \lambda}{\partial r}C^* + \lambda\,\rho^* = \lambda\Big(\frac{2}{\sigma^2}L\,C^* + \rho^*\Big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_C(S) - \text{vanna}_R, \\ \text{vanna}_R &amp;= -\dfrac{\lambda}{S}\big[\alpha' L(\alpha C^* + S^*\Delta^*) + \alpha' C^* + \alpha\nu^* + S^*\text{vanna}^*\big] \end{aligned}$$</div>
+<p>As for the call: positive below the strike, negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\text{vanna} = \text{vanna}_C(S) - \text{vanna}_R$, with the call's vanna from the <a href="greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page. For $R = \lambda C(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha C^* + S^*\Delta^*\big)$ in $\sigma$: $\partial\lambda/\partial\sigma = \alpha' L\lambda$, and the bracket gives $\alpha' C^* + \alpha\nu^* + S^*\,\text{vanna}^*$:</p>
+<div class="eq">$$\text{vanna}_R = -\frac{1}{S}\Big[\alpha' L\lambda\big(\alpha C^* + S^*\Delta^*\big) + \lambda\big(\alpha' C^* + \alpha\nu^* + S^*\text{vanna}^*\big)\Big] = -\frac{\lambda}{S}\big[\alpha' L(\alpha C^* + S^*\Delta^*) + \alpha' C^* + \alpha\nu^* + S^*\text{vanna}^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_C(S) - \text{volga}_R, \\ \text{volga}_R &amp;= \lambda\big[\alpha'^2L^2C^* + 2\alpha' L\nu^* + \alpha'' L\,C^* + \text{volga}^*\big] \end{aligned}$$</div>
+<p>Positive above the strike; mixed below it, between the barrier and the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\text{volga} = \text{volga}_C(S) - \text{volga}_R$, with the call's volga from the <a href="greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page. For $R = \lambda C(S^*)$:</p>
+<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,C^* + \nu^*\big)$ in $\sigma$, with $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\alpha'/\partial\sigma = \alpha''$ and $\partial C^*/\partial\sigma = \nu^*$:</p>
+<div class="eq">$$\text{volga}_R = \alpha' L\lambda\big(\alpha' L\,C^* + \nu^*\big) + \lambda\big(\alpha'' L\,C^* + \alpha' L\,\nu^* + \text{volga}^*\big) = \lambda\big[\alpha'^2L^2C^* + 2\alpha' L\nu^* + \alpha'' L\,C^* + \text{volga}^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_C(S) - \text{charm}_R, \\ \text{charm}_R &amp;= -\dfrac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) \end{aligned}$$</div>
+<p>As for the call: with no move in the spot, delta drifts down below the strike and up above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\text{charm} = \text{charm}_C(S) - \text{charm}_R$, with the call's charm from the <a href="greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page. For $R = \lambda C(S^*)$:</p>
+<p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha C^* + S^*\Delta^*\big)$ in $t$; $\lambda$, $\alpha$ and $S^*$ do not depend on $t$:</p>
+<div class="eq">$$\text{charm}_R = -\frac{\lambda}{S}\Big(\alpha\frac{\partial C^*}{\partial t} + S^*\frac{\partial \Delta^*}{\partial t}\Big) = -\frac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_C(S) - \text{veta}_R, \\ \text{veta}_R &amp;= \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) \end{aligned}$$</div>
+<p>Negative: the long vega shrinks as expiry approaches.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\text{veta} = \text{veta}_C(S) - \text{veta}_R$, with the call's veta from the <a href="greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page. For $R = \lambda C(S^*)$:</p>
+<p>Differentiate $\nu_R = \lambda\big(\alpha' L\,C^* + \nu^*\big)$ in $t$; only $C^*$ and $\nu^*$ depend on $t$:</p>
+<div class="eq">$$\text{veta}_R = \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_C(S) - \text{speed}_R, \\ \text{speed}_R &amp;= -\dfrac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)C^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] \end{aligned}$$</div>
+<p>As for the call: positive below the strike, negative above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The barrier call is worth $V = C(S) - R(S)$, so $\text{speed} = \text{speed}_C(S) - \text{speed}_R$, with the call's speed from the <a href="greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page. For $R = \lambda C(S^*)$:</p>
+<p>Differentiate $\Gamma_R = \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)C^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big]$ in $S$. The first factor gives $\partial(\lambda/S^2)/\partial S = -(\alpha + 2)\lambda/S^3$; the bracket gives</p>
+<div class="eq">$$-\frac{S^*}{S}\big[(\alpha+1)(\alpha+2)\Delta^* + 2(\alpha+2)S^*\Gamma^* + S^{*2}\text{speed}^*\big] .$$</div>
+<p>Collecting the terms:</p>
+<div class="eq">$$\text{speed}_R = -\frac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)C^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Monitoring.</em> The formula assumes the barrier is watched continuously. With daily fixings, shift the barrier away from the spot by the factor $e^{-0.5826\,\sigma\sqrt{\Delta t}}$ (Broadie, Glasserman and Kou, 1997), $\Delta t$ the time between fixings.</li>
+<li><em>Gap risk at the barrier.</em> Near $H$ the hedge changes fast and a gap through the barrier can leave the hedger long or short the stock with no option behind it.</li>
+<li><em>Rebate.</em> Some barrier options pay a rebate at knock-out; this one pays nothing.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
