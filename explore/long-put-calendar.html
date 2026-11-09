@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Put Calendar · GreekLab</title>
+<meta name="description" content="Long Put Calendar: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="long-put-calendar">
+
+<section data-slot="definition">
+<p>A long put calendar sells a near-dated put and buys a far-dated put with the same strike $K$. You pay $D_0 = P_0(K,\tau_2) - P_0(K,\tau_1)$, and the position behaves like the call calendar: it earns the near put's faster decay while the spot stays near the strike, and is long vega.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$V_{T_1} = P\big(S_{T_1}, K, \tau_2 - \tau_1\big) - (K - S_{T_1})^+, \qquad \text{P\&amp;L}_{T_1} = V_{T_1} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$\begin{aligned} V &amp;= P(K, \tau_2) - P(K, \tau_1) \\ &amp;= -S\Big[N\big(-d_1(K,\tau_2)\big) - N\big(-d_1(K,\tau_1)\big)\Big] + \Big[Ke^{-r\tau_2}N\big(-d_2(K,\tau_2)\big) - Ke^{-r\tau_1}N\big(-d_2(K,\tau_1)\big)\Big], \end{aligned}$$</div>
+<div class="eq">$$d_{1,2}(K, \tau) = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}}, \qquad \tau = \tau_1, \tau_2 .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The position is long one put expiring at $T_2$ and short one put expiring at $T_1$, both struck at $K$, so $V = P(K, \tau_2) - P(K, \tau_1)$. Each put is priced as on the <a href="long-put.html">Long Put</a> page, at its own time to expiry, and the terms in $S$ are grouped. $\blacksquare$</p>
+</details>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>The put calendar is the call calendar plus a bond</summary>
+<p>By put-call parity at each expiry, $P(K,\tau) = C(K,\tau) - S + Ke^{-r\tau}$, so</p>
+<div class="eq">$$P(K,\tau_2) - P(K,\tau_1) = C(K,\tau_2) - C(K,\tau_1) + K\big(e^{-r\tau_2} - e^{-r\tau_1}\big) .$$</div>
+<p>The put calendar is the call calendar plus a short position in a bond that pays $K$ at $\tau_1$ and is repaid at $\tau_2$: the same Greeks except theta and rho. Far below the strike, at the near expiry, the near put pays $K - S$ while the far put is worth about $Ke^{-r(\tau_2 - \tau_1)} - S$, so the European put calendar is worth $-K\big(1 - e^{-r(\tau_2 - \tau_1)}\big) &lt; 0$: its maximum loss exceeds the debit. With American puts the far put would be exercised instead.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>Same view as the call calendar: the spot stays near the strike, implied volatility rises, or the term structure normalizes.</li>
+<li>Puts are preferred below the spot, where they are the out-of-the-money options; calls above it.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-1,\\,1)$",
+    "effect": "Small: long below the strike, short above it."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity near the strike, long far from it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time near the strike, loses far from it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-K\\tau_2 e^{-r\\tau_2},\\,0)$",
+    "effect": "Loses when rates rise; small."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= \Delta_P(K, \tau_2) - \Delta_P(K, \tau_1) \\ &amp;= N\big(d_1(K,\tau_2)\big) - N\big(d_1(K,\tau_1)\big) \end{aligned}$$</div>
+<p>Identical to the long call calendar's: small: positive below the strike, negative above it, since the near call sold has the steeper delta around $K$. The position wants the spot to stay at the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\Delta = \Delta_P(K, \tau_2) - \Delta_P(K, \tau_1) = N\big(d_1(K,\tau_2)\big) - N\big(d_1(K,\tau_1)\big)$. The put's delta is derived on the <a href="greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no delta, so the delta is the <a href="greek.html?s=long-call-calendar&amp;g=delta">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= \Gamma_P(K, \tau_2) - \Gamma_P(K, \tau_1) \\ &amp;= \dfrac{1}{S\sigma}\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K,\tau_1)\big)}{\sqrt{\tau_1}}\Big] \end{aligned}$$</div>
+<p>Identical to the long call calendar's: negative near the strike, where the near call sold has more gamma than the far call bought; positive far from it. Delta-hedged, the position loses on large moves near $K$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\Gamma = \Gamma_P(K, \tau_2) - \Gamma_P(K, \tau_1) = \dfrac{1}{S\sigma}\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K,\tau_1)\big)}{\sqrt{\tau_1}}\Big]$. The put's gamma is derived on the <a href="greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no gamma, so the gamma is the <a href="greek.html?s=long-call-calendar&amp;g=gamma">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= \nu_P(K, \tau_2) - \nu_P(K, \tau_1) \\ &amp;= S\Big[\sqrt{\tau_2}\,N'\big(d_1(K,\tau_2)\big) - \sqrt{\tau_1}\,N'\big(d_1(K,\tau_1)\big)\Big] \end{aligned}$$</div>
+<p>Identical to the long call calendar's: positive everywhere: the far call carries more vega than the near one ($\sqrt{\tau_2}$ against $\sqrt{\tau_1}$ at the money). The calendar is the standard long-vega, short-gamma position.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\nu = \nu_P(K, \tau_2) - \nu_P(K, \tau_1) = S\Big[\sqrt{\tau_2}\,N'\big(d_1(K,\tau_2)\big) - \sqrt{\tau_1}\,N'\big(d_1(K,\tau_1)\big)\Big]$. The put's vega is derived on the <a href="greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no vega, so the vega is the <a href="greek.html?s=long-call-calendar&amp;g=vega">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= \Theta_P(K, \tau_2) - \Theta_P(K, \tau_1) \\ &amp;= -\dfrac{S\sigma}{2}\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K,\tau_1)\big)}{\sqrt{\tau_1}}\Big] + r\Big[Ke^{-r\tau_2}N\big(-d_2(K,\tau_2)\big) - Ke^{-r\tau_1}N\big(-d_2(K,\tau_1)\big)\Big] \end{aligned}$$</div>
+<p>The call calendar's theta plus $rK\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, slightly smaller: positive near the strike, negative far from it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\Theta = \Theta_P(K, \tau_2) - \Theta_P(K, \tau_1) = -\dfrac{S\sigma}{2}\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)}{\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K,\tau_1)\big)}{\sqrt{\tau_1}}\Big] + r\Big[Ke^{-r\tau_2}N\big(-d_2(K,\tau_2)\big) - Ke^{-r\tau_1}N\big(-d_2(K,\tau_1)\big)\Big]$. The put's theta is derived on the <a href="greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page. Calendar time moves both expiries together, $\partial\tau_1/\partial t = \partial\tau_2/\partial t = -1$, so theta is the far put's theta minus the near put's.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, so $\Theta$ adds $rK\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$ to the <a href="greek.html?s=long-call-calendar&amp;g=theta">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= \rho_P(K, \tau_2) - \rho_P(K, \tau_1) \\ &amp;= -\Big[K\tau_2e^{-r\tau_2}N\big(-d_2(K,\tau_2)\big) - K\tau_1e^{-r\tau_1}N\big(-d_2(K,\tau_1)\big)\Big] \end{aligned}$$</div>
+<p>Negative and small: the far put's rho is more negative than the near put's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\rho = \rho_P(K, \tau_2) - \rho_P(K, \tau_1) = -\Big[K\tau_2e^{-r\tau_2}N\big(-d_2(K,\tau_2)\big) - K\tau_1e^{-r\tau_1}N\big(-d_2(K,\tau_1)\big)\Big]$. The put's rho is derived on the <a href="greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, so $\rho$ adds $-K\big(\tau_2e^{-r\tau_2} - \tau_1e^{-r\tau_1}\big)$ to the <a href="greek.html?s=long-call-calendar&amp;g=rho">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= \text{vanna}_P(K, \tau_2) - \text{vanna}_P(K, \tau_1) \\ &amp;= -\dfrac{1}{\sigma}\Big[N'\big(d_1(K,\tau_2)\big)\,d_2(K,\tau_2) - N'\big(d_1(K,\tau_1)\big)\,d_2(K,\tau_1)\Big] \end{aligned}$$</div>
+<p>Identical to the long call calendar's: negative near and above the strike, positive far below it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\text{vanna} = \text{vanna}_P(K, \tau_2) - \text{vanna}_P(K, \tau_1) = -\dfrac{1}{\sigma}\Big[N'\big(d_1(K,\tau_2)\big)\,d_2(K,\tau_2) - N'\big(d_1(K,\tau_1)\big)\,d_2(K,\tau_1)\Big]$. The put's vanna is derived on the <a href="greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no vanna, so the vanna is the <a href="greek.html?s=long-call-calendar&amp;g=vanna">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= \text{volga}_P(K, \tau_2) - \text{volga}_P(K, \tau_1) \\ &amp;= \dfrac{S}{\sigma}\Big[\sqrt{\tau_2}\,N'\big(d_1(K,\tau_2)\big)\,d_1(K,\tau_2)d_2(K,\tau_2) - \sqrt{\tau_1}\,N'\big(d_1(K,\tau_1)\big)\,d_1(K,\tau_1)d_2(K,\tau_1)\Big] \end{aligned}$$</div>
+<p>Identical to the long call calendar's: negative just below the strike, positive above it and far below it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\text{volga} = \text{volga}_P(K, \tau_2) - \text{volga}_P(K, \tau_1) = \dfrac{S}{\sigma}\Big[\sqrt{\tau_2}\,N'\big(d_1(K,\tau_2)\big)\,d_1(K,\tau_2)d_2(K,\tau_2) - \sqrt{\tau_1}\,N'\big(d_1(K,\tau_1)\big)\,d_1(K,\tau_1)d_2(K,\tau_1)\Big]$. The put's volga is derived on the <a href="greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no volga, so the volga is the <a href="greek.html?s=long-call-calendar&amp;g=volga">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= \text{charm}_P(K, \tau_2) - \text{charm}_P(K, \tau_1) \\ &amp;= -\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)\big(2r\tau_2 - d_2(K,\tau_2)\sigma\sqrt{\tau_2}\big)}{2\tau_2\,\sigma\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K,\tau_1)\big)\big(2r\tau_1 - d_2(K,\tau_1)\sigma\sqrt{\tau_1}\big)}{2\tau_1\,\sigma\sqrt{\tau_1}}\Big] \end{aligned}$$</div>
+<p>Identical to the long call calendar's: how the hedge drifts overnight with no move in the spot: delta rises just below the strike and falls just above it, as the near call's delta sharpens into a step at $K$.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\text{charm} = \text{charm}_P(K, \tau_2) - \text{charm}_P(K, \tau_1) = -\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)\big(2r\tau_2 - d_2(K,\tau_2)\sigma\sqrt{\tau_2}\big)}{2\tau_2\,\sigma\sqrt{\tau_2}} - \dfrac{N'\big(d_1(K,\tau_1)\big)\big(2r\tau_1 - d_2(K,\tau_1)\sigma\sqrt{\tau_1}\big)}{2\tau_1\,\sigma\sqrt{\tau_1}}\Big]$. The put's charm is derived on the <a href="greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no charm, so the charm is the <a href="greek.html?s=long-call-calendar&amp;g=charm">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= \text{veta}_P(K, \tau_2) - \text{veta}_P(K, \tau_1) \\ &amp;= S\Big[N'\big(d_1(K,\tau_2)\big)\Big(\dfrac{r\,d_1(K,\tau_2)}{\sigma} - \dfrac{1 + d_1(K,\tau_2)d_2(K,\tau_2)}{2\sqrt{\tau_2}}\Big) - N'\big(d_1(K,\tau_1)\big)\Big(\dfrac{r\,d_1(K,\tau_1)}{\sigma} - \dfrac{1 + d_1(K,\tau_1)d_2(K,\tau_1)}{2\sqrt{\tau_1}}\Big)\Big] \end{aligned}$$</div>
+<p>Identical to the long call calendar's: positive near the strike, negative far from it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\text{veta} = \text{veta}_P(K, \tau_2) - \text{veta}_P(K, \tau_1) = S\Big[N'\big(d_1(K,\tau_2)\big)\Big(\dfrac{r\,d_1(K,\tau_2)}{\sigma} - \dfrac{1 + d_1(K,\tau_2)d_2(K,\tau_2)}{2\sqrt{\tau_2}}\Big) - N'\big(d_1(K,\tau_1)\big)\Big(\dfrac{r\,d_1(K,\tau_1)}{\sigma} - \dfrac{1 + d_1(K,\tau_1)d_2(K,\tau_1)}{2\sqrt{\tau_1}}\Big)\Big]$. The put's veta is derived on the <a href="greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no veta, so the veta is the <a href="greek.html?s=long-call-calendar&amp;g=veta">long call calendar's</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= \text{speed}_P(K, \tau_2) - \text{speed}_P(K, \tau_1) \\ &amp;= -\dfrac{1}{S^2\sigma}\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)}{\sqrt{\tau_2}}\Big(1 + \dfrac{d_1(K,\tau_2)}{\sigma\sqrt{\tau_2}}\Big) - \dfrac{N'\big(d_1(K,\tau_1)\big)}{\sqrt{\tau_1}}\Big(1 + \dfrac{d_1(K,\tau_1)}{\sigma\sqrt{\tau_1}}\Big)\Big] \end{aligned}$$</div>
+<p>Identical to the long call calendar's: negative just below the strike, positive just above it: gamma falls into its trough at $K$, where the near call dominates, and recovers above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The long put calendar is worth $V = P(K, \tau_2) - P(K, \tau_1)$. Greeks add across legs, each evaluated at its own time to expiry: $\text{speed} = \text{speed}_P(K, \tau_2) - \text{speed}_P(K, \tau_1) = -\dfrac{1}{S^2\sigma}\Big[\dfrac{N'\big(d_1(K,\tau_2)\big)}{\sqrt{\tau_2}}\Big(1 + \dfrac{d_1(K,\tau_2)}{\sigma\sqrt{\tau_2}}\Big) - \dfrac{N'\big(d_1(K,\tau_1)\big)}{\sqrt{\tau_1}}\Big(1 + \dfrac{d_1(K,\tau_1)}{\sigma\sqrt{\tau_1}}\Big)\Big]$. The put's speed is derived on the <a href="greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page.</p>
+<p><em>Check.</em> By parity, $V$ is the long call calendar plus a bond pair worth $K\big(e^{-r\tau_2} - e^{-r\tau_1}\big)$, which has no speed, so the speed is the <a href="greek.html?s=long-call-calendar&amp;g=speed">long call calendar's</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Flat volatility.</em> This page prices both expiries at one volatility. In markets each expiry has its own implied volatility, and a calendar is above all a trade on the gap between them, which a single $\sigma$ cannot show.</li>
+<li><em>European puts deep in the money.</em> The position can be worth less than zero at the near expiry, as shown above; listed American puts avoid this through early exercise.</li>
+<li><em>Early assignment.</em> The near put sold can be assigned early when deep in the money.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
