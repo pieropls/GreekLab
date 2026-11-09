@@ -65,8 +65,6 @@ assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
-docs/batch-*.md            current batch specs from the team
-docs/history/              build brief, fixes 01 to 08 and past batch specs: how the pages were built
 docs/screenshots/<batch>/  visual checks per batch, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents
 ```

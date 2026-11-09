@@ -342,7 +342,7 @@ section('readout headers: name + readoutUnit', () => {
   }
 });
 
-// 9d. Batch 01: Short Call, Long Put, Short Put (docs/history/batch-01-single-options.md, C.1).
+// 9d. Batch 01: Short Call, Long Put, Short Put (../greeklab-specs/history/batch-01-single-options.md, C.1).
 section('batch 01: put reference values, short positions, markers, exposure tags', () => {
   // Put reference values at S = K = 100, tau = 0.25, sigma = 0.2, r = 0.04 (rel 1e-4).
   const relNear = (name, got, want) => check(name, Math.abs(got - want) <= 1e-4 * Math.abs(want), `got ${got}, want ${want}`);
@@ -453,7 +453,7 @@ section('batch 02 engine: stock legs, withParams per strike, centre, markers wit
   check('protective put max gain unlimited', pp.gain === Infinity);
 });
 
-// 9f. Batch 02 strategies (docs/batch-02-options-with-stock-and-verticals.md, Part D), at
+// 9f. Batch 02 strategies (../greeklab-specs/history/batch-02-options-with-stock-and-verticals.md, Part D), at
 // S = S0 = 100, tau = 0.25, sigma = 0.2, r = 0.04 and the legs of C.0: value at inception,
 // breakevens, max loss and max gain (D.1), Greeks in raw units (D.2, GREEKS order), parity
 // twins (D.3) and exposure tags (D.4).
@@ -622,7 +622,7 @@ section('batch 02 strategies: legs, value, markers, Greeks, parity twins, exposu
   for (const [slug, w] of Object.entries(B2)) checkStrategy(slug, w);
 });
 
-// 9g. Batch 03 strategies (docs/batch-03-ratios-straddles-strangles.md, Part D), same checks.
+// 9g. Batch 03 strategies (../greeklab-specs/history/batch-03-ratios-straddles-strangles.md, Part D), same checks.
 // Backspreads and short positions: D.2 is minus their counterpart's row, D.4 their tags with
 // long and short swapped (zones unchanged), and D.3 checks them as mirrors.
 const swapTags = (tags) => Object.fromEntries(Object.entries(tags).map(([k, t]) =>

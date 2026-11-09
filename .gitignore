@@ -1,3 +1,9 @@
 .DS_Store
 node_modules/
 __pycache__/
+
+# Agent instructions live outside the repo (../greeklab-specs)
+docs/batch-*
+docs/fix-*
+*.DONE
+*.BLOCKED

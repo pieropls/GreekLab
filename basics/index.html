@@ -61,10 +61,15 @@
 <tr><td>$(x)^+ = \max(x, 0)$</td><td>positive part</td></tr>
 <tr><td>$D_0$</td><td>net premium of a position with several options: paid by its buyer, received by its seller</td></tr>
 <tr><td>$S_0$</td><td>spot price at purchase</td></tr>
-<tr><td>$K_1 &lt; K_2$</td><td>strikes of a strategy with two strikes, lowest first</td></tr>
+<tr><td>$K_1 &lt; K_2 &lt; \dots &lt; K_n$</td><td>strikes of a strategy, lowest first</td></tr>
 <tr><td>$C(K)$, $P(K)$</td><td>call and put prices at strike $K$</td></tr>
 <tr><td>$d_{1,2}^{(i)}$</td><td>$d_1$ and $d_2$ evaluated at the strike $K_i$</td></tr>
 <tr><td>$X_C(K)$, $X_P(K)$</td><td>the Greek $X$ of one long call or one long put at strike $K$, e.g. $\Delta_C(K_1)$</td></tr>
+<tr><td>$\tau_1 &lt; \tau_2$</td><td>times to the near and the far expiry, for legs that expire on different dates</td></tr>
+<tr><td>$d_{1,2}(K, \tau)$</td><td>$d_1$ and $d_2$ at the strike $K$ and the time to expiry $\tau$</td></tr>
+<tr><td>$Q$</td><td>cash paid by a digital option</td></tr>
+<tr><td>$H$</td><td>barrier level</td></tr>
+<tr><td>$G_T$</td><td>geometric average of the spot over the life of an Asian option</td></tr>
 </tbody></table></div>
 </section>
 <section id="moneyness">
@@ -121,6 +126,7 @@
 <h2><span class="n">05</span>The Greeks</h2>
 <p>A Greek is a partial derivative of the value $V$ of a position with respect to one input, all others held fixed. It tells you how the value changes when that input moves. The Greeks of a strategy are the sum of the Greeks of its legs.</p>
 <p>A share of the underlying has delta 1 and every other Greek 0: its value $S$ does not depend on $\sigma$, $t$ or $r$, and it is linear in $S$. A zero-coupon bond paying $B$ at expiry is worth $Be^{-r\tau}$: its only Greeks are theta, $rBe^{-r\tau}$, and rho, $-\tau Be^{-r\tau}$.</p>
+<p>A long call and a short put on the same strike and expiry are worth $S - Ke^{-r\tau}$ (put-call parity): a share bought forward. Its delta is 1, its theta $-rKe^{-r\tau}$, its rho $K\tau e^{-r\tau}$, and every other Greek is zero.</p>
 <h3>Map of the Greeks</h3>
 <p>Each cell is the derivative of the row quantity with respect to the column variable. Darker cells are lower-order Greeks.</p>
 <div class="map-frame">
