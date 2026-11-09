@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Call · GreekLab</title>
+<meta name="description" content="Digital Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="digital-call">
+
+<section data-slot="definition">
+<p>A digital call, or cash-or-nothing call, pays a fixed amount $Q$ at expiry if the underlying ends above the strike $K$, and nothing otherwise ($Q = 10$ on the plots). You pay $D_0 = Qe^{-r\tau}N(d_2)$: the discounted payout times the risk-neutral probability of finishing in the money.</p>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = Q\,\mathbf{1}_{\{S_T &gt; K\}}, \qquad \text{P\&amp;L}_T = Q\,\mathbf{1}_{\{S_T &gt; K\}} - D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = Qe^{-r\tau}N(d_2), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}} .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The price is the discounted risk-neutral expectation of the payoff: $V = e^{-r\tau}\,\mathbb{E}^{\mathbb{Q}}\big[Q\mathbf{1}_{\{S_T &gt; K\}}\big] = Qe^{-r\tau}\,\mathbb{Q}(S_T &gt; K)$. Under $\mathbb{Q}$, $\ln S_T = \ln S + (r - \tfrac12\sigma^2)\tau + \sigma\sqrt{\tau}Z$ with $Z$ standard normal, so $S_T &gt; K \iff Z &gt; -d_2$, which has probability $N(d_2)$. $\blacksquare$</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the call spread</summary>
+<div class="eq">$$\text{Max loss} = D_0 \;(S_T \le K), \qquad \text{Max gain} = Q - D_0 \;(S_T &gt; K), \qquad \text{Breakeven} = K,$$</div>
+<p>where the payoff jumps. A digital is the limit of a call spread: $(Q/h)\big[C(K - h) - C(K)\big] \to -Q\,\partial C/\partial K = Qe^{-r\tau}N(d_2)$ as $h \to 0$. Desks price and hedge it as a tight call spread. With a skew, $\partial C/\partial K$ includes the slope of implied volatility in the strike: on equities, where implied volatility falls with the strike, the digital call is worth more than $Qe^{-r\tau}N(d_2)$.</p>
+<p><em>Notation for the Greeks.</em> $D = Qe^{-r\tau}$, and $\partial d_2/\partial S = 1/(S\sigma\sqrt\tau)$, $\partial d_2/\partial\sigma = -d_1/\sigma$, $\partial d_2/\partial t = -(2r\tau - d_1\sigma\sqrt\tau)/(2\tau\sigma\sqrt\tau)$, $\partial d_2/\partial r = \sqrt\tau/\sigma$, $N''(x) = -xN'(x)$.</p>
+</details>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You want a fixed payout if the underlying ends above a level, and nothing more: a pure bet on direction at expiry, with a known maximum gain and loss.</li>
+<li>Digitals are the building blocks of structured products: autocallables, range accruals and binary coupons are sums of digitals.</li>
+<li>The price reads as a probability: $D_0 / (Qe^{-r\tau})$ is the risk-neutral probability of finishing above $K$.</li>
+</ul>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Positive, concentrated near the strike; unbounded close to expiry."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity below the strike, short above it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains from rising volatility below the strike, loses above it."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses value with time below the strike, gains above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-Q\\tau e^{-r\\tau},\\,+\\infty)$",
+    "effect": "Mostly positive; negative deep in the money."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = \dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Positive, a bump centred near the strike. As expiry approaches the bump narrows and grows without bound at the strike: a digital close to expiry and at the money cannot be hedged in practice, the main risk of the product.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V = Qe^{-r\tau}N(d_2)$ in $S$; only $d_2$ depends on $S$, with $\partial d_2/\partial S = 1/(S\sigma\sqrt{\tau})$:</p>
+<div class="eq">$$\Delta = Qe^{-r\tau}N'(d_2)\,\frac{\partial d_2}{\partial S} = \frac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}} . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{S^2\sigma^2\tau}$$</div>
+<p>Positive below the strike, negative above it: the digital is a call spread of zero width, long convexity where the payout is still to be won, short where it is to be kept.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $\Delta = \dfrac{D\,N'(d_2)}{S\sigma\sqrt{\tau}}$ in $S$, with $D = Qe^{-r\tau}$: both $N'(d_2)$ and $1/S$ depend on $S$.</p>
+<div class="eq">$$\Gamma = \frac{D}{\sigma\sqrt{\tau}}\left[\frac{N''(d_2)}{S}\,\frac{\partial d_2}{\partial S} - \frac{N'(d_2)}{S^2}\right] .$$</div>
+<p>With $N''(d_2) = -d_2N'(d_2)$ and $\partial d_2/\partial S = 1/(S\sigma\sqrt{\tau})$:</p>
+<div class="eq">$$\Gamma = -\frac{D\,N'(d_2)}{S^2\sigma\sqrt{\tau}}\left[\frac{d_2}{\sigma\sqrt{\tau}} + 1\right] = -\frac{D\,N'(d_2)}{S^2\sigma\sqrt{\tau}}\cdot\frac{d_2 + \sigma\sqrt{\tau}}{\sigma\sqrt{\tau}} .$$</div>
+<p>Since $d_2 + \sigma\sqrt{\tau} = d_1$:</p>
+<div class="eq">$$\Gamma = -\frac{Qe^{-r\tau}N'(d_2)\,d_1}{S^2\sigma^2\tau} . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -\dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{\sigma}$$</div>
+<p>Positive below the strike, where more volatility raises the chance of finishing above it; negative above the strike, where it raises the chance of falling back below.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Only $d_2$ depends on $\sigma$, with $\partial d_2/\partial \sigma = -d_1/\sigma$:</p>
+<div class="eq">$$\nu = Qe^{-r\tau}N'(d_2)\,\frac{\partial d_2}{\partial \sigma} = -\frac{Qe^{-r\tau}N'(d_2)\,d_1}{\sigma} . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = rQe^{-r\tau}N(d_2) - Qe^{-r\tau}N'(d_2)\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}$$</div>
+<p>Negative below the strike, where time running out lowers the chance of reaching it; positive above it, where the payout becomes more certain.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Both the discount factor and $d_2$ depend on $t$. Since $\tau = T - t$, $\partial e^{-r\tau}/\partial t = re^{-r\tau}$, and $\partial d_2/\partial t = -(2r\tau - d_1\sigma\sqrt{\tau})/(2\tau\sigma\sqrt{\tau})$:</p>
+<div class="eq">$$\Theta = rQe^{-r\tau}N(d_2) + Qe^{-r\tau}N'(d_2)\,\frac{\partial d_2}{\partial t} = rQe^{-r\tau}N(d_2) - Qe^{-r\tau}N'(d_2)\frac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}} . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -\tau Qe^{-r\tau}N(d_2) + \dfrac{Qe^{-r\tau}N'(d_2)\sqrt{\tau}}{\sigma}$$</div>
+<p>Positive over most of the range: a higher rate lifts the forward and the chance of finishing above the strike. Deep in the money the payout is almost certain and only discounting remains, so rho turns negative.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Both the discount factor and $d_2$ depend on $r$: $\partial e^{-r\tau}/\partial r = -\tau e^{-r\tau}$ and $\partial d_2/\partial r = \sqrt{\tau}/\sigma$:</p>
+<div class="eq">$$\rho = -\tau Qe^{-r\tau}N(d_2) + Qe^{-r\tau}N'(d_2)\,\frac{\partial d_2}{\partial r} = -\tau Qe^{-r\tau}N(d_2) + \frac{Qe^{-r\tau}N'(d_2)\sqrt{\tau}}{\sigma} . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = \dfrac{Qe^{-r\tau}N'(d_2)\,(d_1d_2 - 1)}{S\sigma^2\sqrt{\tau}}$$</div>
+<p>Negative around the strike, positive far from it on both sides.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $\Delta = \dfrac{D\,N'(d_2)}{S\sigma\sqrt{\tau}}$ in $\sigma$: both $N'(d_2)$ and $1/\sigma$ depend on $\sigma$.</p>
+<div class="eq">$$\text{vanna} = \frac{D}{S\sqrt{\tau}}\left[\frac{N''(d_2)}{\sigma}\,\frac{\partial d_2}{\partial \sigma} - \frac{N'(d_2)}{\sigma^2}\right] .$$</div>
+<p>With $N''(d_2)\,\partial d_2/\partial\sigma = (-d_2N'(d_2))(-d_1/\sigma) = d_1d_2N'(d_2)/\sigma$:</p>
+<div class="eq">$$\text{vanna} = \frac{D\,N'(d_2)}{S\sqrt{\tau}}\cdot\frac{d_1d_2 - 1}{\sigma^2} = \frac{Qe^{-r\tau}N'(d_2)\,(d_1d_2 - 1)}{S\sigma^2\sqrt{\tau}} . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = \dfrac{Qe^{-r\tau}N'(d_2)\,(d_1 + d_2 - d_1^2d_2)}{\sigma^2}$$</div>
+<p>Positive just above the strike and far below it, negative far above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $\nu = -D\,N'(d_2)\,d_1/\sigma$ in $\sigma$, using $\partial d_2/\partial\sigma = -d_1/\sigma$ and $\partial d_1/\partial\sigma = -d_2/\sigma$:</p>
+<div class="eq">$$\text{volga} = -D\left[N''(d_2)\frac{\partial d_2}{\partial \sigma}\frac{d_1}{\sigma} + \frac{N'(d_2)}{\sigma}\frac{\partial d_1}{\partial \sigma} - \frac{N'(d_2)\,d_1}{\sigma^2}\right] = -\frac{D\,N'(d_2)}{\sigma^2}\left[d_1^2d_2 - d_2 - d_1\right] .$$</div>
+<p>Hence</p>
+<div class="eq">$$\text{volga} = \frac{Qe^{-r\tau}N'(d_2)\,(d_1 + d_2 - d_1^2d_2)}{\sigma^2} . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = \dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}\left(r + \dfrac{1}{2\tau} + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\right)$$</div>
+<p>Positive around the strike: with no move in the spot, delta grows as the bump narrows. Negative far from the strike.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $\Delta = \dfrac{D\,N'(d_2)}{S\sigma\sqrt{\tau}}$ in $t$. Three factors depend on $t$: $\partial D/\partial t = rD$; $\partial N'(d_2)/\partial t = -d_2N'(d_2)\,\partial d_2/\partial t$; and $\partial \tau^{-1/2}/\partial t = \tfrac{1}{2\tau}\,\tau^{-1/2}$. So</p>
+<div class="eq">$$\text{charm} = \Delta\left(r - d_2\frac{\partial d_2}{\partial t} + \frac{1}{2\tau}\right) .$$</div>
+<p>With $\partial d_2/\partial t = -(2r\tau - d_1\sigma\sqrt{\tau})/(2\tau\sigma\sqrt{\tau})$:</p>
+<div class="eq">$$\text{charm} = \frac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}\left(r + \frac{1}{2\tau} + d_2\,\frac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\right) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = \dfrac{Qe^{-r\tau}N'(d_2)}{\sigma}\left(\dfrac{2r\tau - d_2\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}} - d_1\Big(r + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\Big)\right)$$</div>
+<p>Negative far below the strike, positive just below it and far above it.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $\nu = -D\,N'(d_2)\,d_1/\sigma$ in $t$, with $\partial D/\partial t = rD$:</p>
+<div class="eq">$$\text{veta} = -\frac{D}{\sigma}\left[r\,N'(d_2)\,d_1 - d_2N'(d_2)\frac{\partial d_2}{\partial t}\,d_1 + N'(d_2)\frac{\partial d_1}{\partial t}\right] = -\frac{D\,N'(d_2)}{\sigma}\left[r\,d_1 - d_1d_2\frac{\partial d_2}{\partial t} + \frac{\partial d_1}{\partial t}\right] .$$</div>
+<p>With $\partial d_1/\partial t = -(2r\tau - d_2\sigma\sqrt{\tau})/(2\tau\sigma\sqrt{\tau})$ and $\partial d_2/\partial t = -(2r\tau - d_1\sigma\sqrt{\tau})/(2\tau\sigma\sqrt{\tau})$:</p>
+<div class="eq">$$\text{veta} = \frac{Qe^{-r\tau}N'(d_2)}{\sigma}\left(\frac{2r\tau - d_2\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}} - d_1\Big(r + d_2\,\frac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\Big)\right) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = \dfrac{Qe^{-r\tau}N'(d_2)}{S^3\sigma^2\tau}\left(2d_1 + \dfrac{d_1d_2 - 1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Negative around the strike, positive far from it on both sides.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $\Gamma = -\dfrac{D\,N'(d_2)\,d_1}{S^2\sigma^2\tau}$ in $S$, with $\partial d_1/\partial S = \partial d_2/\partial S = 1/(S\sigma\sqrt{\tau})$:</p>
+<div class="eq">$$\text{speed} = -\frac{D}{\sigma^2\tau}\left[\frac{N''(d_2)\,d_1}{S^2}\frac{\partial d_2}{\partial S} + \frac{N'(d_2)}{S^2}\frac{\partial d_1}{\partial S} - \frac{2N'(d_2)\,d_1}{S^3}\right] = -\frac{D\,N'(d_2)}{S^3\sigma^2\tau}\left[\frac{1 - d_1d_2}{\sigma\sqrt{\tau}} - 2d_1\right] .$$</div>
+<p>Hence</p>
+<div class="eq">$$\text{speed} = \frac{Qe^{-r\tau}N'(d_2)}{S^3\sigma^2\tau}\left(2d_1 + \frac{d_1d_2 - 1}{\sigma\sqrt{\tau}}\right) . \qquad\blacksquare$$</div>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Pin risk.</em> Close to expiry with the spot near the strike, a small move switches the payout between 0 and $Q$, and the hedge (a delta that can be huge) cannot follow. Desks overhedge with a call spread slightly in or out of the money.</li>
+<li><em>Skew.</em> The fair price depends on the slope of the smile at the strike, not only on its level.</li>
+<li><em>Asset-or-nothing.</em> The other digital pays the share instead of cash, $S\mathbf{1}_{\{S_T &gt; K\}}$, worth $SN(d_1)$; a vanilla call is an asset-or-nothing call minus $K$ cash-or-nothing calls.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>
