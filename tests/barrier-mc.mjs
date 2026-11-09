@@ -1,4 +1,4 @@
-// Independent check of the barrier closed forms (batch 05, A1): a Monte Carlo with the
+// Independent check of the barrier closed forms (batch 05, A1 and B3): a Monte Carlo with the
 // Brownian-bridge survival probability, exact for continuous monitoring under geometric
 // Brownian motion. Not part of the main suite: run once with `node tests/barrier-mc.mjs`.
 //
@@ -7,12 +7,11 @@
 // A knock-out pays the payoff times the product of these probabilities (0 once a step is
 // beyond H); a knock-in pays the payoff times one minus it. 300,000 paths, seeded, the same
 // normals for every product and spot. Each closed form must lie within 3 standard errors.
-import { price, barrierPrice } from '../assets/js/bs.js';
+import { barrierPrice } from '../assets/js/bs.js';
 
 const N = 300000;
 const STEPS = 50;
 const S0S = [95, 100, 105];
-const K = 100;
 const tau = 0.25;
 const sigma = 0.2;
 const r = 0.04;
@@ -51,34 +50,14 @@ function normals(seed) {
   };
 }
 
-// The eight barriers of C3: [name, type, barrier level, knock].
-const PRODUCTS = [
-  ['down-and-out call', 'call', DOWN, 'out'],
-  ['down-and-in call', 'call', DOWN, 'in'],
-  ['up-and-out call', 'call', UP, 'out'],
-  ['up-and-in call', 'call', UP, 'in'],
-  ['down-and-out put', 'put', DOWN, 'out'],
-  ['down-and-in put', 'put', DOWN, 'in'],
-  ['up-and-out put', 'put', UP, 'out'],
-  ['up-and-in put', 'put', UP, 'in'],
-];
-
-// Closed forms. The engine prices the down-and-out call and the up-and-out put; the other
-// two knock-outs use the reference values of the spec (D.1) until the eight-barrier engine
-// exists, and every knock-in is the vanilla minus its knock-out (in-out parity).
-const SPEC_OUT = {
-  'up-and-out call': { 95: 0.5892, 100: 0.65972, 105: 0.43166 },
-  'down-and-out put': { 95: 0.60425, 100: 0.79512, 105: 0.6431 },
-};
-function knockOut(type, H, S) {
-  if (type === 'call' && H === DOWN) return barrierPrice('call', S, K, H, tau, sigma, r);
-  if (type === 'put' && H === UP) return barrierPrice('put', S, K, H, tau, sigma, r);
-  return SPEC_OUT[type === 'call' ? 'up-and-out call' : 'down-and-out put'][S];
+// The 16 cases of B3 (8 types, barrier below or above the strike): down barrier 90 with
+// K = 100 (H < K) or 80 (H > K), up barrier 110 with K = 100 (H > K) or 120 (H < K). The
+// eight pages of C3 are the cases with K = 100.
+const PRODUCTS = [];
+for (const type of ['call', 'put']) for (const [dir, H, Ks] of [['down', DOWN, [100, 80]], ['up', UP, [100, 120]]]) {
+  for (const knock of ['out', 'in']) for (const k of Ks) PRODUCTS.push([`${dir}-and-${knock} ${type}, K = ${k}`, type, H, knock, k]);
 }
-function closedForm([, type, H, knock], S) {
-  const out = knockOut(type, H, S);
-  return knock === 'out' ? out : price(type, S, K, tau, sigma, r) - out;
-}
+const closedForm = ([, type, H, knock, k], S) => barrierPrice(type, S, k, H, tau, sigma, r, H === DOWN ? 'down' : 'up', knock);
 
 const dt = tau / STEPS;
 const drift = (r - 0.5 * sigma * sigma) * dt;
@@ -106,11 +85,9 @@ for (let p = 0; p < N; p++) {
       x = y;
     }
     const ST = Math.exp(x);
-    const call = Math.max(ST - K, 0);
-    const put = Math.max(K - ST, 0);
-    PRODUCTS.forEach(([, type, H, knock], k) => {
+    PRODUCTS.forEach(([, type, H, knock, K], k) => {
       const surv = H === DOWN ? pD : pU;
-      const v = df * (type === 'call' ? call : put) * (knock === 'out' ? surv : 1 - surv);
+      const v = df * (type === 'call' ? Math.max(ST - K, 0) : Math.max(K - ST, 0)) * (knock === 'out' ? surv : 1 - surv);
       sum[j][k] += v;
       sq[j][k] += v * v;
     });
@@ -124,14 +101,15 @@ PRODUCTS.forEach((prod, k) => {
     const mean = sum[j][k] / N;
     const se = Math.sqrt(Math.max(sq[j][k] / N - mean * mean, 0) / (N - 1));
     const cf = closedForm(prod, S0);
-    const zs = se > 0 ? (cf - mean) / se : 0;
+    // Degenerate cases: the Monte Carlo is exactly 0 (or the vanilla's paths), SE 0 for 0.
+    const zs = se > 0 ? (cf - mean) / se : Math.abs(cf - mean) < 1e-12 ? 0 : Infinity;
     const ok = Math.abs(zs) <= 3;
     if (!ok) fails++;
     rows.push(`| ${prod[0]} | ${S0} | ${cf.toFixed(5)} | ${mean.toFixed(5)} | ${se.toFixed(5)} | ${zs.toFixed(2)} | ${ok ? 'ok' : 'FAIL'} |`);
   });
 });
 console.log(`Barrier Monte Carlo: ${N} paths, ${STEPS} steps, Brownian-bridge survival, seed 7`);
-console.log(`K = ${K}, tau = ${tau}, sigma = ${sigma}, r = ${r}, down barrier ${DOWN}, up barrier ${UP}\n`);
+console.log(`tau = ${tau}, sigma = ${sigma}, r = ${r}, down barrier ${DOWN}, up barrier ${UP}\n`);
 console.log('| Product | S | Closed form | Monte Carlo | SE | z | |');
 console.log('|---|---|---|---|---|---|---|');
 for (const row of rows) console.log(row);

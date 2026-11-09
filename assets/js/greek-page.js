@@ -12,16 +12,18 @@ import { greekChart, levelControls, orderStrikes, MATURITIES, DEFAULT_MATURITIES
 
 const DEFAULTS = { sigma: 20, r: 4 };
 const SECTION_NAMES = { vanillas: 'Vanillas', exotics: 'Exotics' };
-const LIMITS = { K: [40, 200], sigma: [5, 80], r: [0, 10] };
+const LIMITS = { sigma: [5, 80], r: [0, 10] };
 
-// One level parameter per distinct strike of the reference legs (K, or K1 … K4), plus H
-// for a barrier, defaulting to the reference levels and kept in increasing order.
+// One level parameter per distinct strike of the reference legs (K, or K1 … K4), kept in
+// increasing order, plus H for a barrier, each inside its control's range and defaulting
+// to the reference level.
 function readState(q, lv) {
   const num = (k, lim, def) => {
     const v = parseFloat(q.get(k));
     return Number.isFinite(v) ? Math.min(lim[1], Math.max(lim[0], v)) : def;
   };
-  const st = Object.fromEntries(lv.order.map((k) => [k, num(k, LIMITS.K, lv.defaults[k])]));
+  const spec = (k) => lv.specs.find((sp) => sp.key === k);
+  const st = Object.fromEntries(lv.params.map((k) => [k, num(k, [spec(k).min, spec(k).max], lv.defaults[k])]));
   orderStrikes(st, lv.order, lv.order[0]);
   const ids = (q.get('m') || '').split(',').filter((id) => MATURITIES.some((m) => m.id === id));
   return { ...st, sigma: num('sigma', LIMITS.sigma, DEFAULTS.sigma), r: num('r', LIMITS.r, DEFAULTS.r), on: new Set(ids.length ? ids : DEFAULT_MATURITIES) };
@@ -89,7 +91,7 @@ async function render() {
   const lv = levelControls(strategy);
   const state = readState(q, lv);
   const params = (st) =>
-    `${lv.order.map((k) => `${k}=${st[k]}`).join('&')}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
+    `${lv.params.map((k) => `${k}=${st[k]}`).join('&')}&sigma=${st.sigma}&r=${st.r}&m=${MATURITIES.filter((m) => st.on.has(m.id)).map((m) => m.id).join(',')}`;
   const pageUrl = (slug, key, st) => `greek.html?s=${slug}&g=${key}&${params(st)}`;
 
   const crumbs = el('nav', 'crumbs');

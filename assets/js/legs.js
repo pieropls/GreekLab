@@ -3,22 +3,22 @@
 // on different dates (calendars): the earliest is the near expiry T1.
 // t is the time elapsed since inception, so each leg has tau = max(T - t, 0).
 // Greeks are additive across legs; a stock leg has delta = qty and nothing else.
-// A leg may have a style: 'vanilla' (default), 'digital' (pays Q), 'barrier' (knock-out at
-// H: down-and-out call, up-and-out put) or 'asian' (geometric average, call).
+// A leg may have a style: 'vanilla' (default), 'digital' (pays Q), 'barrier' (barrier H,
+// dir 'down' | 'up', knock 'out' | 'in') or 'asian' (geometric average, call).
 
 import { price, greeks, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from './bs.js';
 import { GREEK_KEYS } from './greeks.js';
 
 function legPrice(L, S, tau, sigma, r) {
   if (L.style === 'digital') return digitalPrice(L.type, S, L.K, tau, sigma, r, L.Q);
-  if (L.style === 'barrier') return barrierPrice(L.type, S, L.K, L.H, tau, sigma, r);
+  if (L.style === 'barrier') return barrierPrice(L.type, S, L.K, L.H, tau, sigma, r, barrierDir(L), L.knock || 'out');
   if (L.style === 'asian') return asianPrice(S, L.K, tau, sigma, r);
   return price(L.type, S, L.K, tau, sigma, r);
 }
 
 function legGreeks(L, S, tau, sigma, r) {
   if (L.style === 'digital') return digitalGreeks(L.type, S, L.K, tau, sigma, r, L.Q);
-  if (L.style === 'barrier') return barrierGreeks(L.type, S, L.K, L.H, tau, sigma, r);
+  if (L.style === 'barrier') return barrierGreeks(L.type, S, L.K, L.H, tau, sigma, r, barrierDir(L), L.knock || 'out');
   if (L.style === 'asian') return asianGreeks(S, L.K, tau, sigma, r);
   return greeks(L.type, S, L.K, tau, sigma, r);
 }
@@ -39,13 +39,14 @@ export function strategyGreeks(strategy, S, sigma, r, t = 0) {
   return out;
 }
 
-// Payoff of one leg at its own expiry. A digital pays Q in the money; a barrier leg is
-// plotted as the vanilla payoff where S_T is on the live side of H and 0 beyond it; an
-// Asian leg pays (G_T - K)^+, plotted against the average G_T.
+// Payoff of one leg at its own expiry. A digital pays Q in the money; a knock-out is
+// plotted as the vanilla payoff where S_T is on the live side of H and 0 beyond it; a
+// knock-in as the vanilla payoff (paid if the barrier was touched, as it must have been
+// beyond H); an Asian leg pays (G_T - K)^+, plotted against the average G_T.
 function legPayoff(L, ST) {
   const itm = L.type === 'call' ? ST > L.K : ST < L.K;
   if (L.style === 'digital') return itm ? L.Q : 0;
-  if (L.style === 'barrier' && (L.type === 'call' ? ST <= L.H : ST >= L.H)) return 0;
+  if (L.style === 'barrier' && L.knock !== 'in' && (barrierDir(L) === 'down' ? ST <= L.H : ST >= L.H)) return 0;
   return L.type === 'call' ? Math.max(ST - L.K, 0) : Math.max(L.K - ST, 0);
 }
 
@@ -110,23 +111,33 @@ function numericShape(strategy, premium, sigma, r) {
 }
 
 // Slope of the P&L above every strike: calls contribute side * qty, stock its quantity; a
-// digital pays a fixed amount, so it adds no slope.
+// digital pays a fixed amount, and an up-and-out call nothing above its barrier, so they
+// add no slope.
+const upAndOut = (L) => L.style === 'barrier' && L.knock !== 'in' && barrierDir(L) === 'up';
 const netSlope = (strategy) =>
-  (strategy.stock || 0) + strategy.legs.reduce((s, L) => s + (L.type === 'call' && L.style !== 'digital' ? L.side * L.qty : 0), 0);
+  (strategy.stock || 0) + strategy.legs.reduce((s, L) => s + (L.type === 'call' && L.style !== 'digital' && !upAndOut(L) ? L.side * L.qty : 0), 0);
 
 // P&L at expiry is piecewise linear in S_T, with kinks at the strikes. Breakevens,
 // max loss and max gain follow exactly from its values at 0 and at each strike and
 // from its slope beyond the last strike. premium = net amount paid at inception.
+// A knock-out's payoff jumps at H when it is positive there (a reverse barrier): its value
+// on the live side, a relative 1e-9 from H, joins the points (the supremum of a gain capped
+// there), and the interval across the jump holds no breakeven.
 function expiryShape(strategy) {
-  const kinks = [...new Set(strategy.legs.flatMap((L) => (L.style === 'barrier' ? [L.K, L.H] : [L.K])))].sort((a, b) => a - b);
-  return { points: [0, ...kinks], slope: netSlope(strategy) };
+  const kinks = strategy.legs.flatMap((L) => (L.style === 'barrier' ? [L.K, L.H] : [L.K]));
+  const jumps = strategy.legs
+    .filter((L) => L.style === 'barrier' && L.knock !== 'in')
+    .map((L) => [L.H, L.H * (barrierDir(L) === 'down' ? 1 + 1e-9 : 1 - 1e-9)]);
+  const points = [...new Set([0, ...kinks, ...jumps.map((j) => j[1])])].sort((a, b) => a - b);
+  const across = (a, b) => jumps.some(([H, h]) => Math.min(H, h) === a && Math.max(H, h) === b);
+  return { points, slope: netSlope(strategy), across };
 }
 
 // Breakevens, max loss and max gain of the P&L at the (near) expiry. sigma and r price the
 // legs still alive at the near expiry; they are not used when every leg expires together.
 export function breakevens(strategy, premium, sigma = 0.2, r = 0.04) {
   if (numericMarkers(strategy)) return numericShape(strategy, premium, sigma, r).roots;
-  const { points, slope } = expiryShape(strategy);
+  const { points, slope, across } = expiryShape(strategy);
   const f = (S) => payoffAtExpiry(strategy, S) - premium;
   const out = [];
   for (let i = 0; i < points.length; i++) {
@@ -136,7 +147,7 @@ export function breakevens(strategy, premium, sigma = 0.2, r = 0.04) {
     if (i + 1 < points.length) {
       const b = points[i + 1];
       const fb = f(b);
-      if (fa * fb < 0) out.push(a + ((b - a) * fa) / (fa - fb));
+      if (fa * fb < 0 && !across(a, b)) out.push(a + ((b - a) * fa) / (fa - fb));
     } else if (slope !== 0 && fa * slope < 0) {
       out.push(a - fa / slope); // root beyond the last strike
     }
@@ -435,8 +446,8 @@ const LIVE = {
   'diagonal': { legs: [{ type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.5, qty: 1 }] },
   'digital-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
   'digital-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
-  'down-and-out-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 90 }] },
-  'up-and-out-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', H: 110 }] },
+  'down-and-out-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'out', H: 90 }] },
+  'up-and-out-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'out', H: 110 }] },
   'asian-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'asian' }] },
 };
 

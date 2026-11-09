@@ -106,7 +106,7 @@ export function greeks(type, S, K, tau, sigma, r) {
 }
 
 // ---------------------------------------------------------------------------
-// Light exotics (closed forms of the Light exotics pages). Same conventions as greeks():
+// Exotics (closed forms of the exotic pages). Same conventions as greeks():
 // theta per year of calendar time, vega per unit of sigma, rho per unit of r.
 const ZERO = { delta: 0, gamma: 0, vega: 0, theta: 0, rho: 0, vanna: 0, volga: 0, charm: 0, veta: 0, speed: 0 };
 
@@ -146,27 +146,81 @@ export function digitalGreeks(type, S, K, tau, sigma, r, Q) {
   return put;
 }
 
-// Knock-out barrier, by reflection: down-and-out call (H < K), up-and-out put (H > K).
-// V = X(S) - (H/S)^alpha X(H^2/S), alpha = 2r/sigma^2 - 1, on the live side; 0 once knocked out.
-const knockedOut = (type, S, H) => (type === 'call' ? S <= H : S >= H);
+// Barriers (batch 05, B3): a call or a put that is switched off (knock 'out') or on
+// (knock 'in') the first time the spot touches H, below the spot (dir 'down') or above it
+// (dir 'up'). Continuous monitoring, no rebate. One rule prices the 16 cases.
+//
+// Knock-out, on the live side (S > H down, S < H up):
+//   V_out(S) = f(S) - (H/S)^alpha f(H^2/S),   alpha = 2r/sigma^2 - 1,
+// f the price of the European payoff restricted to the live side at expiry, written with
+// calls C, puts P and unit cash digitals D_C = e^{-r tau} N(d2), D_P = e^{-r tau} N(-d2):
+//   call down:  H < K: C(K)                      H >= K: C(H) + (H - K) D_C(H)
+//   call up:    H < K: 0 (worthless)             H >= K: C(K) - C(H) - (H - K) D_C(H)
+//   put down:   H < K: P(K) - P(H) - (K - H) D_P(H)   H >= K: 0 (worthless)
+//   put up:     H < K: P(H) + (K - H) D_P(H)          H >= K: P(K)
+// On the knocked-out side V_out = 0, every Greek 0. Knock-in (in-out parity): vanilla minus
+// knock-out on the live side, the vanilla once the barrier has been touched.
+// Defaults (dir, knock) = down-and-out for a call, up-and-out for a put.
 
-export function barrierPrice(type, S, K, H, tau, sigma, r) {
-  if (knockedOut(type, S, H)) return 0;
+const defaultDir = (type) => (type === 'call' ? 'down' : 'up');
+const touched = (dir, S, H) => (dir === 'down' ? S <= H : S >= H);
+
+// f as terms [[kind, strike, weight]], kind 'call' | 'put' | 'dcall' | 'dput' (unit digitals).
+export function liveSideTerms(type, dir, K, H) {
+  if (type === 'call') {
+    if (dir === 'down') return H < K ? [['call', K, 1]] : [['call', H, 1], ['dcall', H, H - K]];
+    return H < K ? [] : [['call', K, 1], ['call', H, -1], ['dcall', H, -(H - K)]];
+  }
+  if (dir === 'down') return H < K ? [['put', K, 1], ['put', H, -1], ['dput', H, -(K - H)]] : [];
+  return H < K ? [['put', H, 1], ['dput', H, K - H]] : [['put', K, 1]];
+}
+const termPrice = ([kind, k, w], S, tau, sigma, r) =>
+  w * (kind === 'call' || kind === 'put' ? price(kind, S, k, tau, sigma, r) : digitalPrice(kind === 'dcall' ? 'call' : 'put', S, k, tau, sigma, r, 1));
+const termGreeks = ([kind, k, w], S, tau, sigma, r) => {
+  const g = kind === 'call' || kind === 'put' ? greeks(kind, S, k, tau, sigma, r) : digitalGreeks(kind === 'dcall' ? 'call' : 'put', S, k, tau, sigma, r, 1);
+  return Object.fromEntries(Object.keys(ZERO).map((x) => [x, w * g[x]]));
+};
+const fPrice = (terms, S, tau, sigma, r) => terms.reduce((v, t) => v + termPrice(t, S, tau, sigma, r), 0);
+const fGreeks = (terms, S, tau, sigma, r) => {
+  const out = { ...ZERO };
+  for (const t of terms) {
+    const g = termGreeks(t, S, tau, sigma, r);
+    for (const x in out) out[x] += g[x];
+  }
+  return out;
+};
+
+function knockOutPrice(type, dir, S, K, H, tau, sigma, r) {
+  if (touched(dir, S, H)) return 0;
   if (!(tau > 0)) return intrinsic(type, S, K);
+  const terms = liveSideTerms(type, dir, K, H);
+  if (!terms.length) return 0;
   const alpha = (2 * r) / (sigma * sigma) - 1;
-  return price(type, S, K, tau, sigma, r) - (H / S) ** alpha * price(type, (H * H) / S, K, tau, sigma, r);
+  return fPrice(terms, S, tau, sigma, r) - (H / S) ** alpha * fPrice(terms, (H * H) / S, tau, sigma, r);
 }
 
-export function barrierGreeks(type, S, K, H, tau, sigma, r) {
-  if (knockedOut(type, S, H) || !(tau > 0)) return knockedOut(type, S, H) ? { ...ZERO } : greeks(type, S, K, tau, sigma, r);
+export function barrierPrice(type, S, K, H, tau, sigma, r, dir = defaultDir(type), knock = 'out') {
+  const out = knockOutPrice(type, dir, S, K, H, tau, sigma, r);
+  if (knock === 'out') return out;
+  if (touched(dir, S, H)) return tau > 0 ? price(type, S, K, tau, sigma, r) : intrinsic(type, S, K);
+  return tau > 0 ? price(type, S, K, tau, sigma, r) - out : 0;
+}
+
+// X_out = X_f(S) - X_R, X_R the reflection term R = lambda f(S*), S* = H^2/S,
+// lambda = (H/S)^alpha, with f* and X* the price and Greeks of f at S*.
+function knockOutGreeks(type, dir, S, K, H, tau, sigma, r) {
+  if (touched(dir, S, H)) return { ...ZERO };
+  if (!(tau > 0)) return greeks(type, S, K, tau, sigma, r);
+  const terms = liveSideTerms(type, dir, K, H);
+  if (!terms.length) return { ...ZERO };
   const a = (2 * r) / (sigma * sigma) - 1;
   const a1 = (-4 * r) / sigma ** 3; // ∂alpha/∂sigma
   const a2 = (12 * r) / sigma ** 4; // ∂²alpha/∂sigma²
   const Ss = (H * H) / S; // S*
   const lam = (H / S) ** a;
   const L = Math.log(H / S);
-  const C = price(type, Ss, K, tau, sigma, r); // X* = Greek X of the vanilla at S*
-  const g = greeks(type, Ss, K, tau, sigma, r);
+  const C = fPrice(terms, Ss, tau, sigma, r); // f*
+  const g = fGreeks(terms, Ss, tau, sigma, r); // X*
   const R = {
     delta: -(lam / S) * (a * C + Ss * g.delta),
     gamma: (lam / (S * S)) * (a * (a + 1) * C + 2 * (a + 1) * Ss * g.delta + Ss * Ss * g.gamma),
@@ -179,8 +233,16 @@ export function barrierGreeks(type, S, K, H, tau, sigma, r) {
     veta: lam * (a1 * L * g.theta + g.veta),
     speed: -(lam / S ** 3) * (a * (a + 1) * (a + 2) * C + 3 * (a + 1) * (a + 2) * Ss * g.delta + 3 * (a + 2) * Ss * Ss * g.gamma + Ss ** 3 * g.speed),
   };
-  const v = greeks(type, S, K, tau, sigma, r);
+  const v = fGreeks(terms, S, tau, sigma, r);
   return Object.fromEntries(Object.keys(R).map((k) => [k, v[k] - R[k]]));
+}
+
+export function barrierGreeks(type, S, K, H, tau, sigma, r, dir = defaultDir(type), knock = 'out') {
+  const out = knockOutGreeks(type, dir, S, K, H, tau, sigma, r);
+  if (knock === 'out') return out;
+  if (!(tau > 0)) return touched(dir, S, H) ? greeks(type, S, K, tau, sigma, r) : { ...ZERO };
+  const v = greeks(type, S, K, tau, sigma, r);
+  return Object.fromEntries(Object.keys(v).map((k) => [k, v[k] - out[k]]));
 }
 
 // Geometric-average Asian call, continuous monitoring over the remaining life tau:

@@ -786,14 +786,20 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
   const d2 = (f, x, h) => rich((h) => (f(x + h) - 2 * f(x) + f(x - h)) / (h * h), h);
   const d3 = (f, x, h) => rich((h) => (f(x + 2 * h) - 2 * f(x + h) + 2 * f(x - h) - f(x - 2 * h)) / (2 * h ** 3), h);
   const dxy = (f, x, y, h, k) => rich((s) => (f(x + s * h, y + s * k) - f(x + s * h, y - s * k) - f(x - s * h, y + s * k) + f(x - s * h, y - s * k)) / (4 * s * s * h * k), 1);
-  // Barrier levels away from the tested spots (80 to 125), so every point is alive.
+  // Barriers (batch 05, B3): the 16 cases, levels away from the tested spots (80 to 125) so
+  // every point is alive: down barrier 70 with K = 100 (H < K) or 60 (H > K), up barrier 140
+  // with K = 100 (H > K) or 150 (H < K).
   const products = {
     'digital call': [(S, t, v, q) => digitalPrice('call', S, 100, t, v, q, 10), (S, t, v, q) => digitalGreeks('call', S, 100, t, v, q, 10)],
     'digital put': [(S, t, v, q) => digitalPrice('put', S, 100, t, v, q, 10), (S, t, v, q) => digitalGreeks('put', S, 100, t, v, q, 10)],
-    'barrier call': [(S, t, v, q) => barrierPrice('call', S, 100, 70, t, v, q), (S, t, v, q) => barrierGreeks('call', S, 100, 70, t, v, q)],
-    'barrier put': [(S, t, v, q) => barrierPrice('put', S, 100, 140, t, v, q), (S, t, v, q) => barrierGreeks('put', S, 100, 140, t, v, q)],
     'asian call': [(S, t, v, q) => asianPrice(S, 100, t, v, q), (S, t, v, q) => asianGreeks(S, 100, t, v, q)],
   };
+  for (const type of ['call', 'put']) for (const knock of ['out', 'in']) for (const [dir, H, Ks] of [['down', 70, [100, 60]], ['up', 140, [100, 150]]]) {
+    for (const K of Ks) {
+      products[`${dir}-and-${knock} ${type} K=${K} H=${H}`] = [
+        (S, t, v, q) => barrierPrice(type, S, K, H, t, v, q, dir, knock), (S, t, v, q) => barrierGreeks(type, S, K, H, t, v, q, dir, knock)];
+    }
+  }
   for (const [name, [V, G]] of Object.entries(products)) {
     for (const S of [80, 92, 100, 110, 125]) for (const tau of [0.05, 0.25, 1]) for (const sigma of [0.15, 0.3]) for (const rr of [0.02, 0.06]) {
       const g = G(S, tau, sigma, rr);
@@ -826,13 +832,25 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
   const ref = {
     'digital call': [digitalPrice('call', 100, 100, 0.25, 0.2, 0.04, 10), digitalGreeks('call', 100, 100, 0.25, 0.2, 0.04, 10), 5.147653,
       [0.394479, -0.005917, -2.958595, -0.188573, 8.575070, -1.957604, 19.613019, 0.806710, 5.784053, -0.003797]],
-    'barrier call': [barrierPrice('call', 100, 100, 90, 0.25, 0.2, 0.04), barrierGreeks('call', 100, 100, 90, 0.25, 0.2, 0.04), 4.418182,
-      [0.578631, 0.034417, 17.440825, -9.021222, 12.780578, 0.390075, -49.584762, -0.321002, -13.397765, 0.000228]],
-    'barrier put': [barrierPrice('put', 100, 100, 110, 0.25, 0.2, 0.04), barrierGreeks('put', 100, 100, 110, 0.25, 0.2, 0.04), 3.389780,
-      [-0.465840, 0.034074, 16.709411, -4.815909, -11.674093, -0.665281, -54.753148, 0.095147, -11.228873, -0.001839]],
     'asian call': [asianPrice(100, 100, 0.25, 0.2, 0.04), asianGreeks(100, 100, 0.25, 0.2, 0.04), 2.497456,
       [0.537097, 0.068347, 10.943616, -5.351742, 6.089348, -0.146866, -1.795138, -0.067206, -20.437700, -0.001880]],
   };
+  // Batch 05, D.1 and D.2: the eight barrier pages (K = 100, H = 90 down, 110 up).
+  const D2 = {
+    'call down out': [4.418182, 0.578631, 0.034417, 17.440825, -9.021222, 12.780578, 0.390075, -49.584762, -0.321002, -13.397765, 0.000228],
+    'call down in': [0.067055, -0.019013, 0.005031, 2.283142, -0.927426, 0.088556, -0.488694, 50.324411, 0.202658, -25.162590, -0.001215],
+    'call up out': [0.659722, -0.014823, -0.012835, -6.859938, 2.652685, 0.570565, -0.309993, 80.075210, 0.152103, -16.281669, -0.000247],
+    'call up in': [3.825515, 0.574441, 0.052283, 26.583904, -12.601333, 12.298568, 0.211373, -79.335562, -0.270447, -22.278685, -0.000739],
+    'put down out': [0.795124, -0.003709, -0.014248, -6.692241, 2.896262, -1.371035, 0.783914, 45.671327, -0.283380, -8.774558, 0.001987],
+    'put down in': [2.695096, -0.436673, 0.053696, 26.416208, -8.884711, -10.511078, -0.882534, -44.931679, 0.165037, -29.785797, -0.002973],
+    'put up out': [3.389780, -0.465840, 0.034074, 16.709411, -4.815909, -11.674093, -0.665281, -54.753148, 0.095147, -11.228873, -0.001839],
+    'put up in': [0.100440, 0.025458, 0.005374, 3.014556, -1.172539, -0.208020, 0.566662, 55.492797, -0.213491, -27.331481, 0.000853],
+  };
+  for (const [name, [wv, ...wg]] of Object.entries(D2)) {
+    const [type, dir, knock] = name.split(' ');
+    const H = dir === 'down' ? 90 : 110;
+    ref[`${dir}-and-${knock} ${type}`] = [barrierPrice(type, 100, 100, H, 0.25, 0.2, 0.04, dir, knock), barrierGreeks(type, 100, 100, H, 0.25, 0.2, 0.04, dir, knock), wv, wg];
+  }
   for (const [name, [v, g, wv, wg]] of Object.entries(ref)) {
     rel(`${name} price`, v, wv);
     GREEKS.forEach((x, i) => rel(`${name} ${x.key}`, g[x.key], wg[i]));
@@ -850,6 +868,57 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
   // Reflection: V = C(S) - (H/S)^alpha C(H^2/S), alpha = 2r/sigma^2 - 1.
   const alpha = (2 * 0.04) / 0.04 - 1;
   near('barrier call reflection', barrierPrice('call', 105, 100, 90, 0.25, 0.2, 0.04), price('call', 105, 100, 0.25, 0.2, 0.04) - (90 / 105) ** alpha * price('call', 90 * 90 / 105, 100, 0.25, 0.2, 0.04), 1e-12);
+
+  // Batch 05, B3. Every case, H on either side of K, on a grid of live spots: in-out parity
+  // to 1e-12 (price and Greeks); knocked out: the knock-out 0 with every Greek 0, the
+  // knock-in the vanilla; the four degenerate cases exactly 0 or exactly the vanilla.
+  const cases = [];
+  for (const type of ['call', 'put']) for (const [dir, H, Ks] of [['down', 90, [100, 80]], ['up', 110, [100, 120]]]) for (const K of Ks) cases.push({ type, dir, H, K });
+  for (const { type, dir, H, K } of cases) {
+    const id = `${type} ${dir} K=${K} H=${H}`;
+    const liveSpots = dir === 'down' ? [91, 95, 100, 105, 130] : [70, 95, 100, 105, 109];
+    for (const S of liveSpots) for (const tau of [0.02, 0.25, 1]) for (const sigma of [0.15, 0.3]) {
+      const out = barrierPrice(type, S, K, H, tau, sigma, r, dir, 'out');
+      const inn = barrierPrice(type, S, K, H, tau, sigma, r, dir, 'in');
+      near(`parity ${id} S=${S} tau=${tau} sigma=${sigma}`, out + inn, price(type, S, K, tau, sigma, r), 1e-12);
+      const go = barrierGreeks(type, S, K, H, tau, sigma, r, dir, 'out');
+      const gi = barrierGreeks(type, S, K, H, tau, sigma, r, dir, 'in');
+      const gv = greeks(type, S, K, tau, sigma, r);
+      for (const x of GREEKS) near(`parity ${id} ${x.key} S=${S} tau=${tau} sigma=${sigma}`, go[x.key] + gi[x.key], gv[x.key], 1e-12 * (1 + Math.abs(gv[x.key])));
+    }
+    for (const S of dir === 'down' ? [60, 89, 90] : [110, 111, 150]) {
+      check(`knocked out ${id} S=${S}: 0, every Greek 0`, barrierPrice(type, S, K, H, 0.25, 0.2, r, dir, 'out') === 0 && Object.values(barrierGreeks(type, S, K, H, 0.25, 0.2, r, dir, 'out')).every((x) => x === 0));
+      check(`knocked in ${id} S=${S}: the vanilla`, barrierPrice(type, S, K, H, 0.25, 0.2, r, dir, 'in') === price(type, S, K, 0.25, 0.2, r));
+    }
+    const degenerate = (type === 'call' && dir === 'up' && H < K) || (type === 'put' && dir === 'down' && H > K);
+    if (degenerate) for (const S of liveSpots) {
+      check(`degenerate ${id} S=${S}: knock-out exactly 0`, barrierPrice(type, S, K, H, 0.25, 0.2, r, dir, 'out') === 0 && Object.values(barrierGreeks(type, S, K, H, 0.25, 0.2, r, dir, 'out')).every((x) => x === 0));
+      check(`degenerate ${id} S=${S}: knock-in exactly the vanilla`, barrierPrice(type, S, K, H, 0.25, 0.2, r, dir, 'in') === price(type, S, K, 0.25, 0.2, r));
+    }
+  }
+  // The live-side payoff f equals the restricted payoff at expiry (tau -> 0), so a knock-out
+  // close to expiry tends to it: checked at tau = 1e-6 away from H and K (to 1e-5: the
+  // strike is still discounted, r K tau = 4e-6).
+  for (const { type, dir, H, K } of cases) for (const S of dir === 'down' ? [95, 120] : [70, 105]) {
+    const want = (type === 'call' ? Math.max(S - K, 0) : Math.max(K - S, 0));
+    near(`${type} ${dir} K=${K} H=${H} at expiry S=${S}`, barrierPrice(type, S, K, H, 1e-6, 0.2, r, dir, 'out'), want, 1e-5);
+  }
+  // D.1 markers of the eight pages (breakevens if touched for knock-ins).
+  const D1 = {
+    'call down out': [[104.4182], 4.4182, Infinity], 'call down in': [[100.0671], 0.0671, Infinity],
+    'call up out': [[100.6597], 0.6597, 9.3403], 'call up in': [[103.8255], 3.8255, Infinity],
+    'put down out': [[99.2049], 0.7951, 9.2049], 'put down in': [[97.3049], 2.6951, 97.3049],
+    'put up out': [[96.6102], 3.3898, 96.6102], 'put up in': [[99.8996], 0.1004, 99.8996],
+  };
+  for (const [name, [be, loss, gain]] of Object.entries(D1)) {
+    const [type, dir, knock] = name.split(' ');
+    const st = { legs: [{ type, side: 1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir, knock, H: dir === 'down' ? 90 : 110 }] };
+    const v = strategyPrice(st, 100, 0.2, 0.04);
+    const b = breakevens(st, v);
+    check(`${name} breakevens`, b.length === be.length && b.every((x, i) => Math.abs(x - be[i]) < 1e-4), JSON.stringify(b));
+    near(`${name} max loss`, maxLoss(st, v), loss, 1e-4);
+    if (gain === Infinity) check(`${name} max gain unlimited`, maxGain(st, v) === Infinity); else near(`${name} max gain`, maxGain(st, v), gain, 1e-4);
+  }
 });
 
 B4['long-call-butterfly'] = {
@@ -1052,7 +1121,7 @@ B4['digital-put'] = {
 };
 
 B4['down-and-out-call'] = {
-  legs: [['call', +1, 100, 1, 0.25, { style: 'barrier', H: 90 }]],
+  legs: [['call', +1, 100, 1, 0.25, { style: 'barrier', dir: 'down', knock: 'out', H: 90 }]],
   value: 4.418182, be: [104.4182], loss: 4.4182, gain: Infinity,
   greeks: [0.578631, 0.034417, 17.440825, -9.021222, 12.780578, 0.390075, -49.584762, -0.321002, -13.397765, 0.000228],
   tags: {
@@ -1062,7 +1131,7 @@ B4['down-and-out-call'] = {
 };
 
 B4['up-and-out-put'] = {
-  legs: [['put', +1, 100, 1, 0.25, { style: 'barrier', H: 110 }]],
+  legs: [['put', +1, 100, 1, 0.25, { style: 'barrier', dir: 'up', knock: 'out', H: 110 }]],
   value: 3.389780, be: [96.6102], loss: 3.3898, gain: 96.6102,
   greeks: [-0.465840, 0.034074, 16.709411, -4.815909, -11.674093, -0.665281, -54.753148, 0.095147, -11.228873, -0.001839],
   tags: {

@@ -69,18 +69,19 @@ const keepOrder = (ctl, state, keys, key) => {
   if (keys.includes(key)) for (const k of orderStrikes(state, keys, key)) ctl.set(k, { value: state[k] });
 };
 
-// Level controls of a strategy: its strike keys, plus 'H' for a barrier leg, kept on the
-// knocked-out side of the strike (below it for a down-and-out call, above it for an
-// up-and-out put) by the same push rule. order lists the keys in increasing level.
+// Level controls of a strategy: its strike keys, kept in increasing order (order), plus
+// 'H' for a barrier leg, kept on its side of the reference spot (down barriers 50 to 99, up
+// barriers 101 to 150) and free to cross the strike. params lists every level key.
+export const BARRIER_RANGE = { down: [50, 99], up: [101, 150] };
 export function levelControls(strategy) {
   const ref = strikesOf(strategy);
   const keys = strikeKeys(ref.length);
   const b = barrierLeg(strategy);
-  const order = !b ? keys : b.type === 'call' ? ['H', ...keys] : [...keys, 'H'];
-  const specs = [...strikeSpecs(ref.length), ...(b ? [{ key: 'H', label: 'H', title: 'barrier', min: STRIKE_RANGE[0], max: STRIKE_RANGE[1], step: 1 }] : [])];
+  const hRange = b && BARRIER_RANGE[barrierDir(b)];
+  const specs = [...strikeSpecs(ref.length), ...(b ? [{ key: 'H', label: 'H', title: 'barrier', min: hRange[0], max: hRange[1], step: 1 }] : [])];
   const defaults = { ...Object.fromEntries(keys.map((k, i) => [k, ref[i]])), ...(b ? { H: b.H } : {}) };
   const build = (st, T) => withParams(strategy, keys.map((k) => st[k]), T, b ? st.H : undefined);
-  return { keys, order, specs, defaults, barrier: b, build };
+  return { keys, order: keys, params: [...keys, ...(b ? ['H'] : [])], specs, defaults, barrier: b, build };
 }
 
 // A barrier level: dashed vertical line, in --neg for a knock-out and --pos for a knock-in,
@@ -93,7 +94,8 @@ const barrierMarker = (L, H, label) => ({ id: 'H', axis: 'x', value: H, label, p
 // fixed height in px, or omitted for 320px. opts.clearLabels keeps the labels of vertical
 // markers (top and bottom of the plot) clear of the curves and horizontal markers.
 // data.band = {a, b} shades the area between two series (same x grid) in --neg at 15%;
-// a series with tipOnly is not drawn, only listed in the readout.
+// a series with tipOnly is not drawn, only listed in the readout; one with noTip is drawn
+// but not listed; endLabel: false drops its end label.
 
 class Plot {
   constructor(mount, opts = {}) {
@@ -241,6 +243,7 @@ class Plot {
 
     // Optional direct labels at the right end of each curve, nudged apart.
     const ends = !this.o.endLabels ? [] : d.series
+      .filter((s) => !s.tipOnly && s.endLabel !== false)
       .map((s) => {
         const p = s.asc.filter((q) => Number.isFinite(q[1])).at(-1);
         return { s, x: x(p[0]), y: Math.max(0, Math.min(ih, y(p[1]))) };
@@ -320,7 +323,7 @@ class Plot {
     this.py = py;
     const d = this.data;
     const xv = this.x.invert(px);
-    const rows = d.series.map((s) => ({ s, v: this.valueAt(s, xv) }));
+    const rows = d.series.filter((s) => !s.noTip).map((s) => ({ s, v: this.valueAt(s, xv) }));
     const drawn = rows.filter((r) => !r.s.tipOnly);
     if (this.o.highlight && drawn.length > 1) {
       let best = null;
@@ -515,6 +518,19 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
   }, { color: C.accent });
   tog.title = 'show the value today, before expiry';
   chips.appendChild(tog);
+  // Barrier pages: the expiry curve is named in a legend chip (the payoff if the barrier was
+  // never touched for a knock-out, if it was touched for a knock-in).
+  const knockIn = lv.barrier?.knock === 'in';
+  let showExpiry = true;
+  if (lv.barrier) {
+    const leg = chip(`expiry, barrier ${knockIn ? 'touched' : 'never touched'}`, true, () => {
+      showExpiry = !showExpiry;
+      setOn(leg, showExpiry);
+      render();
+    }, { color: C.ink });
+    leg.title = 'show the P&L at expiry';
+    chips.prepend(leg);
+  }
 
   function render(animate = true) {
     const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
@@ -525,8 +541,12 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     const m = centreOf(strat);
     // The grid plus every strike inside it: the expiry P&L is drawn exactly at its kinks, so a
     // peak at a strike (a ratio spread's max gain) is neither cut off nor missed by the markers.
+    // A barrier adds H and the point a relative 1e-9 on its live side, where a reverse
+    // knock-out's payoff drops to 0.
     const grid = spotGrid(m, 0.5 * m);
-    const xs = [...new Set([...grid, ...strikesOf(strat).filter((k) => k > grid[0] && k < grid.at(-1))])].sort((a, b) => a - b);
+    const bl = barrierLeg(strat);
+    const levels = [...strikesOf(strat), ...(bl ? [bl.H, bl.H * (barrierDir(bl) === 'down' ? 1 + 1e-9 : 1 - 1e-9)] : [])];
+    const xs = [...new Set([...grid, ...levels.filter((k) => k > grid[0] && k < grid.at(-1))])].sort((a, b) => a - b);
     // P&L at expiry; with legs expiring on different dates, at the near expiry, the later
     // legs priced at their remaining time.
     const expiry = xs.map((S) => [S, valueAtFirstExpiry(strat, S, p.sigma, p.r) - premium]);
@@ -538,7 +558,20 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     const gain = maxGain(strat, premium, p.sigma, p.r);
     const showGain = Number.isFinite(gain) && Math.abs(d3.max(expiry, (q) => q[1]) - gain) < 1e-9 * (1 + Math.abs(gain));
     const ys = [...expiry.map((q) => q[1]), ...start];
-    const series = [{ id: 'expiry', label: near ? 'near expiry' : 'expiry', color: C.ink, width: 2, points: expiry }];
+    const series = [];
+    const b = lv.barrier && barrierLeg(strat);
+    if (!b) series.push({ id: 'expiry', label: near ? 'near expiry' : 'expiry', color: C.ink, width: 2, points: expiry });
+    else if (showExpiry) {
+      // Labelled by the chip. A knock-in: dashed on the live side (paid only if the barrier
+      // was touched), solid beyond H; one readout row for both.
+      const live = (S) => (barrierDir(b) === 'down' ? S >= b.H : S <= b.H);
+      const beyond = expiry.filter((q) => !live(q[0]) || q[0] === b.H);
+      series.push({ id: 'expiry', label: 'expiry', color: C.ink, width: 2, points: knockIn ? beyond : expiry, endLabel: false, noTip: knockIn });
+      if (knockIn) {
+        series.push({ id: 'expiry-live', label: 'expiry', color: C.ink, width: 2, dash: '6 4', points: expiry.filter((q) => live(q[0])), endLabel: false, noTip: true });
+        series.push({ id: 'expiry-tip', label: 'expiry', color: C.ink, width: 2, points: expiry, tipOnly: true });
+      }
+    }
     const dots = [];
     if (theo) {
       const today = xs.map((S) => [S, strategyPrice(strat, S, p.sigma, p.r, t) - premium]);
@@ -556,7 +589,7 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
         id: `K${i}`, axis: 'x', value: k, label: `${strikeLabel(i, strikes.length)} ${+k.toFixed(2)}`, pos: 'bottom',
         anchor: i > 0 && i === strikes.length - 1 ? 'start' : 'end',
       })),
-      ...breakevens(strat, premium, p.sigma, p.r).map((b, i) => ({ id: `be${i}`, axis: 'x', value: b, label: `breakeven ${b.toFixed(2)}`, pos: 'top' })),
+      ...breakevens(strat, premium, p.sigma, p.r).map((v, i) => ({ id: `be${i}`, axis: 'x', value: v, label: `breakeven ${v.toFixed(2)}${knockIn ? ' if touched' : ''}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: -loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(-loss) }] : []),
       ...(showGain ? [{ id: 'mg', axis: 'y', value: gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(gain) }] : []),
       ...(lv.barrier ? [barrierMarker(lv.barrier, state.H, `barrier ${state.H}`)] : []),
@@ -569,7 +602,7 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
           head: asian
             ? (v) => `P&amp;L · G<sub>T</sub> = ${v.toFixed(2)} (expiry), S = ${v.toFixed(2)} (today)`
             : (v) => `P&amp;L · S<sub>T${near ? '<sub>1</sub>' : ''}</sub> = ${v.toFixed(2)}`,
-          val: (v) => fmtSigned(v, 2), order: ['today', 'expiry'],
+          val: (v) => fmtSigned(v, 2), order: ['today', 'expiry', 'expiry-tip'],
         },
         series,
         fill: 'expiry',
