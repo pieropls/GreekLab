@@ -880,6 +880,8 @@ B4['long-iron-butterfly'] = {
   },
 };
 
+B4['short-iron-butterfly'] = mirrorOf('long-iron-butterfly', B4['long-iron-butterfly'], { legs: [['put', +1, 95], ['put', -1, 100], ['call', -1, 100], ['call', +1, 105]], twin: null });
+
 section('batch 04 strategies: legs, value, markers, Greeks, mirrors, parity twins, exposure tags', () => {
   for (const [slug, w] of Object.entries(B4)) checkStrategy(slug, w);
 });
