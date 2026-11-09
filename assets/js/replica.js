@@ -101,3 +101,9 @@ export function instruments(list, scope) {
 
 // Value of the portfolio at spot S, time to expiry tau.
 export const replicaValue = (insts, S, tau, sigma, r) => insts.reduce((v, it) => v + it.qty * it.value(S, tau, sigma, r), 0);
+
+// Names usable in the expressions: the levels (K or K1…, H), the replica's own controls,
+// the payout Q of a digital leg, the coupon c of a note, and sigma, r, T in decimals and years.
+export const replicaScope = (strat, levels, own, { sigma, r, T }) => ({
+  ...levels, ...own, Q: strat.legs.find((L) => L.Q != null)?.Q, c: strat.coupon, sigma, r, T,
+});

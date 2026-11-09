@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from '../assets/js/bs.js';
-import { evaluate, instruments, replicaValue, priceWithYield } from '../assets/js/replica.js';
+import { evaluate, instruments, replicaValue, priceWithYield, replicaScope } from '../assets/js/replica.js';
 import { autocallStats, autocallGreeksAt, autocallCurves, samplePaths, maturityValue, normals } from '../assets/js/mc.js';
 import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
@@ -1327,6 +1327,47 @@ section('content contract: GREEKS definitions, Basics rows, one article per Gree
   for (const f of files) {
     const keys = [...read(f).matchAll(/<article data-greek="([a-z]+)">/g)].map((m) => m[1]);
     check(`${f}: one article per Greek, in GREEKS order`, keys.join() === GREEKS.map((g) => g.key).join(), keys.join());
+  }
+});
+
+// 10b. Exotic pages (batch 05, B2 and C): the term sheet rows, and each replica against its
+// product at the reference point (S = 100, sigma 20%, r 4%, at inception). Exact
+// replications agree to 1e-8; those exact at r = 0 (put-call symmetry) agree there; the
+// others are reported by the page's chart and must at least evaluate.
+const EXACT = { 'asian-call': [0], 'down-and-in-call': [0], 'up-and-in-call': [0], 'down-and-in-put': [0], 'up-and-in-put': [0], 'reverse-convertible': [0], 'barrier-reverse-convertible': [0] };
+const EXACT_AT_ZERO = { 'down-and-out-call': [0], 'up-and-out-put': [0], 'down-and-in-call': [1], 'up-and-in-put': [1] };
+section('exotic pages: term sheets, replicas against their products', () => {
+  const root = new URL('../', import.meta.url);
+  for (const e of CATALOGUE.filter((x) => x.live && x.section === 'exotics')) {
+    const html = readFileSync(new URL(`exotics/${e.slug}.html`, root), 'utf8');
+    const slot = (name) => {
+      const m = html.match(new RegExp(`<script type="application/json" data-slot="${name}">([\\s\\S]*?)</script>`));
+      return m ? JSON.parse(m[1]) : null;
+    };
+    const ts = slot('termsheet');
+    if (ts) check(`${e.slug}: term sheet rows`, Array.isArray(ts) && ts.length >= 4 && ts.every((r) => r.length === 2 && r.every((x) => typeof x === 'string' && x.length)));
+    const replica = slot('replica');
+    if (!replica || replica.pieces) continue;
+    const st = e.strategy;
+    const T = Math.min(...st.legs.map((L) => L.T));
+    const ks = strikesOf(st);
+    const levels = { ...(ks.length === 1 ? { K: ks[0] } : Object.fromEntries(ks.map((k, i) => [`K${i + 1}`, k]))), ...(st.legs.some((L) => L.H != null) ? { H: st.legs.find((L) => L.H != null).H } : {}) };
+    const own = Object.fromEntries((replica.controls || []).map((c) => [c.key, c.value]));
+    (replica.alternatives || [replica]).forEach((alt, i) => {
+      for (const rr of [0.04, 0]) {
+        const insts = instruments(alt.instruments, replicaScope(st, levels, own, { sigma: 0.2, r: rr, T }));
+        const got = replicaValue(insts, 100, T, 0.2, rr);
+        const want = strategyPrice(st, 100, 0.2, rr);
+        const exact = (EXACT[e.slug] || []).includes(i) || (rr === 0 && (EXACT_AT_ZERO[e.slug] || []).includes(i));
+        if (exact) near(`${e.slug} replica ${i} r=${rr}: exact`, got, want, 1e-8);
+        else check(`${e.slug} replica ${i} r=${rr}: evaluates`, Number.isFinite(got));
+      }
+    });
+    // The digitals' spreads overhedge: they cost more than the digital.
+    if (e.group === 'Digitals') {
+      const insts = instruments(replica.instruments, replicaScope(st, levels, own, { sigma: 0.2, r: 0.04, T }));
+      check(`${e.slug}: the spread costs more than the digital`, replicaValue(insts, 100, T, 0.2, 0.04) > strategyPrice(st, 100, 0.2, 0.04));
+    }
   }
 });
 

@@ -5,7 +5,7 @@
 
 import { toDesk } from './bs.js';
 import { strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
-import { instruments, replicaValue } from './replica.js';
+import { instruments, replicaValue, replicaScope } from './replica.js';
 import { maturityValue } from './mc.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
@@ -714,14 +714,7 @@ export function replicationChart(mount, { strategy, replica, state, onChange }) 
     const t = Math.min(state.days, state.T) / DAYS_PER_YEAR;
     const tau = p.T - t;
     const strat = lv.build(state, p.T);
-    // Names usable in the replica's expressions: the levels (K or K1…, H), the payout Q of a
-    // digital leg, the coupon c of a note, sigma, r and T in decimals and years, and the
-    // replica's own controls.
-    const scope = {
-      ...Object.fromEntries(lv.order.map((k) => [k, state[k]])),
-      ...Object.fromEntries((replica.controls || []).map((c) => [c.key, state[c.key]])),
-      Q: strat.legs.find((L) => L.Q != null)?.Q, c: strat.coupon, sigma: p.sigma, r: p.r, T: p.T,
-    };
+    const scope = replicaScope(strat, Object.fromEntries(lv.params.map((k) => [k, state[k]])), Object.fromEntries((replica.controls || []).map((c) => [c.key, state[c.key]])), p);
     const insts = instruments(a.instruments, scope);
     const product = (S) => strategyPrice(strat, S, p.sigma, p.r, t);
     const rep = (S) => replicaValue(insts, S, tau, p.sigma, p.r);
@@ -755,7 +748,7 @@ export function replicationChart(mount, { strategy, replica, state, onChange }) 
     plot.render(
       {
         x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
-        y: { domain: [d3.min(ys), d3.max(ys)], label: replica.yLabel || 'value' },
+        y: { domain: [d3.min(ys), d3.max(ys)], label: strategy.notional != null ? 'value (% of notional)' : 'value' },
         tip: { head: (v) => `value · S = ${v.toFixed(2)}`, val: fmtValue, order: ['product', 'replica', 'difference'] },
         series: [
           ...(show.product ? [{ id: 'product', label: 'product', ...STYLE.product, points: prod }] : []),

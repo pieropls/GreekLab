@@ -22,6 +22,17 @@
 <p>A digital call, or cash-or-nothing call, pays a fixed amount $Q$ at expiry if the underlying ends above the strike $K$, and nothing otherwise ($Q = 10$ on the plots). You pay $D_0 = Qe^{-r\tau}N(d_2)$: the discounted payout times the risk-neutral probability of finishing in the money.</p>
 </section>
 
+<script type="application/json" data-slot="termsheet">
+[
+  ["Underlying", "S, spot 100"],
+  ["Type", "cash-or-nothing call"],
+  ["Strike", "K = 100"],
+  ["Payout", "Q = 10"],
+  ["Maturity", "3 months"],
+  ["Payoff", "Q if S_T > K, else 0"]
+]
+</script>
+
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = Q\,\mathbf{1}_{\{S_T &gt; K\}}, \qquad \text{P\&amp;L}_T = Q\,\mathbf{1}_{\{S_T &gt; K\}} - D_0 .$$</div>
 </section>
@@ -42,13 +53,46 @@
 </details>
 </section>
 
-<section data-slot="when">
+<section data-slot="who">
 <ul>
 <li>You want a fixed payout if the underlying ends above a level, and nothing more: a pure bet on direction at expiry, with a known maximum gain and loss.</li>
 <li>Digitals are the building blocks of structured products: autocallables, range accruals and binary coupons are sums of digitals.</li>
 <li>The price reads as a probability: $D_0 / (Qe^{-r\tau})$ is the risk-neutral probability of finishing above $K$.</li>
 </ul>
 </section>
+
+<section data-slot="replication">
+<p>A desk that sells a digital cannot hedge the jump at the strike, so it buys a call spread that pays at least as much: long $Q/h$ calls struck at $K - h$, short $Q/h$ calls struck at $K$. The spread pays $Q$ above $K$ and climbs from 0 to $Q$ between $K - h$ and $K$, where the digital pays nothing: it always pays at least the digital, an <em>overhedge</em>. Its cost exceeds the digital's by the shaded area below. As $h \to 0$ the spread converges to the digital, and its size $Q/h$ grows without bound: desks choose $h$ to trade off the extra cost against the size of the hedge.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "label": "call spread",
+  "instruments": [
+    {
+      "type": "call",
+      "K": "K - h",
+      "qty": "Q / h"
+    },
+    {
+      "type": "call",
+      "K": "K",
+      "qty": "-Q / h"
+    }
+  ],
+  "controls": [
+    {
+      "key": "h",
+      "label": "h",
+      "title": "spread width",
+      "min": 0.5,
+      "max": 10,
+      "step": 0.5,
+      "value": 2
+    }
+  ]
+}
+</script>
 
 <script type="application/json" data-slot="exposure">
 [
