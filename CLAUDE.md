@@ -18,7 +18,7 @@
 
 ## Strategy pages
 - Sections: 00 Basics, 01 Vanillas (40 pages: calls, puts and the strategies built from
-  them), 02 Exotics (15 pages: digitals, eight barriers, the Asian call, four structured
+  them), 02 Exotics (24 pages: four digitals, four Asians, twelve barriers, four structured
   notes, plus the explainer exotics/barriers.html), then Price, Trade, Volatility. Each
   page is <section>/<slug>.html; CATALOGUE entries carry their section.
 - assets/js/strategy.js renders every page from the content slots of <section>/<slug>.html
@@ -31,7 +31,7 @@
   differ only by their slots and strategy object. Sticky TOC; header = name and tags from
   CATALOGUE.
 - Definition: the format of docs/strategy-template.md (lead, list of legs, prose, optional Same as line).
-- LIVE (legs.js): all 55 pages, as objects {legs, stock?}; legs may have their own T
+- LIVE (legs.js): all 64 pages, as objects {legs, stock?}; legs may have their own T
   (near expiry = earliest) and a style (digital Q, barrier dir/knock/H, asian); bond legs;
   option legs with a notional (qty 100/K); notes (notional 100, coupon); autocalls (a
   Monte Carlo contract, five Greeks); chips per page. Consumers use entry.strategy. One

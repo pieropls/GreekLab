@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Down-and-Out Call · GreekLab</title>
+<meta name="description" content="Short Down-and-Out Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-down-and-out-call">
+
+<section data-slot="definition">
+<p>A short down-and-out call is the sale of a down-and-out call: you owe the call's payoff at expiry unless the spot touches the barrier $H &lt; K$ before ($K = 100$, $H = 90$), in which case the option dies and you keep the premium.</p>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to fall to $H$ at some point, or to end below the strike, and want to collect the premium.</li>
+<li>A brief dip to $H$ ends what you owe, even if the stock recovers; if it never comes and the stock rallies, you are short a call, with unlimited loss.</li>
+</ul>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = -(S_T - K)^+\,\mathbf{1}_{\{\min_{t \le T} S_t &gt; H\}}, \qquad \text{P\&amp;L}_T = \text{Payoff} + D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<p>For $S &gt; H$:</p>
+<div class="eq">$$V = -\Big[f(S) - \Big(\frac{H}{S}\Big)^{\alpha} f\Big(\frac{H^2}{S}\Big)\Big], \qquad \alpha = \frac{2r}{\sigma^2} - 1, \qquad f = C(K),$$</div>
+<div class="eq">$$d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}} .$$</div>
+<p>and $V = 0$ once the barrier has been touched.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short position is the negative of the long: $V_{\text{short}} = -V_{\text{long}}$, priced on the <a href="long-down-and-out-call.html">long page</a>.</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the knock-out</summary>
+<div class="eq">$$\text{Max gain} = D_0, \qquad \text{Breakeven} = K + D_0,$$</div>
+<p>and the loss is unlimited if the barrier is never touched. The discount against the call is $R(S)$, the price of the down-and-in call: a down-and-in and a down-and-out call together are a call (in-out parity). With $H = 90$ and the spot at 100 the discount is small, since paths that touch 90 rarely finish above 100 within three months.</p>
+<p><em>Notation for the Greeks.</em> $S^* = H^2/S$, $\lambda = (H/S)^{\alpha}$, $L = \ln(H/S)$, $\alpha' = \partial\alpha/\partial\sigma = -4r/\sigma^3$, $\alpha'' = 12r/\sigma^4$; $f^*$ and $X^*$ are the price and Greek $X$ of $f$ at the spot $S^*$. Then $\partial\lambda/\partial S = -\alpha\lambda/S$, $\partial S^*/\partial S = -S^*/S$, $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $\lambda$ and $S^*$ do not depend on $t$.</p>
+</details>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when the spot rises, more than a short call near the barrier."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity over the plotted range."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses when implied volatility rises over the plotted range."
+  },
+  {
+    "greek": "theta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains value as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\begin{aligned} \Delta &amp;= -\big(\Delta_f(S) - \Delta_R\big), \\ \Delta_R &amp;= -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big) \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=delta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\begin{aligned} \Gamma &amp;= -\big(\Gamma_f(S) - \Gamma_R\big), \\ \Gamma_R &amp;= \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big] \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=gamma">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\begin{aligned} \nu &amp;= -\big(\nu_f(S) - \nu_R\big), \\ \nu_R &amp;= \lambda\big(\alpha' L\,f^* + \nu^*\big) \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=vega">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\begin{aligned} \Theta &amp;= -\big(\Theta_f(S) - \Theta_R\big), \\ \Theta_R &amp;= \lambda\,\Theta^* \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=theta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\begin{aligned} \rho &amp;= -\big(\rho_f(S) - \rho_R\big), \\ \rho_R &amp;= \lambda\Big(\dfrac{2}{\sigma^2}L\,f^* + \rho^*\Big) \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=rho">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\begin{aligned} \text{vanna} &amp;= -\big(\text{vanna}_f(S) - \text{vanna}_R\big), \\ \text{vanna}_R &amp;= -\dfrac{\lambda}{S}\big[\alpha' L(\alpha f^* + S^*\Delta^*) + \alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big] \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=vanna">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\begin{aligned} \text{volga} &amp;= -\big(\text{volga}_f(S) - \text{volga}_R\big), \\ \text{volga}_R &amp;= \lambda\big[\alpha'^2L^2f^* + 2\alpha' L\nu^* + \alpha'' L\,f^* + \text{volga}^*\big] \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=volga">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\begin{aligned} \text{charm} &amp;= -\big(\text{charm}_f(S) - \text{charm}_R\big), \\ \text{charm}_R &amp;= -\dfrac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=charm">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\begin{aligned} \text{veta} &amp;= -\big(\text{veta}_f(S) - \text{veta}_R\big), \\ \text{veta}_R &amp;= \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=veta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\begin{aligned} \text{speed} &amp;= -\big(\text{speed}_f(S) - \text{speed}_R\big), \\ \text{speed}_R &amp;= -\dfrac{\lambda}{S^3}\big[\alpha(\alpha+1)(\alpha+2)f^* + 3(\alpha+1)(\alpha+2)S^*\Delta^* + 3(\alpha+2)S^{*2}\Gamma^* + S^{*3}\text{speed}^*\big] \end{aligned}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-down-and-out-call&amp;g=speed">long page</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Monitoring.</em> The formula assumes the barrier is watched continuously. With daily fixings, shift the barrier away from the spot by the factor $e^{-0.5826\,\sigma\sqrt{\Delta t}}$ (Broadie, Glasserman and Kou, 1997), $\Delta t$ the time between fixings.</li>
+<li><em>Gap risk at the barrier.</em> Near $H$ the seller's hedge changes fast, and a gap through the barrier can leave it long or short the stock with no option behind it.</li>
+<li><em>Static hedge.</em> The seller covers the option with the long call and the short puts of the replication above (Carr, Ellis and Gupta, 1998); with a non-zero rate or a skew the put quantity is adjusted.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Asian Put · GreekLab</title>
+<meta name="description" content="Short Asian Put: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-asian-put">
+
+<section data-slot="definition">
+<p>A short Asian put is the sale of an Asian put: you owe $(K - G_T)^+$ at expiry, where $G_T$ is the geometric average of the spot over the option's life, and you receive its premium today.</p>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the average price to stay above the strike and want to collect the premium.</li>
+<li>Banks sell Asian puts to clients who earn revenue at an average price and want a floor on it; the seller is exposed to a sustained fall, not to a last-day drop.</li>
+<li>The loss is at most the strike minus the premium, reached if the average goes to zero.</li>
+</ul>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = -(K - G_T)^+, \qquad G_T = \exp\!\Big(\frac{1}{T}\int_0^T \ln S_t\,dt\Big), \qquad \text{P\&amp;L}_T = \text{Payoff} + D_0 .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = -e^{-r\tau}\big[K\,N(-d_2) - F\,N(-d_1)\big], \qquad F = S\,e^{\frac12(r - \sigma^2/6)\tau}, \qquad s = \sigma\sqrt{\tau/3},$$</div>
+<div class="eq">$$d_1 = \frac{\ln(F/K) + \tfrac12 s^2}{s}, \qquad d_2 = d_1 - s .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short position is the negative of the long: $V_{\text{short}} = -V_{\text{long}}$, priced on the <a href="long-asian-put.html">long page</a>.</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Cheaper than the put, and the axis</summary>
+<p>The average has volatility $\sigma/\sqrt3$, so near the strike the Asian put costs well under the put on the same strike. Its forward is below $Se^{r\tau}$, which works the other way: deep in the money, where volatility matters little, the Asian put is worth a little more than the put.</p>
+<div class="eq">$$\text{Max gain} = D_0, \qquad \text{Breakeven} = K - D_0 \text{ (for the average } G_T\text{)},$$</div>
+<p>and $\text{Max loss} = K - D_0$, if the average goes to zero. On the plot, the expiry line is drawn against the average $G_T$ and the today line against the spot $S$. The Greeks are those of an option whose averaging starts now: each point of the Greek charts is a new option averaging over its remaining life. Once fixings have accrued, the average so far enters the price and the Greeks change.</p>
+<p><em>Notation for the Greeks.</em> $G = F/S$, $m = \tfrac12(d_1 + d_2)$, $\kappa = \partial d_1/\partial\tau = \dfrac{r/2 + \sigma^2/12}{s} - \dfrac{d_1}{2\tau}$; $\partial d_1/\partial S = 1/(Ss)$, $\partial d_1/\partial\sigma = -m/\sigma$, $\partial F/\partial\sigma = -\tfrac16\sigma\tau F$, $\partial F/\partial r = \tfrac12\tau F$, $\partial F/\partial\tau = \tfrac12(r - \sigma^2/6)F$, $\partial s/\partial\sigma = \sqrt{\tau/3}$, $\partial s/\partial\tau = s/(2\tau)$, and $FN'(d_1) = KN'(d_2)$.</p>
+</details>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,1)$",
+    "effect": "Gains when the spot rises."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Hedged, the position loses on large moves either way."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-rKe^{-r\\tau},\\,+\\infty)$",
+    "effect": "Usually gains value as time passes; loses deep in the money."
+  },
+  {
+    "greek": "rho",
+    "range": "$(0,\\,K\\tau e^{-r\\tau})$",
+    "effect": "Gains when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = e^{-r\tau}G\,N(-d_1)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=delta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\dfrac{e^{-r\tau}G\,N'(d_1)}{S\,s}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=gamma">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -e^{-r\tau}F\Big[N'(d_1)\sqrt{\tau/3} + \dfrac{\sigma\tau}{6}N(-d_1)\Big]$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=vega">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = -\Big(rV_{\text{long}} + e^{-r\tau}F\Big[\tfrac12\big(r - \tfrac{\sigma^2}{6}\big)N(-d_1) - \dfrac{N'(d_1)\,s}{2\tau}\Big]\Big)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=theta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = \tau e^{-r\tau}\big[K\,N(-d_2) - \tfrac12 F\,N(-d_1)\big]$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=rho">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = -e^{-r\tau}G\Big[\dfrac{\sigma\tau}{6}N(-d_1) - \dfrac{m\,N'(d_1)}{\sigma}\Big]$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=vanna">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -e^{-r\tau}F\Big[-\big(\tfrac{\sigma\tau}{6}\big)^2N(-d_1) - \tfrac{\sigma\tau}{6}\sqrt{\tau/3}\,N'(d_1) + \sqrt{\tau/3}\,\dfrac{d_1 m}{\sigma}N'(d_1) + \dfrac{\tau}{6}N(-d_1) + \dfrac{\tau}{6}m\,N'(d_1)\Big]$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=volga">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = e^{-r\tau}G\Big[\tfrac12\big(r + \tfrac{\sigma^2}{6}\big)N(-d_1) + N'(d_1)\,\kappa\Big]$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=charm">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -\Big(\tfrac12\big(r + \tfrac{\sigma^2}{6}\big)\nu_{\text{long}} - e^{-r\tau}F\Big[\dfrac{N'(d_1)}{2\sqrt{3\tau}} + \dfrac{\sigma}{6}N(-d_1) - \Big(d_1\sqrt{\tau/3} + \dfrac{\sigma\tau}{6}\Big)N'(d_1)\,\kappa\Big]\Big)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=veta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = \dfrac{e^{-r\tau}G\,N'(d_1)}{S^2 s}\Big(1 + \dfrac{d_1}{s}\Big)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-asian-put&amp;g=speed">long page</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Arithmetic averages.</em> Listed and OTC Asians average the spot arithmetically. The arithmetic average is always at least the geometric one, so an arithmetic put is worth at most the geometric put: the seller of an arithmetic put owes less than the geometric price suggests.</li>
+<li><em>Seasoned options.</em> Once fixings have accrued, the average so far is known: if it is already well below the strike, the seller's loss is largely locked in.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

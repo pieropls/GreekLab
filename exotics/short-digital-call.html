@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Digital Call · GreekLab</title>
+<meta name="description" content="Short Digital Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-digital-call">
+
+<section data-slot="definition">
+<p>A short digital call is the sale of a digital call: you owe a fixed amount $Q$ at expiry if the underlying ends above the strike $K$, and nothing otherwise ($Q = 10$ on the plots). You receive $D_0 = Qe^{-r\tau}N(d_2)$ today.</p>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to end below the strike and want to collect the premium $D_0$ on that view.</li>
+<li>The loss is capped at $Q - D_0$, but it is all or nothing: a small move across the strike at expiry turns the full gain into the full loss.</li>
+<li>Desks sell digitals inside structured notes and cover them with call spreads.</li>
+</ul>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = -Q\,\mathbf{1}_{\{S_T &gt; K\}}, \qquad \text{P\&amp;L}_T = D_0 - Q\,\mathbf{1}_{\{S_T &gt; K\}} .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = -Qe^{-r\tau}N(d_2), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}} .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short position is the negative of the long: $V_{\text{short}} = -V_{\text{long}}$, priced on the <a href="long-digital-call.html">long page</a>.</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the call spread</summary>
+<div class="eq">$$\text{Max gain} = D_0 \;(S_T \le K), \qquad \text{Max loss} = Q - D_0 \;(S_T &gt; K), \qquad \text{Breakeven} = K,$$</div>
+<p>where the payoff jumps. A digital is the limit of a call spread: $(Q/h)\big[C(K - h) - C(K)\big] \to -Q\,\partial C/\partial K = Qe^{-r\tau}N(d_2)$ as $h \to 0$. Desks price and hedge it as a tight call spread. With a skew, $\partial C/\partial K$ includes the slope of implied volatility in the strike: on equities, where implied volatility falls with the strike, the digital call is worth more than $Qe^{-r\tau}N(d_2)$.</p>
+<p><em>Notation for the Greeks.</em> $D = Qe^{-r\tau}$, and $\partial d_2/\partial S = 1/(S\sigma\sqrt\tau)$, $\partial d_2/\partial\sigma = -d_1/\sigma$, $\partial d_2/\partial t = -(2r\tau - d_1\sigma\sqrt\tau)/(2\tau\sigma\sqrt\tau)$, $\partial d_2/\partial r = \sqrt\tau/\sigma$, $N''(x) = -xN'(x)$.</p>
+</details>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Negative, concentrated near the strike; unbounded close to expiry."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity below the strike, long above it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses from rising volatility below the strike, gains above it."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains with time below the strike, loses above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-\\infty,\\,Q\\tau e^{-r\\tau})$",
+    "effect": "Mostly negative; positive deep in the money."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = -\dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=delta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = \dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{S^2\sigma^2\tau}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=gamma">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = \dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{\sigma}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=vega">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = -\Big(rQe^{-r\tau}N(d_2) - Qe^{-r\tau}N'(d_2)\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\Big)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=theta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -\Big(-\tau Qe^{-r\tau}N(d_2) + \dfrac{Qe^{-r\tau}N'(d_2)\sqrt{\tau}}{\sigma}\Big)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=rho">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = -\dfrac{Qe^{-r\tau}N'(d_2)\,(d_1d_2 - 1)}{S\sigma^2\sqrt{\tau}}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=vanna">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -\dfrac{Qe^{-r\tau}N'(d_2)\,(d_1 + d_2 - d_1^2d_2)}{\sigma^2}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=volga">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = -\dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}\left(r + \dfrac{1}{2\tau} + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\right)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=charm">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -\dfrac{Qe^{-r\tau}N'(d_2)}{\sigma}\left(\dfrac{2r\tau - d_2\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}} - d_1\Big(r + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\Big)\right)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=veta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = -\dfrac{Qe^{-r\tau}N'(d_2)}{S^3\sigma^2\tau}\left(2d_1 + \dfrac{d_1d_2 - 1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-call&amp;g=speed">long page</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Pin risk.</em> Close to expiry with the spot near the strike, a small move switches what you owe between 0 and $Q$, and the hedge (a delta that can be huge) cannot follow. The seller overhedges by buying a call spread just below the strike, which pays at least what the digital owes.</li>
+<li><em>Skew.</em> The fair price depends on the slope of the smile at the strike, not only on its level: on equities, a seller who charges $Qe^{-r\tau}N(d_2)$ sells the digital call too cheap.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

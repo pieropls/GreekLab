@@ -4,7 +4,7 @@ Every strategy page is rendered by `assets/js/strategy.js` from the content slot
 
 ## 1. Strategy object
 
-`CATALOGUE` (`assets/js/legs.js`) has two sections: `VANILLA_GROUPS` (40 pages in 8 groups: name, direction tag, vol tag) and `EXOTIC_GROUPS` (15 pages in 4 groups: name and direction; the vol tag is computed from the sign of the engine's vega at S = 100, σ 20%, r 4%, and barrier and note cards get an outlined grey tag, the barrier's regime or `capital at risk`). Each entry carries its `section`, the folder of its page. A new page goes into its group, and its strategy object into `LIVE`, keyed by its slug:
+`CATALOGUE` (`assets/js/legs.js`) has two sections: `VANILLA_GROUPS` (40 pages in 8 groups: name, direction tag, vol tag) and `EXOTIC_GROUPS` (24 pages in 5 groups: name and direction; the vol tag is computed from the sign of the engine's vega at S = 100, σ 20%, r 4%, and barrier and note cards get an outlined grey tag, the barrier's regime or `capital at risk`). Each entry carries its `section`, the folder of its page. A new page goes into its group, and its strategy object into `LIVE`, keyed by its slug:
 
 ```js
 const LIVE = {

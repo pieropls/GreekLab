@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Digital Put · GreekLab</title>
+<meta name="description" content="Short Digital Put: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-digital-put">
+
+<section data-slot="definition">
+<p>A short digital put is the sale of a digital put: you owe a fixed amount $Q$ at expiry if the underlying ends below the strike $K$, and nothing otherwise. You receive $D_0 = Qe^{-r\tau}N(-d_2)$ today.</p>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying to end above the strike and want to collect the premium $D_0$ on that view.</li>
+<li>The loss is capped at $Q - D_0$ but comes all at once if the underlying ends below the strike, typically in a sell-off.</li>
+</ul>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = -Q\,\mathbf{1}_{\{S_T &lt; K\}}, \qquad \text{P\&amp;L}_T = D_0 - Q\,\mathbf{1}_{\{S_T &lt; K\}} .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = -Qe^{-r\tau}N(-d_2), \qquad d_{1,2} = \frac{\ln(S/K) + \left(r \pm \tfrac12\sigma^2\right)\tau}{\sigma\sqrt{\tau}} .$$</div>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short position is the negative of the long: $V_{\text{short}} = -V_{\text{long}}$, priced on the <a href="long-digital-put.html">long page</a>.</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds, and the digital call</summary>
+<p>A digital call and a digital put on the same strike pay $Q$ in every state, so their prices add up to a bond: $Qe^{-r\tau}N(d_2) + Qe^{-r\tau}N(-d_2) = Qe^{-r\tau}$. Every Greek of the digital put is minus the digital call's, except theta and rho, which add the bond's.</p>
+<div class="eq">$$\text{Max gain} = D_0 \;(S_T \ge K), \qquad \text{Max loss} = Q - D_0, \qquad \text{Breakeven} = K .$$</div>
+</details>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Positive, concentrated near the strike."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Long convexity below the strike, short above it."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Gains from rising volatility below the strike, loses above it."
+  },
+  {
+    "greek": "theta",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Loses value with time below the strike, gains above it."
+  },
+  {
+    "greek": "rho",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = \dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=delta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{S^2\sigma^2\tau}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=gamma">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -\dfrac{Qe^{-r\tau}N'(d_2)\,d_1}{\sigma}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=vega">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = -\Big(rQe^{-r\tau}N(-d_2) + Qe^{-r\tau}N'(d_2)\dfrac{2r\tau - d_1\sigma\sqrt\tau}{2\tau\sigma\sqrt\tau}\Big)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=theta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -\Big(-\tau Qe^{-r\tau}N(-d_2) - \dfrac{Qe^{-r\tau}N'(d_2)\sqrt\tau}{\sigma}\Big)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=rho">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = -\dfrac{Qe^{-r\tau}N'(d_2)\,(1 - d_1d_2)}{S\sigma^2\sqrt{\tau}}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=vanna">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -\dfrac{Qe^{-r\tau}N'(d_2)\,(d_1^2d_2 - d_1 - d_2)}{\sigma^2}$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=volga">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = \dfrac{Qe^{-r\tau}N'(d_2)}{S\sigma\sqrt{\tau}}\left(r + \dfrac{1}{2\tau} + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\right)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=charm">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = \dfrac{Qe^{-r\tau}N'(d_2)}{\sigma}\left(\dfrac{2r\tau - d_2\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}} - d_1\Big(r + d_2\,\dfrac{2r\tau - d_1\sigma\sqrt{\tau}}{2\tau\sigma\sqrt{\tau}}\Big)\right)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=veta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = \dfrac{Qe^{-r\tau}N'(d_2)}{S^3\sigma^2\tau}\left(2d_1 + \dfrac{d_1d_2 - 1}{\sigma\sqrt{\tau}}\right)$$</div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-digital-put&amp;g=speed">long page</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Pin risk.</em> As for the short digital call, the hedge cannot follow the jump in what you owe at the strike close to expiry; the seller overhedges with a put spread just above the strike.</li>
+<li><em>Skew.</em> With equity skew, the digital put is worth less than $Qe^{-r\tau}N(-d_2)$: the seller's fair premium is below the flat-volatility price.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

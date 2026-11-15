@@ -10,7 +10,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 |---|---|---|---|
 | 00 | Basics | Conventions, notation and the Greeks, in one place. Start here. | live |
 | 01 | Vanillas | Calls and puts, and the strategies built from them. Forty pages, ten Greeks each. | 40 pages, all live |
-| 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 15 pages and an explainer, all live |
+| 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 24 pages and an explainer, all live |
 | 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
 | 04 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
 | 05 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |

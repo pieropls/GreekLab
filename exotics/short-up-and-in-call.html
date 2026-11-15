@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Up-and-In Call · GreekLab</title>
+<meta name="description" content="Short Up-and-In Call: definition, payoff, price, Greek exposure and ten interactive Greeks with full derivations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Content only. Layout, charts and numbering come from assets/js/strategy.js.
+     Slots and markup contract: docs/strategy-template.md. -->
+<main class="strategy" data-slug="short-up-and-in-call">
+
+<section data-slot="definition">
+<p>A short up-and-in call is the sale of an up-and-in call: if the spot rises to the barrier $H &gt; K$ before expiry ($K = 100$, $H = 110$), you owe the call's payoff at expiry; if it never does, you keep the premium.</p>
+</section>
+
+<section data-slot="when">
+<ul>
+<li>You expect the underlying not to rise to $H$ before expiry, and want to collect the premium on that view.</li>
+<li>The risk is a strong rally: once the barrier is touched, you are short a call, with unlimited loss.</li>
+</ul>
+</section>
+
+<section data-slot="payoff">
+<div class="eq">$$\text{Payoff} = -(S_T - K)^+\,\mathbf{1}_{\{\max_{t \le T} S_t \ge H\}} .$$</div>
+</section>
+
+<section data-slot="price">
+<div class="eq">$$V = -\big(V_{\text{vanilla}} - V_{\text{out}}\big),$$</div>
+<p>for $S &lt; H$, with $V_{\text{vanilla}} = C(S)$ and $V_{\text{out}}$ the <a href="up-and-out-call.html">Up-and-Out Call</a>; $V = -C(S)$ once the barrier has been touched.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>The short position is the negative of the long: $V_{\text{short}} = -V_{\text{long}}$, priced on the <a href="long-up-and-in-call.html">long page</a>.</p>
+</details>
+<p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
+</section>
+
+<section data-slot="after-plot">
+<details class="derivation"><summary>Bounds</summary>
+<p>$\text{Max gain} = D_0$; once knocked in, $\text{Breakeven} = K + D_0$ and the loss is unlimited. The difference from the short call is exactly the up-and-out call.</p>
+</details>
+</section>
+
+<script type="application/json" data-slot="exposure">
+[
+  {
+    "greek": "delta",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Short, more than a short call just below the barrier."
+  },
+  {
+    "greek": "gamma",
+    "range": "$(-\\infty,\\,+\\infty)$",
+    "effect": "Short convexity over the plotted range."
+  },
+  {
+    "greek": "vega",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when implied volatility rises."
+  },
+  {
+    "greek": "theta",
+    "range": "$(0,\\,+\\infty)$",
+    "effect": "Gains value as time passes."
+  },
+  {
+    "greek": "rho",
+    "range": "$(-\\infty,\\,0)$",
+    "effect": "Loses when rates rise."
+  }
+]
+</script>
+
+<article data-greek="delta">
+<div class="formula">$$\Delta = -\big(\Delta_{\text{vanilla}} - \Delta_{\text{out}}\big)$$<p class="formula-line">$\Delta_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=delta">Up-and-Out Call Delta</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=delta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="gamma">
+<div class="formula">$$\Gamma = -\big(\Gamma_{\text{vanilla}} - \Gamma_{\text{out}}\big)$$<p class="formula-line">$\Gamma_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=gamma">Up-and-Out Call Gamma</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=gamma">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vega">
+<div class="formula">$$\nu = -\big(\nu_{\text{vanilla}} - \nu_{\text{out}}\big)$$<p class="formula-line">$\nu_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=vega">Up-and-Out Call Vega</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=vega">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="theta">
+<div class="formula">$$\Theta = -\big(\Theta_{\text{vanilla}} - \Theta_{\text{out}}\big)$$<p class="formula-line">$\Theta_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=theta">Up-and-Out Call Theta</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=theta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="rho">
+<div class="formula">$$\rho = -\big(\rho_{\text{vanilla}} - \rho_{\text{out}}\big)$$<p class="formula-line">$\rho_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=rho">Up-and-Out Call Rho</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=rho">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="vanna">
+<div class="formula">$$\text{vanna} = -\big(\text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}\big)$$<p class="formula-line">$\text{vanna}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=vanna">Up-and-Out Call Vanna</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=vanna">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="volga">
+<div class="formula">$$\text{volga} = -\big(\text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}\big)$$<p class="formula-line">$\text{volga}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=volga">Up-and-Out Call Volga</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=volga">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="charm">
+<div class="formula">$$\text{charm} = -\big(\text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}\big)$$<p class="formula-line">$\text{charm}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=charm">Up-and-Out Call Charm</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=charm">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="veta">
+<div class="formula">$$\text{veta} = -\big(\text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}\big)$$<p class="formula-line">$\text{veta}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=veta">Up-and-Out Call Veta</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=veta">long page</a>.</p>
+</details>
+</article>
+
+<article data-greek="speed">
+<div class="formula">$$\text{speed} = -\big(\text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}\big)$$<p class="formula-line">$\text{speed}_{\text{out}}$ = <a href="greek.html?s=up-and-out-call&amp;g=speed">Up-and-Out Call Speed</a></p></div>
+<p>Every Greek of the short is the negative of the long's.</p>
+<details class="derivation"><summary>Derivation</summary>
+<p>Differentiate $V_{\text{short}} = -V_{\text{long}}$; see the <a href="greek.html?s=long-up-and-in-call&amp;g=speed">long page</a>.</p>
+</details>
+</article>
+
+<section data-slot="notes">
+<ul>
+<li><em>Monitoring.</em> The formula assumes the barrier is watched continuously. With daily fixings, shift the barrier away from the spot by the factor $e^{+0.5826\,\sigma\sqrt{\Delta t}}$ (Broadie, Glasserman and Kou, 1997), $\Delta t$ the time between fixings.</li>
+<li><em>Gap risk at the barrier.</em> Near $H$ the seller's hedge changes fast, and a gap through the barrier can leave it long or short the stock with no option behind it.</li>
+<li><em>Mostly a short call.</em> For a strike below the barrier the knock-in condition costs little: the premium received is most of a call's, and so is the risk.</li>
+</ul>
+</section>
+
+</main>
+<script type="module" src="../assets/js/strategy.js"></script>
+</body>
+</html>

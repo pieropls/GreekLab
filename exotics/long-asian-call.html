@@ -36,6 +36,7 @@
 <li>Its mean gives $\mathbb{E}^{\mathbb{Q}}[G_T] = S\exp\big(\tfrac12(r - \tfrac12\sigma^2)\tau + \tfrac16\sigma^2\tau\big) = S e^{\frac12(r - \sigma^2/6)\tau} = F$.</li>
 <li>A call on a lognormal variable with mean $F$ and log-variance $s^2$, discounted at $r$, is $e^{-r\tau}\big[FN(d_1) - KN(d_2)\big]$ (the Black formula, as on the Long Call page with $Se^{r\tau}$ replaced by $F$). $\blacksquare$</li>
 </ol>
+<p>The geometric average of a geometric Brownian motion is itself lognormal, so the Asian call is exactly a European call on a modified underlying: same spot and strike, volatility $\sigma/\sqrt3$, and a dividend yield $q = \tfrac12(r + \sigma^2/6)$. The chart below prices that European call with the Black-Scholes formula; the two curves coincide. For the arithmetic average traded in markets there is no such identity: desks hedge it with a delta that shrinks as fixings accrue, and use the geometric call as a control variate when they price it by Monte Carlo.</p>
 </details>
 <p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
 </section>
@@ -56,25 +57,6 @@
 <li><em>Robust at expiry</em>: a spike or a manipulation on the last day moves the average little.</li>
 </ul>
 </section>
-
-<section data-slot="replication">
-<p>The geometric average of a geometric Brownian motion is itself lognormal, so the Asian call is exactly a European call on a modified underlying: same spot and strike, volatility $\sigma/\sqrt3$, and a dividend yield $q = \tfrac12(r + \sigma^2/6)$. The chart below prices that European call with the Black-Scholes formula; the two curves coincide. For the arithmetic average traded in markets there is no such identity: desks hedge it with a delta that shrinks as fixings accrue, and use the geometric call as a control variate when they price it by Monte Carlo.</p>
-</section>
-
-<script type="application/json" data-slot="replica">
-{
-  "label": "European call, modified underlying",
-  "instruments": [
-    {
-      "type": "call",
-      "K": "K",
-      "qty": 1,
-      "sigma": "sigma / sqrt(3)",
-      "q": "(r + sigma^2/6) / 2"
-    }
-  ]
-}
-</script>
 
 <script type="application/json" data-slot="exposure">
 [
