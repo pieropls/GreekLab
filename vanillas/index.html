@@ -21,23 +21,34 @@
   <div class="catalogue"></div>
 </main>
 <script type="module">
-  import { injectHeader, tagsHTML } from '../assets/js/ui.js';
-  import { CATALOGUE } from '../assets/js/legs.js';
+  import { injectHeader } from '../assets/js/ui.js';
+  import { vanillaCards } from '../assets/js/legs.js';
   import { sparkline } from '../assets/js/charts.js';
   injectHeader();
 
-  const entries = CATALOGUE.filter((e) => e.section === 'vanillas');
-  const groups = [...new Set(entries.map((e) => e.group))];
-  const card = (e) => {
-    const spark = e.strategy ? sparkline(e.strategy) : '<span></span>';
-    const foot = `<span class="tags">${tagsHTML(e)}</span>` + (e.live ? '<span class="arrow">→</span>' : '<span class="tag">in progress</span>');
-    return e.live
-      ? `<a class="cat-card" href="${e.slug}.html">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></a>`
-      : `<div class="cat-card off">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></div>`;
+  // One card per structure, one button per page (vanillaCards in legs.js). A button holds
+  // its label (Long, Short, Open or a named pair's) and the page's payoff sparkline.
+  const button = ({ label, side, entry }) => {
+    const spark = entry.strategy ? sparkline(entry.strategy, { w: 120, h: 24 }) : '<svg class="spark" viewBox="0 0 120 24" aria-hidden="true"></svg>';
+    const inner = `<span class="tag side ${side}">${label}</span>${spark}`;
+    return entry.live
+      ? `<a class="cat-btn" href="${entry.slug}.html" aria-label="${entry.name}" title="${entry.name}">${inner}</a>`
+      : `<span class="cat-btn off" title="${entry.name}">${inner}</span>`;
   };
-  document.querySelector('.catalogue').innerHTML = groups
-    .map((g) => `<section class="cat-group"><h2>${g}</h2><div class="cat-grid">${entries.filter((e) => e.group === g).map(card).join('')}</div></section>`)
-    .join('');
+  const card = (c) => `<div class="vcard"><span class="name">${c.name}</span><div class="btns">${c.buttons.map(button).join('')}</div></div>`;
+  const group = (g) => `<section class="cat-group"><h2>${g.group}</h2><div class="cat-grid">${g.cards.map(card).join('')}</div></section>`;
+
+  // Two consecutive groups of at most 2 cards each share one row; a group is paired once.
+  const groups = vanillaCards();
+  let html = '';
+  for (let i = 0; i < groups.length; i++) {
+    const next = groups[i + 1];
+    if (next && groups[i].cards.length <= 2 && next.cards.length <= 2) {
+      html += `<div class="vcat-row">${group(groups[i])}${group(next)}</div>`;
+      i++;
+    } else html += group(groups[i]);
+  }
+  document.querySelector('.catalogue').innerHTML = html;
 </script>
 </body>
 </html>

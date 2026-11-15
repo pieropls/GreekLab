@@ -251,6 +251,43 @@ a.cat-card:hover .arrow { color: var(--accent); }
 .spark path { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .spark line { stroke: var(--line); stroke-width: 1; }
 
+/* Vanilla catalogue: one card per structure, one button per page. */
+.vcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.vcard .name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
+.vcard .btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cat-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--ink);
+  transition: border-color 150ms;
+}
+a.cat-btn:hover { border-color: var(--accent); text-decoration: none; }
+a.cat-btn:hover .spark path { stroke: var(--accent); }
+.cat-btn .spark { width: 100%; height: auto; }
+.cat-btn .spark path, .cat-btn .spark line { vector-effect: non-scaling-stroke; transition: stroke 150ms; }
+.cat-btn.off { opacity: 0.6; }
+.tag.side { align-self: flex-start; color: #fff; border-color: transparent; }
+.tag.side.long { background: var(--pos); }
+.tag.side.short { background: var(--neg); }
+.tag.side.open { background: var(--muted); }
+/* Two groups of at most two cards share a row: each half holds a 2-column grid, so the
+   cards keep the width of a 4-column row; a 1px line in the gap separates the halves. */
+.vcat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.vcat-row .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vcat-row > .cat-group + .cat-group { position: relative; }
+.vcat-row > .cat-group + .cat-group::before { content: ''; position: absolute; top: 0; bottom: 0; left: -7px; width: 1px; background: var(--line); }
+
 /* Strategy pages: content stays hidden until strategy.js has laid it out. */
 
 main.strategy:not(.ready), main.greek-page:not(.ready) { visibility: hidden; }
