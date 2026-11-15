@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How barriers work · GreekLab</title>
-<meta name="description" content="The eight barrier options, the one rule that prices them, regular and reverse barriers, and monitoring.">
+<meta name="description" content="How barrier options switch on and off, the four that trade, in-out parity, regular and reverse barriers, pricing by reflection and monitoring.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
@@ -20,21 +20,51 @@
     <header class="strat-head">
       <h1>How barriers work</h1>
     </header>
-<section id="eight">
-<h2><span class="n">01</span>Eight barriers</h2>
-<p>A barrier option is a call or a put that is switched off (<em>knock-out</em>) or switched on (<em>knock-in</em>) the first time the spot touches a level $H$ before expiry. The barrier is either below the spot (<em>down</em>) or above it (<em>up</em>). Calls and puts, in and out, up and down: eight options.</p>
-<p>The barrier is checked at every moment (continuous monitoring). Nothing is paid when an option knocks out, unless the contract adds a rebate; the options on this site have none.</p>
+<section id="switch">
+<h2><span class="n">01</span>Switched on, switched off</h2>
+<p>A barrier option is a call or a put with a level $H$. The first time the spot touches $H$ before expiry, a knock-out dies and a knock-in comes alive. Until then, a knock-out is a live option and a knock-in is the promise of one. The barrier is either below the spot (down) or above it (up), and it is checked at every moment. Nothing is paid when an option knocks out: the options on this site have no rebate.</p>
+<figure class="chart barrier-paths"></figure>
 </section>
-<section id="rule">
-<h2><span class="n">02</span>One rule prices all of them</h2>
-<p>A knock-out pays the European payoff on the paths that never touch $H$. Write $f$ for the price of that payoff restricted to the <em>live side</em> at expiry (above $H$ for a down barrier, below for an up barrier). Then</p>
-<div class="eq">$$V_{\text{out}}(S) = f(S) - \Big(\frac{H}{S}\Big)^{\alpha} f\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2} - 1 .$$</div>
-<p>The second term is $f$ reflected through the barrier: it solves the same Black-Scholes equation, equals $f$ at $S = H$ (so the knock-out is worth zero there), and pays nothing on the live side at expiry. A knock-in is the rest of the vanilla:</p>
-<div class="eq">$$V_{\text{in}} = V_{\text{vanilla}} - V_{\text{out}} \qquad \text{(in-out parity).}$$</div>
-<p>Holding the knock-in and the knock-out is holding the vanilla: exactly one of the two is alive at expiry.</p>
+<section id="four">
+<h2><span class="n">02</span>The four that trade</h2>
+<div class="sketches four">
+<figure class="sketch" data-type="call" data-dir="up" data-knock="in">
+<p><a href="long-up-and-in-call.html">Up-and-in call</a>: a call that only exists after a rally to $H$, cheaper than the call, for a strong-rally view.</p>
+</figure>
+<figure class="sketch" data-type="call" data-dir="down" data-knock="out">
+<p><a href="long-down-and-out-call.html">Down-and-out call</a>: a call that dies if the spot falls to $H$, cheaper than the call, for a bull who does not expect a dip to $H$.</p>
+</figure>
+<figure class="sketch" data-type="put" data-dir="down" data-knock="in">
+<p><a href="long-down-and-in-put.html">Down-and-in put</a>: a put that only exists after a fall to $H$, the option investors sell inside every barrier note.</p>
+</figure>
+<figure class="sketch" data-type="put" data-dir="up" data-knock="out">
+<p><a href="long-up-and-out-put.html">Up-and-out put</a>: a put that dies if the spot rallies to $H$, cheaper than the put, for a bear who does not expect a rally first.</p>
+</figure>
+</div>
 </section>
-<section id="map">
-<h2><span class="n">03</span>The map</h2>
+<section id="parity">
+<h2><span class="n">03</span>Knock-in plus knock-out is the vanilla</h2>
+<p>Exactly one of a knock-in and its knock-out is alive at expiry, so together they pay the vanilla: $V_{\text{in}} + V_{\text{out}} = V_{\text{vanilla}}$. The table prices all eight at $K = 100$, $H = 90$ (down) or $110$ (up), 3 months, $\sigma = 20\%$, $r = 4\%$.</p>
+<div class="table-wrap">
+<table class="c3 c4 parity-table">
+<colgroup><col style="width: 34%"><col style="width: 30%"><col style="width: 18%"><col style="width: 18%"></colgroup>
+<thead><tr><th>Barrier</th><th>Kind</th><th>Price</th><th>Share of the vanilla</th></tr></thead>
+<tbody>
+<tr data-slug="long-up-and-in-call"></tr>
+<tr data-slug="long-down-and-out-call"></tr>
+<tr data-slug="long-down-and-in-put"></tr>
+<tr data-slug="long-up-and-out-put"></tr>
+<tr data-slug="up-and-out-call"></tr>
+<tr data-slug="down-and-out-put"></tr>
+<tr data-slug="down-and-in-call"></tr>
+<tr data-slug="up-and-in-put"></tr>
+</tbody>
+</table>
+</div>
+<p>Two of them are worth almost nothing. A down-and-in call only comes alive after the spot has fallen to 90, from where it must climb back above 100 to pay; an up-and-in put is its mirror. They rarely trade on their own: they are what is left of the vanilla once the regular knock-out has taken almost all of it. Two others are cheap for the opposite reason: an up-and-out call and a down-and-out put die exactly where they would pay the most.</p>
+</section>
+<section id="reverse">
+<h2><span class="n">04</span>Regular and reverse</h2>
 <p>Whether the barrier sits below or above the strike changes everything. A barrier is <em>regular</em> when the payoff is zero at the barrier, so the knock-out removes only paths that would have paid little. It is <em>reverse</em> when the payoff is positive at the barrier: the option can die deep in the money. Four of the sixteen cases are degenerate and are never traded.</p>
 <div class="table-wrap">
 <table class="c2 c3 barrier-map">
@@ -54,34 +84,114 @@
 </div>
 <p>The pages of this section use a strike of 100, down barriers at 90 and up barriers at 110: four of the options are regular and four reverse.</p>
 <div class="sketches" aria-label="Payoffs at expiry of the four knock-outs"></div>
-</section>
-<section id="reverse">
-<h2><span class="n">04</span>Why reverse barriers are hard</h2>
 <p>On the live side, a reverse knock-out pays a payoff that is still large at the barrier. Written with vanillas, it contains a digital at $H$: the up-and-out call's live-side payoff is a call spread from $K$ to $H$ minus a digital paying $H - K$ above $H$. Close to expiry and near the barrier, that digital makes delta and gamma very large, and vega changes sign. Desks price reverse barriers with the barrier shifted a little toward the spot, a reserve for the hedge they cannot execute exactly at $H$.</p>
 </section>
+<section id="rule">
+<h2><span class="n">05</span>Pricing by reflection</h2>
+<p>A knock-out pays the European payoff on the paths that never touch $H$. Write $f$ for the price of that payoff restricted to the <em>live side</em> at expiry (above $H$ for a down barrier, below for an up barrier). Then</p>
+<div class="eq">$$V_{\text{out}}(S) = f(S) - \Big(\frac{H}{S}\Big)^{\alpha} f\Big(\frac{H^2}{S}\Big), \qquad \alpha = \frac{2r}{\sigma^2} - 1 .$$</div>
+<p>The second term is $f$ reflected through the barrier: it solves the same Black-Scholes equation, equals $f$ at $S = H$ (so the knock-out is worth zero there), and pays nothing on the live side at expiry. A knock-in is the rest of the vanilla:</p>
+<div class="eq">$$V_{\text{in}} = V_{\text{vanilla}} - V_{\text{out}} \qquad \text{(in-out parity).}$$</div>
+<p>Holding the knock-in and the knock-out is holding the vanilla: exactly one of the two is alive at expiry.</p>
+</section>
 <section id="monitoring">
-<h2><span class="n">05</span>Monitoring</h2>
+<h2><span class="n">06</span>Monitoring</h2>
 <p>Real contracts check the barrier at fixings, often daily closes. A discretely monitored barrier is touched less often than a continuous one; the standard correction moves the barrier away from the spot by the factor $e^{0.5826\,\sigma\sqrt{\Delta t}}$ (Broadie, Glasserman and Kou, 1997), with $\Delta t$ the time between fixings.</p>
 </section>
   </main>
 </div>
 <script type="module">
-  import { injectHeader, renderMath, toc } from '../assets/js/ui.js';
-  import { barrierRegime } from '../assets/js/legs.js';
-  import { barrierSketch } from '../assets/js/charts.js';
+  import { injectHeader, renderMath, toc, fmt } from '../assets/js/ui.js';
+  import { CATALOGUE, barrierRegime, strategyPrice } from '../assets/js/legs.js';
+  import { price } from '../assets/js/bs.js';
+  import { normals } from '../assets/js/mc.js';
+  import { Plot, C, el, chip, setOn, barrierSketch } from '../assets/js/charts.js';
   injectHeader();
-  // The four knock-outs at the reference strike and barriers, from the engine.
-  const sketches = document.querySelector('.sketches');
-  for (const [name, type, dir, H] of [['Down-and-out call', 'call', 'down', 90], ['Up-and-out call', 'call', 'up', 110], ['Down-and-out put', 'put', 'down', 90], ['Up-and-out put', 'put', 'up', 110]]) {
-    const leg = { type, side: 1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir, knock: 'out', H };
+  // A barrier leg at the reference strike and barriers (down 90, up 110), and its name.
+  const barrier = (type, dir, knock) => ({ type, side: 1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir, knock, H: dir === 'down' ? 90 : 110 });
+  const nameOf = (L) => `${L.dir[0].toUpperCase()}${L.dir.slice(1)}-and-${L.knock} ${L.type}`;
+
+  // 01: two daily spot paths from 100 over 3 months, from the seeded normals of mc.js (seed
+  // 7, so the chart never changes): the first that touches the up barrier 110 and ends
+  // between 95 and 109, and the first that never touches it and ends there too.
+  {
+    const n = 91, N = 1000, sigma = 0.2, r = 0.04, H = 110, dt = 0.25 / n;
+    const { Z } = normals(N, n);
+    const path = (p) => {
+      const pts = [[0, 100]];
+      for (let i = 0; i < n; i++) pts.push([i + 1, pts[i][1] * Math.exp((r - sigma * sigma / 2) * dt + sigma * Math.sqrt(dt) * Z[p * n + i])]);
+      return pts;
+    };
+    let touch = null;
+    let never = null;
+    for (let p = 0; p < N && !(touch && never); p++) {
+      const pts = path(p);
+      const end = pts.at(-1)[1];
+      if (end < 95 || end > 109) continue;
+      if (pts.some((q) => q[1] >= H)) touch ??= pts;
+      else never ??= pts;
+    }
+    const lines = [
+      { id: 'touch', label: 'touches H', chip: 'touches H: the knock-out dies, the knock-in comes alive', color: C.accent, width: 2, points: touch },
+      { id: 'never', label: 'never touches H', chip: 'never touches H', color: C.ink, width: 2, points: never },
+    ];
+    const fig = document.querySelector('.barrier-paths');
+    const chips = el('div', 'ctl-chips');
+    fig.appendChild(chips);
+    const plot = new Plot(fig, { clearLabels: true, ariaLabel: 'Two spot paths and an up barrier at 110' });
+    const shown = { touch: true, never: true };
+    const hit = touch.find((q) => q[1] >= H);
+    const ys = lines.flatMap((s) => s.points.map((q) => q[1]));
+    const draw = () => plot.render({
+      x: { domain: [0, n], label: 'days' },
+      y: { domain: [Math.min(...ys), Math.max(...ys, H)], tex: 'S' },
+      base: 100,
+      tip: { head: (v) => `spot · day ${Math.round(v)}`, val: (v) => fmt(v, 2) },
+      series: lines.filter((s) => shown[s.id]),
+      regions: [{ axis: 'y', from: H, to: Infinity, color: C.muted, opacity: 0.06 }],
+      markers: [{ id: 'H', axis: 'y', value: H, label: `barrier ${H}`, anchor: 'start', cls: 'level' }],
+      dots: shown.touch ? [{ id: 'hit', x: hit[0], y: hit[1], color: C.accent }] : [],
+    }, false);
+    for (const s of lines) {
+      const b = chip(s.chip, true, () => {
+        shown[s.id] = !shown[s.id];
+        setOn(b, shown[s.id]);
+        draw();
+      }, s);
+      chips.appendChild(b);
+    }
+    draw();
+  }
+
+  // 02: the four that trade, each sketch under its sentence.
+  for (const fig of document.querySelectorAll('.sketches.four .sketch')) barrierSketch(fig, barrier(fig.dataset.type, fig.dataset.dir, fig.dataset.knock));
+
+  // 03: the eight barriers priced by the engine at S = 100, against their vanilla.
+  for (const tr of document.querySelectorAll('.parity-table tr[data-slug]')) {
+    const e = CATALOGUE.find((x) => x.slug === tr.dataset.slug);
+    const L = e.strategy.legs[0];
+    const v = strategyPrice(e.strategy, 100, 0.2, 0.04);
+    const vanilla = price(L.type, 100, L.K, L.T, 0.2, 0.04);
+    tr.innerHTML = `<td><a href="${e.slug}.html">${nameOf(L)}</a>${e.rare ? ' <span class="tag kind">rarely traded</span>' : ''}</td>` +
+      `<td>${barrierRegime(L)}, knock-${L.knock}</td><td>${fmt(v, 4)}</td><td>${(100 * v / vanilla).toFixed(1)}%</td>`;
+  }
+
+  // 04: the four knock-outs, regular and reverse.
+  const sketches = document.querySelector('#reverse .sketches');
+  for (const [type, dir] of [['call', 'down'], ['call', 'up'], ['put', 'down'], ['put', 'up']]) {
+    const leg = barrier(type, dir, 'out');
     const fig = document.createElement('figure');
     fig.className = 'sketch';
-    fig.innerHTML = `<figcaption>${name} · ${barrierRegime(leg)}</figcaption>`;
+    fig.innerHTML = `<figcaption>${nameOf(leg)} · ${barrierRegime(leg)}</figcaption>`;
     sketches.appendChild(fig);
     barrierSketch(fig, leg);
   }
   renderMath();
-  toc(document.querySelector('.toc'), [{ id: 'eight', n: '01', label: 'Eight barriers' }, { id: 'rule', n: '02', label: 'One rule prices all of them' }, { id: 'map', n: '03', label: 'The map' }, { id: 'reverse', n: '04', label: 'Why reverse barriers are hard' }, { id: 'monitoring', n: '05', label: 'Monitoring' }]);
+  toc(document.querySelector('.toc'), [
+    { id: 'switch', n: '01', label: 'Switched on, switched off' }, { id: 'four', n: '02', label: 'The four that trade' },
+    { id: 'parity', n: '03', label: 'Knock-in plus knock-out is the vanilla' }, { id: 'reverse', n: '04', label: 'Regular and reverse' },
+    { id: 'rule', n: '05', label: 'Pricing by reflection' }, { id: 'monitoring', n: '06', label: 'Monitoring' },
+  ]);
 </script>
 </body>
 </html>

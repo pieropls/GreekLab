@@ -312,10 +312,12 @@ table.termsheet td:first-child { color: var(--muted); }
 .replica-readout .down { color: var(--neg); }
 .ctl-chips .chip.group { margin-left: 18px; }
 
-/* How barriers work: 2 x 2 payoff sketches. */
+/* How barriers work: 2 x 2 payoff sketches (the four that trade under their sentence). */
 .sketches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 8px 0 24px; }
 .sketch { margin: 0; }
 .sketch figcaption { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+.sketches.four .sketch { display: flex; flex-direction: column; }
+.sketches.four .sketch p { flex: 1; }
 
 /* Autocall pages: payoff panel (value, simulated paths, outcomes). */
 .panel-title { font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
@@ -369,7 +371,7 @@ th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; ver
 th { font-weight: 700; color: var(--ink); }
 td .katex { white-space: nowrap; }
 table.c1 :is(td, th):nth-child(1), table.c2 :is(td, th):nth-child(2),
-table.c3 :is(td, th):nth-child(3) { text-align: center; }
+table.c3 :is(td, th):nth-child(3), table.c4 :is(td, th):nth-child(4) { text-align: center; }
 /* Landing on a Basics row from a Greek page: an accent edge, not a fill. */
 tr:target > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 
@@ -469,6 +471,7 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .series-label { font-size: 12px; }
 .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .marker.strike { stroke-dasharray: 1 3; stroke-linecap: round; }
+.marker.level { stroke-width: 1.5; }
 .marker.barrier { stroke: var(--neg); stroke-width: 1.5; }
 .marker-label.barrier, .marker-label.region { fill: var(--neg); }
 .marker.barrier.in { stroke: var(--pos); }

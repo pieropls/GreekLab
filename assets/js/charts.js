@@ -18,6 +18,7 @@ export const C = {
   accent: token('--accent') || '#2F5BEA',
   pos: token('--pos') || '#1F8A4C',
   neg: token('--neg') || '#C2362F',
+  muted: token('--muted') || '#6B6B6B',
 };
 
 // Maturities: blue ramp, every line at least 3:1 contrast on white, with a dash
@@ -134,7 +135,8 @@ const barrierCurves = (strat, L, xs, shift) => {
 // but not listed; endLabel: false drops its end label. data.base (default 0) is the level
 // of the reference line, of the gain and loss fills and always inside the y-domain (100,
 // the price paid, on the structured notes). data.regions = [{from, to, color, opacity}] shades
-// vertical bands over the whole height (the far side of a barrier). A marker with fixed:
+// vertical bands over the whole height (the far side of a barrier), or with axis: 'y'
+// horizontal bands over the whole width (to may be infinite). A marker with fixed:
 // true keeps its anchor (a region's label, at the edge of the plot).
 
 export class Plot {
@@ -285,9 +287,13 @@ export class Plot {
     // Regions: vertical bands, behind the fills and series.
     const regions = this.gRegions.selectAll('rect').data(d.regions || []);
     regions.exit().remove();
-    const rAll = regions.enter().append('rect').attr('y', 0).merge(regions);
-    rAll.attr('fill', (q) => q.color).attr('fill-opacity', (q) => q.opacity).attr('height', ih);
-    tr(rAll).attr('x', (q) => x(q.from)).attr('width', (q) => Math.max(0, x(q.to) - x(q.from)));
+    const rAll = regions.enter().append('rect').merge(regions);
+    const inX = (v) => (v === -Infinity ? 0 : v === Infinity ? iw : Math.max(0, Math.min(iw, x(v))));
+    const inY = (v) => (v === Infinity ? 0 : v === -Infinity ? ih : Math.max(0, Math.min(ih, y(v))));
+    rAll.attr('fill', (q) => q.color).attr('fill-opacity', (q) => q.opacity);
+    tr(rAll)
+      .attr('x', (q) => (q.axis === 'y' ? 0 : inX(q.from))).attr('width', (q) => (q.axis === 'y' ? iw : inX(q.to) - inX(q.from)))
+      .attr('y', (q) => (q.axis === 'y' ? inY(q.to) : 0)).attr('height', (q) => (q.axis === 'y' ? inY(q.from) - inY(q.to) : ih));
 
     // Series.
     const paths = this.gSeries.selectAll('path.series').data(d.series.filter((s) => !s.tipOnly), (s) => s.id);
