@@ -22,19 +22,6 @@
 <p>A down-and-in call is a call that comes alive only if the spot falls to the barrier $H &lt; K$ before expiry ($K = 100$, $H = 90$). To pay, the stock must first fall to $H$ and then recover above the strike: a cheap call for a market expected to dip and rebound.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "call, knock-in"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 90, down, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(S_T − K)^+ if S touched H before expiry"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (S_T - K)^+\,\mathbf{1}_{\{\min_{t \le T} S_t \le H\}}, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
 </section>
@@ -54,7 +41,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>A cheap call bought by a client who expects a dip before a rally ("buy the dip" in option form).</li>
 <li>The other half of the down-and-out call: a desk that sells the knock-out to one client and the knock-in to another is flat a vanilla.</li>

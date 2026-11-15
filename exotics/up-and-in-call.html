@@ -22,19 +22,6 @@
 <p>An up-and-in call comes alive only if the spot rises to the barrier $H &gt; K$ before expiry ($K = 100$, $H = 110$). Every path that touches $H$ was in the money on the way, so it gives up only the paths that finish in the money without ever reaching $H$: it costs a little less than the call.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "call, knock-in"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 110, up, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(S_T − K)^+ if S touched H before expiry"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (S_T - K)^+\,\mathbf{1}_{\{\max_{t \le T} S_t \ge H\}} .$$</div>
 </section>
@@ -54,7 +41,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>A cheaper call for a strong rally view: if the stock does not reach $H$, the client accepts losing the moderate-rise scenario.</li>
 <li>Desks pair it with the up-and-out call: the two add up to the vanilla.</li>

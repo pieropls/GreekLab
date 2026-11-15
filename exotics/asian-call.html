@@ -22,17 +22,6 @@
 <p>An Asian call pays the excess of the average spot over the strike, $(G_T - K)^+$, where $G_T$ is the geometric average of the spot over the option's life. Averaging lowers the volatility of the underlying, so the option is cheaper than a call; it is the natural hedge for an exposure to an average price. Markets trade arithmetic averages, which have no closed form; the geometric average, priced here, has one and serves as their benchmark.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "geometric-average call"],
-  ["Strike", "K = 100"],
-  ["Averaging", "continuous, issue to expiry"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(G_T − K)^+"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (G_T - K)^+, \qquad G_T = \exp\!\Big(\frac{1}{T}\int_0^T \ln S_t\,dt\Big), \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
 </section>
@@ -60,7 +49,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>You are exposed to an average price, a commodity bought every month or revenue converted every week, and want to hedge the average, not the last day.</li>
 <li><em>Cheaper</em>: averaging lowers the volatility, so the protection costs less than a vanilla.</li>

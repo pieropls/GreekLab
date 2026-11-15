@@ -22,19 +22,6 @@
 <p>An up-and-in put comes alive only if the spot rises to the barrier $H &gt; K$ before expiry ($K = 100$, $H = 110$). It pays only if the stock first rallies to $H$ and then falls below the strike: cheap protection that starts after a rally.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "put, knock-in"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 110, up, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(K − S_T)^+ if S touched H before expiry"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (K - S_T)^+\,\mathbf{1}_{\{\max_{t \le T} S_t \ge H\}} .$$</div>
 </section>
@@ -54,7 +41,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>An investor who wants protection only after the market has risen, at a fraction of the put's cost.</li>
 <li>The other half of the up-and-out put.</li>

@@ -47,6 +47,30 @@ Copy `vanillas/_template.html` to `vanillas/<slug>.html` (an exotic: `exotics/_t
 
 Content only: no headings, wrappers or scripts inside the slots.
 
+**One layout for every page**, vanilla or exotic, rendered by one code path (`strategy.js`): breadcrumb (`Vanillas / <Name>` or `Exotics / <Name>`, linking to the section index), title and tags, then the sections, numbered in the order shown:
+
+1. **Introduction:** Definition · Term sheet (only with a `termsheet` slot) · Payoff · the price heading (*Black-Scholes price*, or *Monte Carlo price* when the strategy is an autocall) with the `price` slot · Plot, then the `after-plot` slot.
+2. **Tradability:** When to use it · Greek exposure, then the `exposure-note` slot.
+3. **Greeks:** the tiles (ten, or five on an autocall).
+4. **Replication:** only on pages with a `replication` slot: its text, then the replication chart.
+5. **Practical notes:** the `notes` slot.
+
+A page without Replication numbers its sections 01 to 04. Pages differ only by the slots they have and by their strategy object (an autocall, a barrier), never by their section.
+
+| Slot | Rendered under | Content |
+|---|---|---|
+| `definition` | 01 Introduction · Definition | `p.def-lead` ("A <name>:"), `ul.def-legs` (what the position is made of: holds, buys, sells, financed by, capped by, then the strike and expiry structure), one `p` on cost and intuition, optional `p.def-same` for a parity equivalent. Single options: one or two paragraphs. |
+| `payoff` | Payoff | Display equation(s). |
+| `termsheet` (JSON) | Term sheet | Structured notes only. `[[label, value], ...]`: two columns, no header, label muted. `S_T` is written with a subscript, `^+` as a superscript; `{regime}` is a computed value. |
+| `price` | Black-Scholes price (Monte Carlo price on an autocall) | Display equation(s), then a collapsed derivation. |
+| `after-plot` | Plot, under the chart | Optional; usually a collapsed derivation. |
+| `when` | 02 Tradability · When to use it | `<ul>` of short bullets. |
+| `exposure` (JSON) | Greek exposure table | `greek`, `range`, `effect` for delta, gamma, vega, theta, rho. No `sign`: it is computed. |
+| `exposure-note` | Under the exposure table | Optional muted line. |
+| `<article data-greek>` | The Greek page, opened from its tile | `<div class="formula">` with the closed form (display math; no subscripts naming the position, such as `_put` or `_short`: the page title says what the position is), one short `<p>`, one collapsed derivation. Empty parts are skipped. |
+| `replication` | Replication | Optional: the replication text; the chart comes from the `replica` JSON (below). |
+| `notes` | Practical notes | `<ul>`, each bullet led by an *italic* phrase. |
+
 ### Definition format
 
 The Definition of every multi-option or stock page says what the position is made of, as a short list in plain words, then the prose on cost and intuition, then, on a few pages, one muted *Same as* line. The single-option pages define the instrument itself and keep one or two paragraphs. Vocabulary of the list: *holds* the share; *buys* what is bought; *sells* what is sold; *financed by* the legs sold to pay for what is bought; *capped by* the legs bought to cap the loss of what is sold; a last item gives the strike and expiry structure (same expiry, same strike, near and far dates). Example:
@@ -68,30 +92,9 @@ The Definition of every multi-option or stock page says what the position is mad
 
 The Vanillas catalogue shows one card per structure, from `vanillaCards()` in `legs.js`. A mirror pair is named `Long X` / `Short X` in the same group and becomes one card `X` automatically, with a Long (green) and a Short (red) button. Any other pair goes in `NAMED_PAIRS`, with its card name and the two labels. Anything else is a single card with an Open (grey) button. No code changes for a new page.
 
-| Slot | Rendered under | Content |
-|---|---|---|
-| `definition` | 01 Introduction · Definition | `p.def-lead` ("A <name>:"), `ul.def-legs` (what the position is made of: holds, buys, sells, financed by, capped by, then the strike and expiry structure), one `p` on cost and intuition, optional `p.def-same` for a parity equivalent. Single options: one or two paragraphs. |
-| `payoff` | Payoff | Display equation(s). |
-| `price` | Black-Scholes price | Display equation(s), then a collapsed derivation. |
-| `after-plot` | Plot, under the chart | Optional; usually a collapsed derivation. |
-| `when` | 02 Tradability · When to use it | `<ul>` of short bullets. |
-| `exposure` (JSON) | Greek exposure table | `greek`, `range`, `effect` for delta, gamma, vega, theta, rho. No `sign`: it is computed. |
-| `<article data-greek>` | The Greek page, opened from its tile | `<div class="formula">` with the closed form (display math; no subscripts naming the position, such as `_put` or `_short`: the page title says what the position is), one short `<p>`, one collapsed derivation. Empty parts are skipped. |
-| `notes` | 04 Practical notes | `<ul>`, each bullet led by an *italic* phrase. |
-
 ## 4. Exotic pages
 
-An exotic page has five numbered sections: breadcrumb `Exotics / <Name>`, title and tags, then **01 Product** (Definition, Term sheet, Who uses it), **02 Payoff and price** (Plot, Payoff, Price, then the `after-plot` slot), **03 Replication** (text, legs table, comparison chart, caption), **04 Greeks** (Greek exposure table, Greek pages tiles), **05 Desk notes**. Vanilla pages are unchanged.
-
-Extra slots:
-
-| Slot | Content |
-|---|---|
-| `termsheet` (JSON) | `[[label, value], ...]`: two columns, no header, label muted. `S_T` is written with a subscript, `^+` as a superscript; `{regime}` is a computed value. |
-| `who` | `<ul>`, replaces `when`. |
-| `replication` | The replication text. |
-| `replica` (JSON) | The replicating portfolio (below). |
-| `exposure-note` | Optional muted line under the exposure table. |
+Exotic pages use the layout of section 3, like the vanilla pages. Most have a `replication` slot and its `replica` JSON; the structured notes also have a `termsheet`.
 
 **Replica JSON** (`assets/js/replica.js`): `{label, instruments, controls?, liveSide?, note?}` or `{alternatives: [{name, label, instruments, liveSide?, note?}, ...], controls?}` (chips switch between them). Instruments: `{type: 'bond', face}`, `{type: 'share'}`, `{type: 'call' | 'put', K, sigma?, q?}` (own volatility and dividend yield), `{type: 'digital', option, K, Q}`, `{type: 'knock-out', option, dir, K, H}`, each with `qty`. Every parameter is a number or arithmetic in `K` (or `K1`…), `H`, `Q`, `c`, `sigma`, `r`, `T` and the replica's own controls (`{key, label, title, min, max, step, value}`), with `+ - * / ^`, parentheses and `sqrt`. The chart shares the payoff plot's controls (kept in sync) and adds the replica's own; `liveSide` restricts its grid to the barrier's live side; the caption gives the largest difference on the grid, `note` a muted line under it. Exact replications agree to 1e-8 (tests). The autocalls' replica is `{label, pieces: [{key, label, qty}]}`, the pieces of the value from the same simulation (`coupons`, `calls`, `notional`, `put`), shown as a legs table and a stacked bar.
 

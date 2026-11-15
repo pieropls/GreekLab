@@ -23,11 +23,13 @@
   page is <section>/<slug>.html; CATALOGUE entries carry their section.
 - assets/js/strategy.js renders every page from the content slots of <section>/<slug>.html
   (contract: docs/strategy-template.md). No per-strategy layout or chart code.
-- Vanilla pages: 01 Introduction (Definition, Payoff, Black-Scholes price, Plot) · 02
-  Tradability (When to use it, Greek exposure) · 03 Greeks (ten tiles) · 04 Practical
-  notes. Exotic pages: breadcrumb, then 01 Product (Definition, Term sheet, Who uses it) ·
-  02 Payoff and price · 03 Replication (legs table, comparison chart from the replica JSON)
-  · 04 Greeks · 05 Desk notes. Sticky TOC; header = name and tags from CATALOGUE.
+- One layout for every page, vanilla or exotic, one code path: breadcrumb (Vanillas / Name
+  or Exotics / Name) · title, tags · 01 Introduction (Definition, Term sheet on structured
+  notes only, Payoff, Black-Scholes price or Monte Carlo price on an autocall, Plot) · 02
+  Tradability (When to use it, Greek exposure) · 03 Greeks (tiles) · 04 Replication (only
+  with a replication slot) · then Practical notes, numbered in the order shown. Pages
+  differ only by their slots and strategy object. Sticky TOC; header = name and tags from
+  CATALOGUE.
 - Definition: the format of docs/strategy-template.md (lead, list of legs, prose, optional Same as line).
 - LIVE (legs.js): all 55 pages, as objects {legs, stock?}; legs may have their own T
   (near expiry = earliest) and a style (digital Q, barrier dir/knock/H, asian); bond legs;

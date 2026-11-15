@@ -1,19 +1,20 @@
-// Renders every strategy page from its content slots. The page (vanillas/<slug>.html or
-// exotics/<slug>.html) holds content only, in the markup contract of docs/strategy-template.md:
+// Renders every strategy page, vanilla or exotic, from its content slots, in one layout.
+// The page (vanillas/<slug>.html or exotics/<slug>.html) holds content only, in the markup
+// contract of docs/strategy-template.md:
 //
 //   <main class="strategy" data-slug="...">
-//     <section data-slot="definition | payoff | price | after-plot | when | notes">
+//     <section data-slot="definition | payoff | price | after-plot | when | exposure-note |
+//                         replication | notes">
 //     <script type="application/json" data-slot="exposure">[{greek, range, effect}]</script>
+//     <script type="application/json" data-slot="termsheet">[[label, value], ...]</script>
+//     <script type="application/json" data-slot="replica">{...}</script>
 //     <article data-greek="<key>"> formula, paragraph, derivation </article>  (one per Greek)
 //   </main>
 //
-// Exotic pages have, in addition, <section data-slot="who | replication | exposure-note">
-// (who replaces when; exposure-note is a line under the exposure table), <script type="application/json" data-slot="termsheet">[[label, value], ...]</script>
-// and <script type="application/json" data-slot="replica">{...}</script> (assets/js/replica.js).
-//
-// Everything else (header, tags, TOC, numbering, plot, exposure table, Greek tiles,
-// replication) is built here, identically for every page of a section, from CATALOGUE and
-// GREEKS. The <article> slots are not shown here: each tile links to greek.html (same
+// Everything else (breadcrumb, header, tags, TOC, numbering, plot, exposure table, Greek
+// tiles, replication chart) is built here, identically for every page, from CATALOGUE and
+// GREEKS. Pages differ only by the slots present (term sheet, replication, exposure note)
+// and by their strategy object (an autocall, a barrier). The <article> slots are not shown here: each tile links to greek.html (same
 // folder), which reads its article from this same file. Elements with data-live="<name>"
 // show a value computed from the current controls (LIVE_VALUES).
 
@@ -23,19 +24,16 @@ import { GREEKS } from './greeks.js';
 import { payoffChart, payoffState, replicationChart, greekTiles, tilesFrom, levelControls } from './charts.js';
 import { autocallPanel, autocallReplication, autocallTags, deskCurve } from './autocall.js';
 
-const VANILLA_SECTIONS = [
-  { id: 'introduction', n: '01', label: 'Introduction' },
-  { id: 'tradability', n: '02', label: 'Tradability' },
-  { id: 'greeks', n: '03', label: 'Greeks' },
-  { id: 'notes', n: '04', label: 'Practical notes' },
+// The sections of every page, numbered in the order shown (Replication only on pages with a
+// replication slot).
+const SECTIONS = [
+  { id: 'introduction', label: 'Introduction' },
+  { id: 'tradability', label: 'Tradability' },
+  { id: 'greeks', label: 'Greeks' },
+  { id: 'replication', label: 'Replication' },
+  { id: 'notes', label: 'Practical notes' },
 ];
-const EXOTIC_SECTIONS = [
-  { id: 'product', n: '01', label: 'Product' },
-  { id: 'payoff-price', n: '02', label: 'Payoff and price' },
-  { id: 'replication', n: '03', label: 'Replication' },
-  { id: 'greeks', n: '04', label: 'Greeks' },
-  { id: 'notes', n: '05', label: 'Desk notes' },
-];
+const SECTION_NAMES = { vanillas: 'Vanillas', exotics: 'Exotics' };
 // The exposure table lists the five first-order trading Greeks.
 const EXPOSURE = ['delta', 'gamma', 'vega', 'theta', 'rho'];
 
@@ -61,10 +59,10 @@ function el(tag, cls, html) {
 const escapeHTML = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const heading = (level, text) => el(level, null, text);
-const sectionHead = ({ id, n, label }) => {
+const sectionHead = ({ id, label }) => {
   const s = el('section');
   s.id = id;
-  s.appendChild(el('h2', null, `<span class="n">${n}</span>${label}`));
+  s.appendChild(el('h2', null, `<span class="n"></span>${label}`));
   return s;
 };
 
@@ -131,76 +129,59 @@ function render() {
     s?.remove();
     return s ? JSON.parse(s.textContent || 'null') ?? empty : empty;
   };
-  const slots = Object.fromEntries(['definition', 'payoff', 'price', 'after-plot', 'when', 'who', 'replication', 'exposure-note', 'notes'].map((k) => [k, take(k)]));
+  const slots = Object.fromEntries(['definition', 'payoff', 'price', 'after-plot', 'when', 'replication', 'exposure-note', 'notes'].map((k) => [k, take(k)]));
   const exposure = json('exposure', []);
   const termsheet = json('termsheet', null);
   const replica = json('replica', null);
   main.replaceChildren();
 
-  // Header: name and tags (exotic pages: breadcrumb above the name).
-  const exotic = entry.section === 'exotics';
+  // Header: breadcrumb, name and tags.
+  const strategy = entry.strategy;
   const head = el('header', 'strat-head');
-  if (exotic) head.appendChild(el('nav', 'crumbs', `<a href="./">Exotics</a> / <a href="${entry.slug}.html" aria-current="page">${entry.name}</a>`));
+  head.appendChild(el('nav', 'crumbs', `<a href="./">${SECTION_NAMES[entry.section]}</a> / <a href="${entry.slug}.html" aria-current="page">${entry.name}</a>`));
   head.append(el('h1', null, entry.name), el('div', 'tags', tagsHTML(entry)));
   // A barrier's regime tag follows the controls.
   for (const t of head.querySelectorAll('.tag.kind')) if (t.textContent === 'regular' || t.textContent === 'reverse') t.dataset.live = 'regime';
 
   const plotMount = el('div', 'plot-mount');
-  let exposureRows = [];
   const tiles = el('div', 'gtiles');
   const replicaMount = el('div', 'replica-mount');
-  let sections;
-  if (!exotic) {
-    sections = VANILLA_SECTIONS;
-    const intro = sectionHead(sections[0]);
-    intro.append(
-      heading('h3', 'Definition'), ...slots.definition,
-      heading('h3', 'Payoff'), ...slots.payoff,
-      heading('h3', 'Black-Scholes price'), ...slots.price,
-      heading('h3', 'Plot'), plotMount, ...slots['after-plot'],
-    );
-    const trad = sectionHead(sections[1]);
-    trad.append(heading('h3', 'When to use it'), ...slots.when, heading('h3', 'Greek exposure'), exposureTable(exposure, (k) => exposureSign(entry.strategy, k)));
-    const greeksSec = sectionHead(sections[2]);
-    greeksSec.append(tiles);
-    const notes = sectionHead(sections[3]);
-    notes.append(...slots.notes);
-    main.append(head, intro, trad, greeksSec, notes);
-  } else {
-    sections = EXOTIC_SECTIONS.filter((s) => s.id !== 'replication' || replica || slots.replication.length);
-    const product = sectionHead(EXOTIC_SECTIONS[0]);
-    product.append(heading('h3', 'Definition'), ...slots.definition);
-    if (termsheet) product.append(heading('h3', 'Term sheet'), termSheet(termsheet));
-    product.append(heading('h3', 'Who uses it'), ...(slots.who.length ? slots.who : slots.when));
-    const pp = sectionHead(EXOTIC_SECTIONS[1]);
-    pp.append(heading('h3', 'Plot'), plotMount, heading('h3', 'Payoff'), ...slots.payoff, heading('h3', 'Price'), ...slots.price, ...slots['after-plot']);
-    const repl = sections.includes(EXOTIC_SECTIONS[2]) ? sectionHead(EXOTIC_SECTIONS[2]) : null;
-    repl?.append(...slots.replication, replicaMount);
-    const greeksSec = sectionHead(EXOTIC_SECTIONS[3]);
-    // An autocall's signs come from its Monte Carlo curves, once they are computed.
-    const table = exposureTable(exposure, (k) => (entry.strategy.autocall ? null : exposureSign(entry.strategy, k)));
-    table.dataset.exposure = '';
-    greeksSec.append(heading('h3', 'Greek exposure'), table, ...slots['exposure-note'], heading('h3', 'Greek pages'), tiles);
-    exposureRows = exposure;
-    const notes = sectionHead(EXOTIC_SECTIONS[4]);
-    notes.append(...slots.notes);
-    main.append(head, product, pp, ...(repl ? [repl] : []), greeksSec, notes);
-  }
-  // Renumber the sections shown (an exotic page without a replication).
-  sections.forEach((s, i) => {
-    s.n = String(i + 1).padStart(2, '0');
-    main.querySelector(`#${s.id} > h2 .n`).textContent = s.n;
+  const hasReplication = !!(replica || slots.replication.length);
+  const sections = SECTIONS.filter((x) => x.id !== 'replication' || hasReplication);
+  const part = Object.fromEntries(sections.map((x) => [x.id, sectionHead(x)]));
+
+  // 01 Introduction: Definition, Term sheet (if any), Payoff, the price, Plot.
+  part.introduction.append(heading('h3', 'Definition'), ...slots.definition);
+  if (termsheet) part.introduction.append(heading('h3', 'Term sheet'), termSheet(termsheet));
+  part.introduction.append(
+    heading('h3', 'Payoff'), ...slots.payoff,
+    heading('h3', strategy?.autocall ? 'Monte Carlo price' : 'Black-Scholes price'), ...slots.price,
+    heading('h3', 'Plot'), plotMount, ...slots['after-plot'],
+  );
+  // 02 Tradability: When to use it, Greek exposure. An autocall's signs come from its Monte
+  // Carlo curves, once they are computed.
+  const table = exposureTable(exposure, (k) => (strategy && !strategy.autocall ? exposureSign(strategy, k) : null));
+  table.dataset.exposure = '';
+  part.tradability.append(heading('h3', 'When to use it'), ...slots.when, heading('h3', 'Greek exposure'), table, ...slots['exposure-note']);
+  // 03 Greeks: one tile per Greek, each linking to its Greek page.
+  part.greeks.append(tiles);
+  // 04 Replication (if any), then Practical notes.
+  part.replication?.append(...slots.replication, replicaMount);
+  part.notes.append(...slots.notes);
+  main.append(head, ...sections.map((x) => part[x.id]));
+  sections.forEach((x, k) => {
+    x.n = String(k + 1).padStart(2, '0');
+    part[x.id].querySelector('h2 .n').textContent = x.n;
   });
   wrapDerivations(main);
   renderMath(main);
   toc(nav, sections);
 
-  // Charts, from the strategy object in CATALOGUE (legs and stock). On exotic pages the
-  // payoff plot and the replication chart share their parameters.
-  if (entry.strategy?.autocall) {
+  // Charts, from the strategy object in CATALOGUE (legs and stock). The payoff plot and the
+  // replication chart share their parameters.
+  if (strategy?.autocall) {
     // Autocalls: the payoff panel runs the Monte Carlo; its result fills the price, the
     // replication pieces, the exposure signs and the five tiles.
-    const strategy = entry.strategy;
     const greeks = GREEKS.filter((g) => strategy.greeks.includes(g.key));
     const pieces = replica ? autocallReplication(replicaMount, { strategy, replica }) : null;
     autocallPanel(plotMount, {
@@ -210,15 +191,14 @@ function render() {
         for (const n of document.querySelectorAll('[data-live="mc-price"]')) n.textContent = `${fmt(stats.value, 2)} ± ${fmt(stats.se, 2)}`;
         pieces?.(stats);
         const table = main.querySelector('[data-exposure]');
-        const fresh = exposureTable(exposureRows, (k) => signOfTags(autocallTags(strategy.autocall, curves, k)));
+        const fresh = exposureTable(exposure, (k) => signOfTags(autocallTags(strategy.autocall, curves, k)));
         fresh.dataset.exposure = '';
         table.replaceWith(fresh);
         renderMath(fresh);
         tilesFrom(tiles, greeks, curves.spots, (g) => deskCurve(curves, g.key), (g) => `greek.html?s=${entry.slug}&g=${g.key}`);
       },
     });
-  } else if (entry.strategy) {
-    const strategy = entry.strategy;
+  } else if (strategy) {
     const lv = levelControls(strategy);
     const state = payoffState(lv, strategy);
     const views = [];
@@ -237,7 +217,7 @@ function render() {
     const a = {};
     a.view = payoffChart(plotMount, { strategy, state, onChange: changed(a) });
     views.push(a.view);
-    if (exotic && replica) {
+    if (replica) {
       const b = {};
       b.view = replicationChart(replicaMount, { strategy, replica, state, onChange: changed(b) });
       views.push(b.view);

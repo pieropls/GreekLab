@@ -22,17 +22,6 @@
 <p>A digital put pays $Q$ at expiry if the underlying ends below the strike $K$, and nothing otherwise. You pay $D_0 = Qe^{-r\tau}N(-d_2)$.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "cash-or-nothing put"],
-  ["Strike", "K = 100"],
-  ["Payout", "Q = 10"],
-  ["Maturity", "3 months"],
-  ["Payoff", "Q if S_T < K, else 0"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = Q\,\mathbf{1}_{\{S_T &lt; K\}}, \qquad \text{P\&amp;L}_T = Q\,\mathbf{1}_{\{S_T &lt; K\}} - D_0 .$$</div>
 </section>
@@ -52,7 +41,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>You want a fixed payout if the underlying ends below a level: a bounded bet on a fall.</li>
 <li>Digital puts sit inside many structured products as the barrier or knock-in leg.</li>

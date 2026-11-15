@@ -22,19 +22,6 @@
 <p>A down-and-out put is a put that dies if the spot falls to the barrier $H &lt; K$ before expiry ($K = 100$, $H = 90$). It pays at most $K - H$, and only if the stock falls without ever touching $H$: cheap protection against a moderate fall, which disappears in a crash.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "put, knock-out"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 90, down, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(K − S_T)^+ if S never touched H"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (K - S_T)^+\,\mathbf{1}_{\{\min_{t \le T} S_t &gt; H\}} .$$</div>
 </section>
@@ -64,7 +51,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>Cheap protection against a correction, for an investor who accepts having none in a crash.</li>
 <li>The mirror image of the up-and-out call, with the same hedging difficulty at the barrier.</li>

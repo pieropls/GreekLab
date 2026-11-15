@@ -22,19 +22,6 @@
 <p>An up-and-out call is a call that dies if the spot rises to the barrier $H &gt; K$ before expiry ($K = 100$, $H = 110$). It pays at most $H - K$, and only if the stock rises without ever touching $H$: a cheap bullish bet on a moderate rise. It is the standard reverse barrier: it dies in the money.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "call, knock-out"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 110, up, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(S_T − K)^+ if S never touched H"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (S_T - K)^+\,\mathbf{1}_{\{\max_{t \le T} S_t &lt; H\}} .$$</div>
 </section>
@@ -64,7 +51,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>A cheap call for a moderate rise: the knock-out removes the paths a client does not expect.</li>
 <li>In currencies, knock-out calls and forwards are standard corporate hedges, priced well below the vanilla.</li>

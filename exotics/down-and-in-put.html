@@ -22,19 +22,6 @@
 <p>A down-and-in put comes alive only if the spot falls to the barrier $H &lt; K$ before expiry ($K = 100$, $H = 90$). It protects only against a large fall, and is cheaper than the put. It is the option inside every barrier reverse convertible and autocall, where the investor sells it.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "put, knock-in"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 90, down, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(K − S_T)^+ if S touched H before expiry"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (K - S_T)^+\,\mathbf{1}_{\{\min_{t \le T} S_t \le H\}} .$$</div>
 </section>
@@ -54,7 +41,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>Investors sell it, inside structured notes, to earn a higher coupon; banks are therefore long it, and long the volatility of the downside.</li>
 <li>Bought on its own, it is cheap crash protection.</li>

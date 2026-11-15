@@ -22,19 +22,6 @@
 <p>A barrier put is here an up-and-out put: a put struck at $K$ that dies if the spot touches the barrier $H &gt; K$ before expiry ($K = 100$, $H = 110$ on the plots). It is cheaper than the put and suits a bearish view with the conviction that the stock will not first rally to $H$.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "put, knock-out"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 110, up, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(K − S_T)^+ if S never touched H"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (K - S_T)^+\,\mathbf{1}_{\{\max_{t \le T} S_t &lt; H\}}, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
 </section>
@@ -63,7 +50,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>You are bearish and confident the stock will not first rally to $H$; you want a cheaper put.</li>
 <li>The risk is a short squeeze: a brief rally to $H$ ends the protection before the fall you expect.</li>

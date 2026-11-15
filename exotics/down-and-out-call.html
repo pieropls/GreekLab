@@ -22,19 +22,6 @@
 <p>A barrier call is here a down-and-out call: a call struck at $K$ that dies if the spot touches the barrier $H &lt; K$ at any time before expiry ($K = 100$, $H = 90$ on the plots). It costs less than the call because it gives up the paths that dip to $H$ and recover. It suits a bullish view with the conviction that the stock will not fall to $H$.</p>
 </section>
 
-<script type="application/json" data-slot="termsheet">
-[
-  ["Underlying", "S, spot 100"],
-  ["Type", "call, knock-out"],
-  ["Strike", "K = 100"],
-  ["Barrier", "H = 90, down, continuous"],
-  ["Regime", "{regime}"],
-  ["Maturity", "3 months"],
-  ["Payoff", "(S_T − K)^+ if S never touched H"],
-  ["Rebate", "none"]
-]
-</script>
-
 <section data-slot="payoff">
 <div class="eq">$$\text{Payoff} = (S_T - K)^+\,\mathbf{1}_{\{\min_{t \le T} S_t &gt; H\}}, \qquad \text{P\&amp;L}_T = \text{Payoff} - D_0 .$$</div>
 </section>
@@ -63,7 +50,7 @@
 </details>
 </section>
 
-<section data-slot="who">
+<section data-slot="when">
 <ul>
 <li>You are bullish and confident the stock will not fall to $H$ first; you want a cheaper call.</li>
 <li>Common in structured products and in currency hedging, where the knock-out level is set below a level the client considers unlikely.</li>

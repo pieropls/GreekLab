@@ -66,7 +66,7 @@ assets/js/legs.js          CATALOGUE and LIVE strategy objects (legs, stock, bon
 assets/js/replica.js       replicating portfolios of the exotic pages (expressions, instruments)
 assets/js/mc.js            autocall Monte Carlo (seeded, common random numbers); mc-worker.js runs it off the main thread
 assets/js/autocall.js      autocall pages: payoff panel, replication pieces, Greek charts
-assets/js/strategy.js      renders every strategy page from its content slots
+assets/js/strategy.js      renders every page, vanilla or exotic, from its content slots, in one layout
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
 assets/js/charts.js        D3 charts: payoff and P&L, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
