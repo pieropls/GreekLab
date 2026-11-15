@@ -521,7 +521,8 @@ const VANILLA_GROUPS = [
     ['Long Call', 'bullish', 'long vol'], ['Short Call', 'bearish', 'short vol'],
     ['Long Put', 'bearish', 'long vol'], ['Short Put', 'bullish', 'short vol']]],
   ['Options with stock', [
-    ['Covered Call', 'bullish', 'short vol'], ['Protective Put', 'bullish', 'long vol'], ['Collar', 'bullish']]],
+    ['Covered Call', 'bullish', 'short vol'], ['Protective Put', 'bullish', 'long vol'], ['Collar', 'bullish'],
+    ['Put Spread Collar', 'bullish']]],
   ['Vertical spreads', [
     ['Long Call Spread', 'bullish'], ['Short Call Spread', 'bearish'],
     ['Long Put Spread', 'bearish'], ['Short Put Spread', 'bullish']]],
@@ -543,7 +544,7 @@ const VANILLA_GROUPS = [
     ['Double Calendar', 'neutral', 'long vol'], ['Diagonal', 'neutral']]],
   ['Synthetics and skew', [
     ['Long Synthetic', 'bullish'], ['Short Synthetic', 'bearish'], ['Risk Reversal', 'bullish'],
-    ['Seagull', 'bullish'], ['Put Spread Collar', 'bullish']]],
+    ['Seagull', 'bullish']]],
 ];
 
 // Exotics: direction authored (calls and notes bullish, puts bearish), vol computed.
@@ -590,3 +591,48 @@ const entries = (section, groups) => groups.flatMap(([group, items]) =>
 );
 
 export const CATALOGUE = [...entries('vanillas', VANILLA_GROUPS), ...entries('exotics', EXOTIC_GROUPS)];
+
+// Pairs whose names are not "Long X" / "Short X". First member: green label, second: red.
+const NAMED_PAIRS = [
+  ['Call Ratio', ['call-ratio-spread', 'Ratio spread'], ['call-backspread', 'Backspread']],
+  ['Put Ratio', ['put-ratio-spread', 'Ratio spread'], ['put-backspread', 'Backspread']],
+];
+
+// The vanilla catalogue as cards: one card per structure, one button per page.
+// Returns [{ group, cards: [{ name, buttons: [{ label, side, entry }] }] }], side in
+// 'long' | 'short' | 'open'. Per group, in CATALOGUE order, an entry not yet placed opens:
+// its NAMED_PAIRS card; else, with its mirror "Long X" / "Short X" in the group, a card X
+// with Long then Short; else a card of its own with one Open button. A card sits at the
+// position of its first member.
+export function vanillaCards() {
+  const vanillas = CATALOGUE.filter((e) => e.section === 'vanillas');
+  return [...new Set(vanillas.map((e) => e.group))].map((group) => {
+    const entries = vanillas.filter((e) => e.group === group);
+    const placed = new Set();
+    const cards = [];
+    const card = (name, buttons) => {
+      for (const b of buttons) placed.add(b.entry.slug);
+      cards.push({ name, buttons });
+    };
+    for (const e of entries) {
+      if (placed.has(e.slug)) continue;
+      const row = NAMED_PAIRS.find(([, ...members]) => members.some(([slug]) => slug === e.slug));
+      if (row) {
+        const [name, ...members] = row;
+        card(name, members
+          .map(([slug, label], i) => ({ label, side: i === 0 ? 'long' : 'short', entry: entries.find((x) => x.slug === slug) }))
+          .filter((b) => b.entry));
+        continue;
+      }
+      const m = e.name.match(/^(Long|Short) (.+)$/);
+      const mirror = m && entries.find((x) => x.name === `${m[1] === 'Long' ? 'Short' : 'Long'} ${m[2]}`);
+      if (mirror) {
+        const [long, short] = m[1] === 'Long' ? [e, mirror] : [mirror, e];
+        card(m[2], [{ label: 'Long', side: 'long', entry: long }, { label: 'Short', side: 'short', entry: short }]);
+        continue;
+      }
+      card(e.name, [{ label: 'Open', side: 'open', entry: e }]);
+    }
+    return { group, cards };
+  });
+}
