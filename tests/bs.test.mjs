@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { normCdf, normPdf, d1d2, price, greeks, toDesk, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from '../assets/js/bs.js';
 import { evaluate, instruments, replicaValue, priceWithYield, replicaSetup, productPayoff } from '../assets/js/replica.js';
 import { autocallStats, autocallGreeksAt, autocallCurves, samplePaths, maturityValue, normals } from '../assets/js/mc.js';
-import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries, vanillaCards } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries, vanillaCards, sectionCards, directPayoff } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
 let passed = 0;
@@ -1566,6 +1566,162 @@ section('exotic pages: term sheets, replicas against their products', () => {
     if (product.autocall) {
       for (let S = 1; S <= 200; S += 0.5) near(`${e.slug} capital repaid at S_T = ${S}`, replicaValue(insts(), S, 0, 0.2, 0.04), productPayoff(replica, product, st.scope(), S), 1e-12);
     }
+  }
+});
+
+// 10c. Batch 07 (section 9): one layout, the exotic catalogue, the mirror pages, the
+// replication identities on the charts' fixed market, the barrier payoff plot.
+section('batch 07: layout, catalogue, mirrors, replication identities, barrier plot', () => {
+  const root = new URL('../', import.meta.url);
+  const read = (path) => readFileSync(new URL(path, root), 'utf8');
+  // 1. Layout: one path in strategy.js; the slots every page needs; term sheets on the four
+  // notes only; no `who` slot anywhere.
+  check('strategy.js has no EXOTIC_SECTIONS', !read('assets/js/strategy.js').includes('EXOTIC_SECTIONS'));
+  const NOTES = ['reverse-convertible', 'barrier-reverse-convertible', 'athena-autocall', 'phoenix-autocall'];
+  for (const e of CATALOGUE.filter((x) => x.live)) {
+    const html = read(`${e.section}/${e.slug}.html`);
+    const has = (name) => html.includes(`data-slot="${name}"`);
+    check(`${e.slug}: definition, payoff, price, when, exposure and notes slots`, ['definition', 'payoff', 'price', 'when', 'exposure', 'notes'].every(has));
+    check(`${e.slug}: replication slot and replica JSON together`, has('replication') === has('replica'));
+    check(`${e.slug}: term sheet only on a note`, has('termsheet') === NOTES.includes(e.slug));
+  }
+  for (const dir of ['vanillas', 'exotics']) {
+    for (const f of readdirSync(new URL(`${dir}/`, root)).filter((x) => x.endsWith('.html'))) check(`${dir}/${f}: no who slot`, !read(`${dir}/${f}`).includes('data-slot="who"'));
+  }
+
+  // 2. Catalogue: the cards of section 3.2 (16 cards: the list of 3.2), 24 buttons, every
+  // exotic slug once, Long before Short, rare on exactly two cards; the vanillas unchanged.
+  const groups = sectionCards('exotics');
+  const cards = groups.flatMap((g) => g.cards);
+  const names = 'Digital Call,Digital Put,Asian Call,Asian Put,Up-and-In Call,Down-and-Out Call,Down-and-In Put,Up-and-Out Put,Up-and-Out Call,Down-and-Out Put,Down-and-In Call,Up-and-In Put,Reverse Convertible,Barrier Reverse Convertible,Athena Autocall,Phoenix Autocall';
+  check('exotic cards of 3.2, in order', cards.map((c) => c.name).join() === names, cards.map((c) => c.name).join());
+  check('5 exotic groups in sectionCards', groups.map((g) => g.group).join() === 'Digitals,Averages,Barriers,Other barriers,Structured notes');
+  const buttons = cards.flatMap((c) => c.buttons);
+  const exoticSlugs = CATALOGUE.filter((e) => e.section === 'exotics').map((e) => e.slug);
+  check('24 exotic buttons, every exotic slug once', buttons.length === 24 && exoticSlugs.length === 24 && new Set(buttons.map((b) => b.entry.slug)).size === 24 && exoticSlugs.every((x) => buttons.some((b) => b.entry.slug === x)));
+  check('Long button first in each pair', cards.filter((c) => c.buttons.length === 2).every((c) => c.buttons[0].label === 'Long' && c.buttons[1].label === 'Short'));
+  check('rare on exactly down-and-in call and up-and-in put', cards.filter((c) => c.rare).map((c) => c.name).join() === 'Down-and-In Call,Up-and-In Put');
+  check('every exotic page live', CATALOGUE.filter((e) => e.section === 'exotics').every((e) => e.live));
+  check('vanilla cards unchanged (24)', sectionCards('vanillas').flatMap((g) => g.cards).length === 24);
+
+  // 3. Mirrors: price and the ten Greeks of each short page are exactly minus its long
+  // twin's, at S in {80, 100, 120} and 3M, 1M, 1W to expiry; exposure tags mirrored.
+  const TWINS = { 'short-digital-call': 'long-digital-call', 'short-digital-put': 'long-digital-put', 'short-asian-call': 'long-asian-call', 'short-asian-put': 'long-asian-put', 'short-up-and-in-call': 'long-up-and-in-call', 'short-down-and-out-call': 'long-down-and-out-call', 'short-down-and-in-put': 'long-down-and-in-put', 'short-up-and-out-put': 'long-up-and-out-put' };
+  TWINS['long-asian-put'] = null; // not a mirror: the ninth new page, checked in section 4 (B1)
+  const swap = (t) => t.replace(/^long|^short/, (w) => (w === 'long' ? 'short' : 'long'));
+  const st = (slug) => CATALOGUE.find((e) => e.slug === slug).strategy;
+  for (const [short, long] of Object.entries(TWINS)) {
+    if (!long) continue;
+    for (const S of [80, 100, 120]) for (const t of [0, 0.25 - 1 / 12, 0.25 - 1 / 52]) {
+      const a = strategyGreeks(st(short), S, 0.2, 0.04, t);
+      const b = strategyGreeks(st(long), S, 0.2, 0.04, t);
+      check(`${short} = -${long} at S=${S} t=${t.toFixed(4)}: price and ten Greeks`, strategyPrice(st(short), S, 0.2, 0.04, t) === -strategyPrice(st(long), S, 0.2, 0.04, t) && GREEKS.every((g) => a[g.key] === -b[g.key]));
+    }
+    for (const g of GREEKS) check(`${short} ${g.key} tags mirror ${long}'s`, exposureTags(st(short), g.key).map((x) => x.text).join() === exposureTags(st(long), g.key).map((x) => swap(x.text)).join());
+  }
+  // The ninth page, the long Asian put, is the Asian call's leg as a put (section 4 tests its Greeks).
+  check('long-asian-put: the Asian leg as a put', st('long-asian-put').legs.length === 1 && st('long-asian-put').legs[0].type === 'put' && st('long-asian-put').legs[0].style === 'asian');
+
+  // 5. Replication identities, on the charts' fixed market (S0 100, sigma 20%, r 4%).
+  const json = (slug) => JSON.parse(read(`exotics/${slug}.html`).match(/<script type="application\/json" data-slot="replica">([\s\S]*?)<\/script>/)[1]);
+  const fine = Array.from({ length: 8001 }, (_, i) => 60 + i * 0.01);
+  for (const slug of ['long-digital-call', 'long-digital-put']) {
+    const rep = json(slug);
+    const prod = st(slug);
+    const T = 0.25;
+    // A preset at width h (the slider positions keep h), and its error today at S = 100.
+    const at = (label, h) => {
+      const s = replicaSetup(rep, prod);
+      s.own.K1 = 100 - h;
+      s.own.K2 = 100;
+      s.apply(rep.presets.find((p) => p.label === label));
+      return instruments(rep.replica.instruments, s.scope());
+    };
+    const err = (label, h) => replicaValue(at(label, h), 100, T, 0.2, 0.04) - strategyPrice(prod, 100, 0.2, 0.04);
+    const over = at('Overhedge', 2);
+    const under = at('Underhedge', 2);
+    check(`${slug}: overhedge pays at least the digital on a fine grid`, fine.every((S) => replicaValue(over, S, 0, 0.2, 0.04) >= payoffAtExpiry(prod, S) - 1e-12));
+    check(`${slug}: underhedge pays at most the digital on a fine grid`, fine.every((S) => replicaValue(under, S, 0, 0.2, 0.04) <= payoffAtExpiry(prod, S) + 1e-12));
+    const [eo, eu, ec] = ['Overhedge', 'Underhedge', 'Centred'].map((l) => err(l, 2));
+    check(`${slug}: centred error below both one-sided errors at S = 100`, Math.abs(ec) < Math.abs(eo) && Math.abs(ec) < Math.abs(eu), `${ec} ${eo} ${eu}`);
+    for (const l of ['Overhedge', 'Underhedge']) {
+      const q = err(l, 2) / err(l, 1);
+      check(`${slug}: ${l} error halves with h (ratio ${q.toFixed(3)})`, q >= 1.8 && q <= 2.2);
+    }
+    const qc = err('Centred', 2) / err('Centred', 1);
+    check(`${slug}: centred error quarters with h (ratio ${qc.toFixed(3)})`, qc >= 3.5 && qc <= 4.5);
+  }
+  // Static hedges by put-call symmetry: exact at r = 0 on the live side, at three
+  // maturities; at r = 4% they differ (the difference at S = 100 is in the report).
+  for (const slug of ['long-down-and-out-call', 'long-up-and-out-put', 'down-and-in-call', 'up-and-in-put']) {
+    const rep = json(slug);
+    const prod = st(slug);
+    const L = prod.legs[0];
+    const live = Array.from({ length: 121 }, (_, i) => (L.dir === 'down' ? L.H + 0.5 * i : L.H - 0.5 * i));
+    for (const rr of [0, 0.04]) {
+      const s = replicaSetup(rep, prod);
+      s.mkt.r = rr;
+      const insts = instruments(rep.replica.instruments, s.scope());
+      if (rr === 0) {
+        for (const tau of [0.25, 1 / 12, 1 / 52]) {
+          let worst = 0;
+          for (const S of live) worst = Math.max(worst, Math.abs(replicaValue(insts, S, tau, 0.2, 0) - strategyPrice(prod, S, 0.2, 0, 0.25 - tau)));
+          check(`${slug}: static replica exact at r = 0, tau = ${tau.toFixed(4)} (worst ${worst.toExponential(1)})`, worst <= 1e-9);
+        }
+      } else {
+        const d = replicaValue(insts, 100, 0.25, 0.2, rr) - strategyPrice(prod, 100, 0.2, rr);
+        check(`${slug}: static replica off at r = 4% (difference ${d.toFixed(6)} at S = 100)`, Math.abs(d) > 1e-4);
+      }
+    }
+  }
+  // In-out parity for the eight barriers: knock-in + knock-out = vanilla.
+  for (const type of ['call', 'put']) for (const dir of ['down', 'up']) {
+    const H = dir === 'down' ? 90 : 110;
+    for (const S of [60, 85, 92, 100, 108, 115, 140]) for (const tau of [0.02, 0.25, 1]) {
+      const sum = barrierPrice(type, S, 100, H, tau, 0.2, 0.04, dir, 'in') + barrierPrice(type, S, 100, H, tau, 0.2, 0.04, dir, 'out');
+      near(`in-out parity ${dir} ${type} S=${S} tau=${tau}`, sum, price(type, S, 100, tau, 0.2, 0.04), 1e-10);
+    }
+  }
+  // The notes: bond minus puts (value and payoff), bond minus down-and-in puts (value).
+  for (const slug of ['reverse-convertible', 'barrier-reverse-convertible']) {
+    const rep = json(slug);
+    const prod = st(slug);
+    const insts = instruments(rep.replica.instruments, replicaSetup(rep, prod).scope());
+    for (const S of [40, 65, 70, 75, 90, 100, 110, 150]) {
+      near(`${slug} = its replica today, S=${S}`, replicaValue(insts, S, 1, 0.2, 0.04), strategyPrice(prod, S, 0.2, 0.04), 1e-10);
+      if (rep.views.includes('payoff')) near(`${slug} = its replica at expiry, S_T=${S}`, replicaValue(insts, S, 0, 0.2, 0.04), payoffAtExpiry(prod, S), 1e-10);
+    }
+  }
+  // The autocalls: capital repaid = 100 - put(60) - 40 digital puts(60), exactly.
+  for (const slug of ['athena-autocall', 'phoenix-autocall']) {
+    const rep = json(slug);
+    const prod = st(slug);
+    const s = replicaSetup(rep, prod);
+    const insts = instruments(rep.replica.instruments, s.scope());
+    const grid = Array.from({ length: 1201 }, (_, i) => i * 0.25);
+    check(`${slug}: capital repaid equals its replica at every S_T on a 0.25 grid, exactly`, grid.every((S) => replicaValue(insts, S, 0, 0.2, 0.04) === productPayoff(rep, prod, s.scope(), S) && productPayoff(rep, prod, s.scope(), S) === (S >= 60 ? 100 : S)));
+  }
+
+  // 6. Barrier plot: the solid expiry curve (most direct path) of the eight barrier types at
+  // K = 100 and their reference H, against the rule of section 7 at five S_T on each side of
+  // H; the jump at H is |H - K| for the reverse ones, none for the regular ones.
+  for (const type of ['call', 'put']) for (const dir of ['down', 'up']) for (const knock of ['in', 'out']) {
+    const H = dir === 'down' ? 90 : 110;
+    const leg = { type, side: 1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir, knock, H };
+    const strat = { legs: [leg] };
+    const vanilla = (S) => (type === 'call' ? Math.max(S - 100, 0) : Math.max(100 - S, 0));
+    const rule = (S) => {
+      const beyond = dir === 'down' ? S <= H : S >= H;
+      return knock === 'in' ? (beyond ? vanilla(S) : 0) : (beyond ? 0 : vanilla(S));
+    };
+    const pts = dir === 'down' ? [55, 65, 75, 85, 89, 91, 95, 100, 120, 140] : [60, 80, 100, 105, 109, 111, 115, 120, 130, 145];
+    const name = `${dir}-and-${knock} ${type}`;
+    check(`${name}: solid curve follows the direct-path rule at 10 points`, pts.every((S) => directPayoff(strat, S) === rule(S)));
+    const jump = Math.abs(directPayoff(strat, H) - directPayoff(strat, H * (dir === 'down' ? 1 + 1e-9 : 1 - 1e-9)));
+    const reverse = type === 'call' ? H > 100 : H < 100;
+    near(`${name}: jump at H ${reverse ? '= |H - K|' : '= 0'}`, jump, reverse ? Math.abs(H - 100) : 0, 1e-6);
+    // The dashed curve: on the live side, the vanilla for a knock-in, 0 for a knock-out.
+    check(`${name}: dashed curve (touched before) on the live side`, pts.filter((S) => (dir === 'down' ? S > H : S < H)).every((S) => directPayoff(strat, S, true) === (knock === 'in' ? vanilla(S) : 0)));
   }
 });
 
