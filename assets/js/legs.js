@@ -67,6 +67,25 @@ function legPayoff(L, ST) {
   return L.type === 'call' ? Math.max(ST - L.K, 0) : Math.max(L.K - ST, 0);
 }
 
+// Payoff at expiry of a strategy with barrier legs, as its payoff plot draws it: by default
+// the spot reaches S_T by the most direct path, so a barrier counts as touched only when
+// S_T is on or beyond it (a knock-in pays the vanilla there, a knock-out 0); with
+// touched = true, the barrier was touched before and the spot came back (a knock-in pays
+// the vanilla everywhere, a knock-out nothing). Other legs pay their payoff.
+export function directPayoff(strategy, ST, touched = false) {
+  let v = (strategy.stock || 0) * ST;
+  for (const L of strategy.legs) {
+    if (L.style !== 'barrier') {
+      v += L.side * L.qty * legPayoff(L, ST);
+      continue;
+    }
+    const hit = touched || (barrierDir(L) === 'down' ? ST <= L.H : ST >= L.H);
+    const vanilla = L.type === 'call' ? Math.max(ST - L.K, 0) : Math.max(L.K - ST, 0);
+    v += L.side * L.qty * ((L.knock === 'in') === hit ? vanilla : 0);
+  }
+  return v;
+}
+
 // Payoff at expiry when every leg expires on the same date.
 export function payoffAtExpiry(strategy, ST) {
   let v = (strategy.stock || 0) * ST;

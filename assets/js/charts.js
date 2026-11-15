@@ -5,7 +5,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { sectionCards, strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
+import { sectionCards, strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, directPayoff, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
 import { evaluate, instruments, replicaValue, replicaSetup, productPayoff } from './replica.js';
 import { maturityValue } from './mc.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
@@ -94,6 +94,34 @@ export function levelControls(strategy) {
 // its label on the far side from the spot (left of a down barrier, right of an up one).
 const barrierMarker = (L, H, label) => ({ id: 'H', axis: 'x', value: H, label, pos: 'top', anchor: barrierDir(L) === 'down' ? 'end' : 'start', cls: L.knock === 'in' ? 'barrier in' : 'barrier' });
 
+// The barrier drawing of a payoff plot (the payoff chart, the sketches of How barriers
+// work), from the barrier leg L on the spot range [x0, x1]: the strike dotted, labelled at
+// the top; the barrier (barrierMarker); the far side of H shaded, --neg for a knock-out and
+// --pos for a knock-in, with its label at the edge of the plot.
+function barrierLayer(L, [x0, x1]) {
+  const down = barrierDir(L) === 'down';
+  const knockIn = L.knock === 'in';
+  return {
+    regions: [{ from: down ? x0 : L.H, to: down ? L.H : x1, color: knockIn ? C.pos : C.neg, opacity: 0.06 }],
+    markers: [
+      { id: 'K0', axis: 'x', value: L.K, label: `strike ${+L.K.toFixed(2)}`, pos: 'top', anchor: 'start', cls: 'strike' },
+      barrierMarker(L, L.H, `barrier ${+L.H.toFixed(2)}`),
+      { id: 'region', axis: 'x', value: down ? x0 : x1, label: knockIn ? 'knocked in' : 'knocked out', pos: 'top', anchor: down ? 'start' : 'end', cls: `region${knockIn ? ' in' : ''}`, fixed: true },
+    ],
+  };
+}
+// The two expiry curves of a barrier strategy (directPayoff): solid, the spot reaches S_T by
+// the most direct path; dashed grey, on the live side only, H was touched before.
+const BARRIER_CAPTION = 'Solid: the spot ends at S_T without touching H before, unless S_T is beyond H. Dashed: it touched H on the way and came back.';
+const TOUCHED_STYLE = { color: '#C9C9C4', width: 2, dash: '6 4' };
+const barrierCurves = (strat, L, xs, shift) => {
+  const live = (S) => (barrierDir(L) === 'down' ? S >= L.H : S <= L.H);
+  return {
+    expiry: xs.map((S) => [S, directPayoff(strat, S) - shift]),
+    touched: xs.filter(live).map((S) => [S, directPayoff(strat, S, true) - shift]),
+  };
+};
+
 // ---------------------------------------------------------------------------
 // Plot: one responsive SVG line chart. Hovering brings the nearest series forward
 // (others fade, never below 60% opacity). Optional labels at the right end of each curve. opts.height is a
@@ -105,7 +133,9 @@ const barrierMarker = (L, H, label) => ({ id: 'H', axis: 'x', value: H, label, p
 // a series with tipOnly is not drawn, only listed in the readout; one with noTip is drawn
 // but not listed; endLabel: false drops its end label. data.base (default 0) is the level
 // of the reference line, of the gain and loss fills and always inside the y-domain (100,
-// the price paid, on the structured notes).
+// the price paid, on the structured notes). data.regions = [{from, to, color, opacity}] shades
+// vertical bands over the whole height (the far side of a barrier). A marker with fixed:
+// true keeps its anchor (a region's label, at the edge of the plot).
 
 export class Plot {
   constructor(mount, opts = {}) {
@@ -131,6 +161,7 @@ export class Plot {
     // stays visible when it sits on the edge of the plot.
     this.zero = g.append('line').attr('stroke', '#C9C9C4').attr('shape-rendering', 'crispEdges');
     const fill = g.append('g').attr('clip-path', `url(#${id}c)`);
+    this.gRegions = fill.append('g');
     this.fillPos = fill.append('path').attr('clip-path', `url(#${id}p)`).attr('fill', C.pos).attr('fill-opacity', 0.08);
     this.fillNeg = fill.append('path').attr('clip-path', `url(#${id}n)`).attr('fill', C.neg).attr('fill-opacity', 0.08);
     this.band = fill.append('path').attr('fill', C.neg).attr('fill-opacity', 0.15);
@@ -251,6 +282,13 @@ export class Plot {
       this.bandDown.style('display', 'none');
     }
 
+    // Regions: vertical bands, behind the fills and series.
+    const regions = this.gRegions.selectAll('rect').data(d.regions || []);
+    regions.exit().remove();
+    const rAll = regions.enter().append('rect').attr('y', 0).merge(regions);
+    rAll.attr('fill', (q) => q.color).attr('fill-opacity', (q) => q.opacity).attr('height', ih);
+    tr(rAll).attr('x', (q) => x(q.from)).attr('width', (q) => Math.max(0, x(q.to) - x(q.from)));
+
     // Series.
     const paths = this.gSeries.selectAll('path.series').data(d.series.filter((s) => !s.tipOnly), (s) => s.id);
     paths.exit().remove();
@@ -299,7 +337,7 @@ export class Plot {
     const freshT = new Set(tEnter.nodes());
     tEnter.merge(texts).attr('class', cls('marker-label')).style('display', show).each(function (mk) {
       const T = mk.axis === 'x'
-        ? { x: x(mk.value) + (mk.anchor === 'end' ? -5 : 5), y: mk.pos === 'bottom' ? ih - 6 : 10 }
+        ? { x: x(mk.value) + (mk.anchor === 'end' ? -5 : 5), y: mk.pos === 'bottom' ? ih - 6 - LABEL_LINE * mk.line : 10 + LABEL_LINE * mk.line }
         : { x: mk.anchor === 'end' ? iw - 4 : 4, y: y(mk.value) - 6 };
       const tx = d3.select(this).text(mk.label).attr('text-anchor', mk.anchor === 'end' ? 'end' : 'start');
       if (freshT.has(this)) set(tx, T);
@@ -392,7 +430,9 @@ export class Plot {
 
 // Vertical-marker labels in the same row (top or bottom) must not overlap: going left to
 // right, a label right of its line that would run into the next label moves to the left of
-// its line instead. Labels that never collide keep their anchor.
+// its line instead. Labels that never collide keep their anchor. A label that still overlaps
+// one before it moves one line in (down at the top, up at the bottom), as far as needed.
+const LABEL_LINE = 13;
 function placeLabels(markers, x) {
   const CHAR = 11 * 0.6;
   const out = markers.map((mk) => ({ ...mk }));
@@ -403,42 +443,51 @@ function placeLabels(markers, x) {
       return mk.anchor === 'end' ? [x(mk.value) - 5 - w, x(mk.value) - 5] : [x(mk.value) + 5, x(mk.value) + 5 + w];
     };
     for (let i = 0; i + 1 < row.length; i++) {
-      if (row[i].anchor === 'end') continue;
+      if (row[i].anchor === 'end' || row[i].fixed) continue;
       if (extent(row[i])[1] + 4 <= extent(row[i + 1])[0]) continue;
       const flipped = { ...row[i], anchor: 'end' };
       if (i > 0 && extent(row[i - 1])[1] + 4 > extent(flipped)[0]) continue;
       row[i].anchor = 'end';
+    }
+    const done = [];
+    for (const mk of row) {
+      mk.line = 0;
+      while (done.some((o) => o.line === mk.line && extent(o)[0] < extent(mk)[1] + 4 && extent(mk)[0] < extent(o)[1] + 4)) mk.line++;
+      done.push(mk);
     }
   }
   return out;
 }
 
 // Vertical-marker labels sit in a band at the top (baseline 10px) or the bottom (baseline
-// ih - 6px) of the plot area. Where a curve or a horizontal marker would cross a label,
-// the y-domain is widened until it passes under (top) or over (bottom) the band.
+// ih - 6px) of the plot area, one LABEL_LINE further in per line. Where a curve or a
+// horizontal marker would cross a label, the y-domain is widened until it passes under
+// (top) or over (bottom) the label's band.
 function clearLabelBands(y, ih, x, d) {
   const TOP = 15; // the top band ends 15px below the top of the plot area
   const BOTTOM = 17; // the bottom band starts 17px above its bottom
   const CHAR = 11 * 0.6; // width of one character of an 11px JetBrains Mono label
   const [x0, x1] = x.domain();
   const levels = (d.markers || []).filter((mk) => mk.axis === 'y').map((mk) => mk.value);
-  let top = -Infinity;
-  let bottom = Infinity;
+  // One constraint per label: the highest (lowest) value under it, and its band in px.
+  const bands = [];
   for (const mk of d.markers || []) {
     if (mk.axis !== 'x' || mk.value < x0 || mk.value > x1) continue;
     const w = mk.label.length * CHAR;
     const [p0, p1] = mk.anchor === 'end' ? [x(mk.value) - 5 - w, x(mk.value) - 5] : [x(mk.value) + 5, x(mk.value) + 5 + w];
-    const under = d.series.flatMap((s) => s.points.filter((q) => x(q[0]) >= p0 && x(q[0]) <= p1 && Number.isFinite(q[1])).map((q) => q[1]));
-    if (mk.pos === 'bottom') bottom = Math.min(bottom, ...under, ...levels);
-    else top = Math.max(top, ...under, ...levels);
+    const vals = [...d.series.flatMap((s) => s.points.filter((q) => x(q[0]) >= p0 && x(q[0]) <= p1 && Number.isFinite(q[1])).map((q) => q[1])), ...levels];
+    if (!vals.length) continue;
+    const px = (mk.pos === 'bottom' ? BOTTOM : TOP) + LABEL_LINE * (mk.line || 0);
+    bands.push(mk.pos === 'bottom' ? { bottom: Math.min(...vals), px } : { top: Math.max(...vals), px });
   }
   // y(v) = ih (b - v) / (b - a); a few passes, since nice() moves both ends.
   for (let pass = 0; pass < 4; pass++) {
-    let [a, b] = y.domain();
-    const a0 = a;
-    const b0 = b;
-    if (Number.isFinite(top) && y(top) < TOP) b = (ih * top - TOP * a) / (ih - TOP);
-    if (Number.isFinite(bottom) && y(bottom) > ih - BOTTOM) a = (ih * bottom - BOTTOM * b) / (ih - BOTTOM);
+    const [a0, b0] = y.domain();
+    let [a, b] = [a0, b0];
+    for (const k of bands) {
+      if (k.top != null && y(k.top) < k.px) b = Math.max(b, (ih * k.top - k.px * a0) / (ih - k.px));
+      if (k.bottom != null && y(k.bottom) > ih - k.px) a = Math.min(a, (ih * k.bottom - k.px * b0) / (ih - k.px));
+    }
     if (a === a0 && b === b0) return;
     y.domain([a, b]).nice(ih < 200 ? 4 : 5);
   }
@@ -525,17 +574,15 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
   }, { color: C.accent });
   tog.title = 'show the value today, before expiry';
   chips.appendChild(tog);
-  // Barrier pages: the expiry curve is named in a legend chip (the payoff if the barrier was
-  // never touched for a knock-out, if it was touched for a knock-in). A note with a
-  // knock-in (the barrier reverse convertible) has both curves: never touched (dashed, on
-  // the live side) and touched (solid).
+  // Barrier pages (from the barrier leg, barrierLayer and barrierCurves): two expiry curves
+  // named by legend chips, the strike dotted, the far side of H shaded, a caption under the
+  // chart.
   // Structured notes plot values in percent of the notional against the price paid (100),
   // not the P&L; markers are still the P&L's (breakeven where the value is 100).
   const knockIn = lv.barrier?.knock === 'in';
   const note = strategy.notional != null;
-  const twoCurves = note && knockIn;
   let showExpiry = true;
-  let showNever = true;
+  let showTouched = true;
   const legend = (label, style, get, set) => {
     const b = chip(label, true, () => {
       set(!get());
@@ -545,13 +592,12 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     b.title = 'show the value at expiry';
     return b;
   };
-  if (twoCurves) {
+  if (lv.barrier) {
     chips.prepend(
-      legend('barrier never touched', { color: C.ink, dash: '6 4' }, () => showNever, (v) => { showNever = v; }),
-      legend('barrier touched', { color: C.ink }, () => showExpiry, (v) => { showExpiry = v; }),
+      legend('expiry', { color: C.ink }, () => showExpiry, (v) => { showExpiry = v; }),
+      legend('expiry, if H was touched before', TOUCHED_STYLE, () => showTouched, (v) => { showTouched = v; }),
     );
-  } else if (lv.barrier) {
-    chips.prepend(legend(`expiry, barrier ${knockIn ? 'touched' : 'never touched'}`, { color: C.ink }, () => showExpiry, (v) => { showExpiry = v; }));
+    fig.appendChild(el('p', 'muted small plot-caption', BARRIER_CAPTION));
   }
 
   function render(animate = true) {
@@ -574,8 +620,10 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     const levels = [...strikesOf(strat), ...(bl ? [bl.H, bl.H * (barrierDir(bl) === 'down' ? 1 + 1e-9 : 1 - 1e-9)] : [])];
     const xs = [...new Set([...grid, ...levels.filter((k) => k > grid[0] && k < grid.at(-1))])].sort((a, b) => a - b);
     // P&L at expiry; with legs expiring on different dates, at the near expiry, the later
-    // legs priced at their remaining time.
-    const expiry = xs.map((S) => [S, valueAtFirstExpiry(strat, S, p.sigma, p.r) - shift]);
+    // legs priced at their remaining time; with a barrier, by the most direct path.
+    const b = barrierLeg(strat);
+    const curves = b ? barrierCurves(strat, b, xs, shift) : null;
+    const expiry = b ? curves.expiry : xs.map((S) => [S, valueAtFirstExpiry(strat, S, p.sigma, p.r) - shift]);
     // Fixed y-range for given parameters, so the convergence reads clearly.
     const start = xs.map((S) => strategyPrice(strat, S, p.sigma, p.r, 0) - shift);
     // Max loss and max gain are marked when they are reached inside the plotted spot range.
@@ -585,23 +633,10 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     const showGain = Number.isFinite(gain) && Math.abs(d3.max(expiry, (q) => q[1]) - (base + gain)) < 1e-9 * (1 + Math.abs(gain) + base);
     const ys = [...expiry.map((q) => q[1]), ...start];
     const series = [];
-    const b = lv.barrier && barrierLeg(strat);
     if (!b) series.push({ id: 'expiry', label: near ? 'near expiry' : 'expiry', color: C.ink, width: 2, points: expiry });
-    else if (twoCurves) {
-      const live = (S) => (barrierDir(b) === 'down' ? S >= b.H : S <= b.H);
-      const never = { ...strat, legs: strat.legs.filter((L) => !(L.style === 'barrier' && L.knock === 'in')) };
-      if (showNever) series.push({ id: 'never', label: 'never touched', color: C.ink, width: 2, dash: '6 4', points: xs.filter(live).map((S) => [S, valueAtFirstExpiry(never, S, p.sigma, p.r) - shift]), endLabel: false });
-      if (showExpiry) series.push({ id: 'expiry', label: 'touched', color: C.ink, width: 2, points: expiry, endLabel: false });
-    } else if (showExpiry) {
-      // Labelled by the chip. A knock-in: dashed on the live side (paid only if the barrier
-      // was touched), solid beyond H; one readout row for both.
-      const live = (S) => (barrierDir(b) === 'down' ? S >= b.H : S <= b.H);
-      const beyond = expiry.filter((q) => !live(q[0]) || q[0] === b.H);
-      series.push({ id: 'expiry', label: 'expiry', color: C.ink, width: 2, points: knockIn ? beyond : expiry, endLabel: false, noTip: knockIn });
-      if (knockIn) {
-        series.push({ id: 'expiry-live', label: 'expiry', color: C.ink, width: 2, dash: '6 4', points: expiry.filter((q) => live(q[0])), endLabel: false, noTip: true });
-        series.push({ id: 'expiry-tip', label: 'expiry', color: C.ink, width: 2, points: expiry, tipOnly: true });
-      }
+    else {
+      if (showTouched) series.push({ id: 'touched', label: 'touched before', ...TOUCHED_STYLE, points: curves.touched, endLabel: false });
+      if (showExpiry) series.push({ id: 'expiry', label: 'expiry', color: C.ink, width: 2, points: expiry, endLabel: false });
     }
     const dots = [];
     if (theo) {
@@ -613,17 +648,19 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
     // A max-loss or max-gain label sits at the end of its line where the expiry P&L
     // touches it (the flat segment): left for calls, right for puts.
     const touchSide = (v) => (Math.abs(expiry[0][1] - v) <= 1e-9 * (1 + Math.abs(v)) ? 'start' : 'end');
+    const layer = b ? barrierLayer(b, [xs[0], xs.at(-1)]) : null;
     const markers = [
       // Strike labels sit left of their line; with several strikes the highest one's sits
-      // right of it, so the labels spread outward and never overlap.
-      ...strikes.map((k, i) => ({
+      // right of it, so the labels spread outward and never overlap. A barrier strategy's
+      // strike and barrier come from barrierLayer.
+      ...(b ? [] : strikes).map((k, i) => ({
         id: `K${i}`, axis: 'x', value: k, label: `${strikeLabel(i, strikes.length)} ${+k.toFixed(2)}`, pos: 'bottom',
         anchor: i > 0 && i === strikes.length - 1 ? 'start' : 'end',
       })),
       ...breakevens(strat, premium, p.sigma, p.r).map((v, i) => ({ id: `be${i}`, axis: 'x', value: v, label: `breakeven ${v.toFixed(2)}${knockIn ? ' if touched' : ''}`, pos: 'top' })),
       ...(showLoss ? [{ id: 'ml', axis: 'y', value: base - loss, label: `max loss ${fmt(-loss, 2)}`, anchor: touchSide(base - loss) }] : []),
       ...(showGain ? [{ id: 'mg', axis: 'y', value: base + gain, label: `max gain ${fmt(gain, 2)}`, anchor: touchSide(base + gain) }] : []),
-      ...(lv.barrier ? [barrierMarker(lv.barrier, state.H, `barrier ${state.H}`)] : []),
+      ...(layer ? layer.markers : []),
     ];
     plot.render(
       {
@@ -634,10 +671,11 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
           head: asian
             ? (v) => `P&amp;L · G<sub>T</sub> = ${v.toFixed(2)} (expiry), S = ${v.toFixed(2)} (today)`
             : (v) => `${note ? 'value' : 'P&amp;L'} · S<sub>T${near ? '<sub>1</sub>' : ''}</sub> = ${v.toFixed(2)}`,
-          val: note ? (v) => fmt(v, 2) : (v) => fmtSigned(v, 2), order: ['today', 'expiry', 'never', 'expiry-tip'],
+          val: note ? (v) => fmt(v, 2) : (v) => fmtSigned(v, 2), order: ['today', 'expiry', 'touched'],
         },
         series,
         fill: 'expiry',
+        regions: layer ? layer.regions : [],
         markers,
         dots,
       },
@@ -915,26 +953,23 @@ export function greekChart(mount, greek, { strategy, state, onChange }) {
 // engine: the vanilla payoff in light grey, the live-side payoff in black, the barrier as a
 // dashed line, the knocked-out side shaded in --neg at 8%. Small, no controls.
 
+// A small payoff plot of one barrier leg (How barriers work): the payoff at expiry, with the
+// barrier drawing of the payoff chart (barrierLayer, barrierCurves).
 export function barrierSketch(mount, leg) {
-  const plot = new Plot(mount, { height: 200, highlight: false, ariaLabel: 'Barrier payoff sketch' });
-  const xs = linspace(50, 150, 401);
-  const levels = [...new Set([...xs, leg.K, leg.H, leg.H * (barrierDir(leg) === 'down' ? 1 + 1e-9 : 1 - 1e-9)])].sort((a, b) => a - b);
-  const vanilla = { legs: [{ ...leg, style: undefined, dir: undefined, knock: undefined, H: undefined }] };
-  const live = (S) => (barrierDir(leg) === 'down' ? S > leg.H : S < leg.H);
-  const out = levels.filter((S) => !live(S));
-  const shade = (y) => out.map((S) => [S, y]);
+  const plot = new Plot(mount, { height: 200, highlight: false, clearLabels: true, ariaLabel: 'Barrier payoff sketch' });
+  const xs = [...new Set([...linspace(50, 150, 401), leg.K, leg.H, leg.H * (barrierDir(leg) === 'down' ? 1 + 1e-9 : 1 - 1e-9)])].sort((a, b) => a - b);
+  const { expiry, touched } = barrierCurves({ legs: [leg] }, leg, xs, 0);
+  const layer = barrierLayer(leg, [50, 150]);
   plot.render({
     x: { domain: [50, 150], tex: 'S_T' },
     y: { domain: [0, 50], label: 'payoff' },
-    tip: { head: (v) => `payoff · S<sub>T</sub> = ${v.toFixed(2)}`, val: (v) => fmt(v, 2) },
+    tip: { head: (v) => `payoff · S<sub>T</sub> = ${v.toFixed(2)}`, val: (v) => fmt(v, 2), order: ['expiry', 'touched'] },
     series: [
-      { id: 'vanilla', label: 'vanilla', color: '#C9C9C4', width: 2, points: levels.map((S) => [S, payoffAtExpiry(vanilla, S)]) },
-      { id: 'live', label: 'live side', color: C.ink, width: 2, points: levels.filter((S) => live(S) || S === leg.H).map((S) => [S, payoffAtExpiry({ legs: [leg] }, S === leg.H ? S * (barrierDir(leg) === 'down' ? 1 + 1e-9 : 1 - 1e-9) : S)]) },
-      { id: 'top', label: '', color: C.neg, points: shade(1e4), tipOnly: true, noTip: true },
-      { id: 'bottom', label: '', color: C.neg, points: shade(-1e4), tipOnly: true, noTip: true },
+      { id: 'touched', label: 'touched before', ...TOUCHED_STYLE, points: touched },
+      { id: 'expiry', label: 'expiry', color: C.ink, width: 2, points: expiry },
     ],
-    band: { a: 'top', b: 'bottom', color: C.neg, opacity: 0.08 },
-    markers: [barrierMarker(leg, leg.H, `barrier ${leg.H}`)],
+    regions: layer.regions,
+    markers: layer.markers,
   }, false);
 }
 
@@ -978,8 +1013,12 @@ export function sparkline(strategy, { w = 64, h = 24, sigma = 0.2, r = 0.04 } = 
   const auto = strategy.autocall;
   const m = auto ? 100 : centreOf(strategy);
   const premium = auto ? 100 : strategy.notional ?? strategyPrice(strategy, REF_SPOT, sigma, r, 0);
-  const xs = linspace(0.5 * m, 1.5 * m, auto ? 201 : 41);
-  const ys = xs.map((S) => (auto ? maturityValue(auto, S) : valueAtFirstExpiry(strategy, S, sigma, r)) - premium);
+  // A barrier product: the solid expiry curve of its payoff plot (directPayoff), with the
+  // barrier and the point beside it on the grid, so the jump at H is drawn.
+  const b = !auto && barrierLeg(strategy);
+  const grid = linspace(0.5 * m, 1.5 * m, auto ? 201 : 41);
+  const xs = b ? [...new Set([...grid, b.H, b.H * (barrierDir(b) === 'down' ? 1 + 1e-9 : 1 - 1e-9)])].sort((u, v) => u - v) : grid;
+  const ys = xs.map((S) => (auto ? maturityValue(auto, S) : b ? directPayoff(strategy, S) : valueAtFirstExpiry(strategy, S, sigma, r)) - premium);
   const x = d3.scaleLinear().domain([xs[0], xs.at(-1)]).range([0, w]);
   const y = d3.scaleLinear().domain(d3.extent([...ys, 0])).range([h - 1, 1]);
   const path = d3.line().x((_, i) => x(xs[i])).y((v) => y(v))(ys);

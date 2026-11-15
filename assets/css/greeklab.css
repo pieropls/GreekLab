@@ -306,6 +306,7 @@ p.def-same { color: var(--muted); font-size: 14px; }
    (caption above the controls, readout under them; the difference in its sign colour). */
 table.termsheet td:first-child { color: var(--muted); }
 .replica-caption { margin: 0 0 12px; }
+.plot-caption { margin: 4px 0 0; }
 .replica-readout { margin: -14px 0 8px; }
 .replica-readout .up { color: var(--pos); }
 .replica-readout .down { color: var(--neg); }
@@ -467,10 +468,13 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .series { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
 .series-label { font-size: 12px; }
 .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.marker.barrier { stroke: var(--neg); }
-.marker-label.barrier { fill: var(--neg); }
+.marker.strike { stroke-dasharray: 1 3; stroke-linecap: round; }
+.marker.barrier { stroke: var(--neg); stroke-width: 1.5; }
+.marker-label.barrier, .marker-label.region { fill: var(--neg); }
 .marker.barrier.in { stroke: var(--pos); }
-.marker-label.barrier.in { fill: var(--pos); }
+.marker-label.barrier.in, .marker-label.region.in { fill: var(--pos); }
+/* A shaded region's label (knocked out, knocked in) has no line. */
+.marker.region { display: none; }
 /* Halo in the page colour: no line ever runs through a marker label. */
 .marker-label { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .crosshair { stroke: var(--ink); stroke-width: 1; opacity: 0.35; }
