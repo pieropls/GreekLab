@@ -901,6 +901,8 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
     'digital call': [(S, t, v, q) => digitalPrice('call', S, 100, t, v, q, 10), (S, t, v, q) => digitalGreeks('call', S, 100, t, v, q, 10)],
     'digital put': [(S, t, v, q) => digitalPrice('put', S, 100, t, v, q, 10), (S, t, v, q) => digitalGreeks('put', S, 100, t, v, q, 10)],
     'asian call': [(S, t, v, q) => asianPrice(S, 100, t, v, q), (S, t, v, q) => asianGreeks(S, 100, t, v, q)],
+    // Batch 07: the geometric Asian put, same tolerances as the call.
+    'asian put': [(S, t, v, q) => asianPrice(S, 100, t, v, q, 'put'), (S, t, v, q) => asianGreeks(S, 100, t, v, q, 'put')],
   };
   for (const type of ['call', 'put']) for (const knock of ['out', 'in']) for (const [dir, H, Ks] of [['down', 70, [100, 60]], ['up', 140, [100, 150]]]) {
     for (const K of Ks) {
@@ -968,6 +970,20 @@ section('batch 04 engine: digital, barrier and Asian Greeks against finite diffe
   for (const { S, tau, sigma } of grid()) {
     near(`digital put + call = Q e^{-r tau} S=${S} tau=${tau}`, digitalPrice('put', S, 100, tau, sigma, r, 10) + digitalPrice('call', S, 100, tau, sigma, r, 10), 10 * Math.exp(-r * tau), 1e-12);
   }
+  // Batch 07: geometric Asian put-call parity, C - P = S e^{-q tau} - K e^{-r tau} with
+  // q = (r + sigma^2/6)/2, and the put's value at expiry, (K - S)^+.
+  for (const S of [60, 90, 100, 110, 150]) for (const K of [80, 100, 120]) for (const tau of [0.02, 0.25, 1, 3]) for (const sigma of [0.05, 0.2, 0.6]) for (const rr of [0, 0.04, 0.1]) {
+    const q = 0.5 * (rr + (sigma * sigma) / 6);
+    near(`Asian parity S=${S} K=${K} tau=${tau} sigma=${sigma} r=${rr}`, asianPrice(S, K, tau, sigma, rr) - asianPrice(S, K, tau, sigma, rr, 'put'), S * Math.exp(-q * tau) - K * Math.exp(-rr * tau), 1e-10);
+  }
+  for (const S of [80, 95, 100, 105, 120]) {
+    check(`Asian put at expiry S=${S}: (K - S)^+`, asianPrice(S, 100, 0, 0.2, 0.04, 'put') === Math.max(100 - S, 0));
+    // Off the strike the value tends to (K - S)^+; at the strike it vanishes like sqrt(tau).
+    if (S !== 100) near(`Asian put as tau -> 0, S=${S}`, asianPrice(S, 100, 1e-9, 0.2, 0.04, 'put'), Math.max(100 - S, 0), 1e-6);
+    else check('Asian put at the strike as tau -> 0: of order sqrt(tau)', asianPrice(S, 100, 1e-9, 0.2, 0.04, 'put') < S * 0.2 * Math.sqrt(1e-9));
+  }
+  check('Asian put at expiry: delta -1 below K, 0 above', asianGreeks(90, 100, 0, 0.2, 0.04, 'put').delta === -1 && asianGreeks(110, 100, 0, 0.2, 0.04, 'put').delta === 0);
+
   near('barrier call at S = H', barrierPrice('call', 90, 100, 90, 0.25, 0.2, 0.04), 0, 1e-12);
   near('barrier put at S = H', barrierPrice('put', 110, 100, 110, 0.25, 0.2, 0.04), 0, 1e-12);
   check('barrier call knocked out: every Greek 0', Object.values(barrierGreeks('call', 85, 100, 90, 0.25, 0.2, 0.04)).every((x) => x === 0));

@@ -261,8 +261,11 @@ export function barrierGreeks(type, S, K, H, tau, sigma, r, dir = defaultDir(typ
   return Object.fromEntries(Object.keys(v).map((k) => [k, v[k] - out[k]]));
 }
 
-// Geometric-average Asian call, continuous monitoring over the remaining life tau:
-// V = e^{-r tau}[F N(d1) - K N(d2)], F = S e^{(r - sigma^2/6) tau / 2}, s = sigma sqrt(tau/3).
+// Geometric-average Asian call and put, continuous monitoring over the remaining life tau:
+// the Black-Scholes option on a modified underlying, volatility sigma/sqrt(3) and dividend
+// yield q = (r + sigma^2/6)/2, so the forward is F = S e^{(r - q) tau} = S e^{(r - sigma^2/6) tau / 2}:
+// call V = e^{-r tau}[F N(d1) - K N(d2)], put V = e^{-r tau}[K N(-d2) - F N(-d1)],
+// s = sigma sqrt(tau/3). type: 'call' (default) or 'put'.
 function asianTerms(S, K, tau, sigma, r) {
   const F = S * Math.exp(0.5 * (r - (sigma * sigma) / 6) * tau);
   const s = sigma * Math.sqrt(tau / 3);
@@ -270,13 +273,37 @@ function asianTerms(S, K, tau, sigma, r) {
   return { F, s, d1, d2: d1 - s, df: Math.exp(-r * tau) };
 }
 
-export function asianPrice(S, K, tau, sigma, r) {
-  if (!(tau > 0)) return Math.max(S - K, 0);
+export function asianPrice(S, K, tau, sigma, r, type = 'call') {
+  if (!(tau > 0)) return type === 'put' ? Math.max(K - S, 0) : Math.max(S - K, 0);
   const { F, d1, d2, df } = asianTerms(S, K, tau, sigma, r);
-  return df * (F * normCdf(d1) - K * normCdf(d2));
+  return type === 'put' ? df * (K * normCdf(-d2) - F * normCdf(-d1)) : df * (F * normCdf(d1) - K * normCdf(d2));
 }
 
-export function asianGreeks(S, K, tau, sigma, r) {
+// The put's Greeks follow from the call's by parity: C - P = S e^{-q tau} - K e^{-r tau},
+// whose Greeks are taken with respect to the original sigma and r, through q.
+export function asianGreeks(S, K, tau, sigma, r, type = 'call') {
+  const call = asianCallGreeks(S, K, tau, sigma, r);
+  if (type !== 'put') return call;
+  if (!(tau > 0)) return { ...call, delta: call.delta - 1 };
+  const q = 0.5 * (r + (sigma * sigma) / 6);
+  const eq = Math.exp(-q * tau);
+  const Kdf = K * Math.exp(-r * tau);
+  const fwd = {
+    delta: eq,
+    gamma: 0,
+    vega: -S * eq * tau * (sigma / 6),
+    theta: q * S * eq - r * Kdf,
+    rho: -0.5 * tau * S * eq + tau * Kdf,
+    vanna: -eq * tau * (sigma / 6),
+    volga: S * eq * ((tau * sigma / 6) ** 2 - tau / 6),
+    charm: q * eq,
+    veta: S * (sigma / 6) * eq * (1 - q * tau),
+    speed: 0,
+  };
+  return Object.fromEntries(Object.keys(call).map((k) => [k, call[k] - fwd[k]]));
+}
+
+function asianCallGreeks(S, K, tau, sigma, r) {
   if (!(tau > 0)) return { ...ZERO, delta: S > K ? 1 : S < K ? 0 : 0.5 };
   const { F, s, d1, d2, df } = asianTerms(S, K, tau, sigma, r);
   const G = F / S;

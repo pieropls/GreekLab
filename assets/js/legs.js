@@ -8,7 +8,7 @@
 // t is the time elapsed since inception, so each leg has tau = max(T - t, 0).
 // Greeks are additive across legs; a stock leg has delta = qty and nothing else.
 // A leg may have a style: 'vanilla' (default), 'digital' (pays Q), 'barrier' (barrier H,
-// dir 'down' | 'up', knock 'out' | 'in') or 'asian' (geometric average, call).
+// dir 'down' | 'up', knock 'out' | 'in') or 'asian' (geometric average, call or put).
 
 import { price, greeks, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from './bs.js';
 import { GREEK_KEYS } from './greeks.js';
@@ -27,7 +27,7 @@ function legPrice(L, S, tau, sigma, r) {
   if (L.type === 'bond') return L.face * Math.exp(-r * tau);
   if (L.style === 'digital') return digitalPrice(L.type, S, L.K, tau, sigma, r, L.Q);
   if (L.style === 'barrier') return barrierPrice(L.type, S, L.K, L.H, tau, sigma, r, barrierDir(L), L.knock || 'out');
-  if (L.style === 'asian') return asianPrice(S, L.K, tau, sigma, r);
+  if (L.style === 'asian') return asianPrice(S, L.K, tau, sigma, r, L.type);
   return price(L.type, S, L.K, tau, sigma, r);
 }
 
@@ -35,7 +35,7 @@ function legGreeks(L, S, tau, sigma, r) {
   if (L.type === 'bond') return bondGreeks(L.face, tau, r);
   if (L.style === 'digital') return digitalGreeks(L.type, S, L.K, tau, sigma, r, L.Q);
   if (L.style === 'barrier') return barrierGreeks(L.type, S, L.K, L.H, tau, sigma, r, barrierDir(L), L.knock || 'out');
-  if (L.style === 'asian') return asianGreeks(S, L.K, tau, sigma, r);
+  if (L.style === 'asian') return asianGreeks(S, L.K, tau, sigma, r, L.type);
   return greeks(L.type, S, L.K, tau, sigma, r);
 }
 
