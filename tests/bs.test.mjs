@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { normCdf, normPdf, d1d2, price, greeks, toDesk, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from '../assets/js/bs.js';
 import { evaluate, instruments, replicaValue, priceWithYield, replicaScope } from '../assets/js/replica.js';
 import { autocallStats, autocallGreeksAt, autocallCurves, samplePaths, maturityValue, normals } from '../assets/js/mc.js';
-import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries } from '../assets/js/legs.js';
+import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries, vanillaCards } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
 
 let passed = 0;
@@ -291,6 +291,109 @@ section('catalogue: two sections, 8 + 4 groups, unique slugs, valid tags, Long C
   const lc = CATALOGUE.find((e) => e.slug === 'long-call');
   check('Long Call live', lc && lc.live && lc.strategy.legs === LONG_CALL.legs && lc.dir === 'bullish' && lc.vol === 'long vol');
   check('only live entries have a strategy', CATALOGUE.every((e) => !!e.strategy === e.live));
+
+  // Batch 06: the vanilla catalogue as cards, one per structure, one button per page.
+  const groupsCards = vanillaCards();
+  const want = {
+    'Single options': ['Call', 'Put'],
+    'Options with stock': ['Covered Call', 'Protective Put', 'Collar', 'Put Spread Collar'],
+    'Vertical spreads': ['Call Spread', 'Put Spread'],
+    'Ratio spreads and backspreads': ['Call Ratio', 'Put Ratio'],
+    'Straddles and strangles': ['Straddle', 'Strangle', 'Guts'],
+    'Butterflies and condors': ['Call Butterfly', 'Put Butterfly', 'Iron Butterfly', 'Iron Condor'],
+    'Calendars and diagonals': ['Call Calendar', 'Put Calendar', 'Double Calendar', 'Diagonal'],
+    'Synthetics and skew': ['Synthetic', 'Risk Reversal', 'Seagull'],
+  };
+  check('cards: the 8 vanilla groups in order', groupsCards.map((g) => g.group).join('|') === Object.keys(want).join('|'), groupsCards.map((g) => g.group).join('|'));
+  for (const g of groupsCards) check(`cards of ${g.group}`, g.cards.map((c) => c.name).join('|') === (want[g.group] || []).join('|'), g.cards.map((c) => c.name).join('|'));
+  const cards = groupsCards.flatMap((g) => g.cards);
+  const buttons = cards.flatMap((c) => c.buttons);
+  check('24 cards, 40 buttons', cards.length === 24 && buttons.length === 40, `${cards.length} cards, ${buttons.length} buttons`);
+  const vslugs = CATALOGUE.filter((e) => e.section === 'vanillas').map((e) => e.slug);
+  check('every vanilla slug exactly once', buttons.length === vslugs.length && vslugs.every((slug) => buttons.filter((b) => b.entry.slug === slug).length === 1));
+  const kind = (c) => c.buttons.map((b) => `${b.label}/${b.side}`).join(' ');
+  const pairs = cards.filter((c) => kind(c) === 'Long/long Short/short');
+  const named = cards.filter((c) => kind(c) === 'Ratio spread/long Backspread/short');
+  const singles = cards.filter((c) => kind(c) === 'Open/open');
+  check('14 mirror pairs labelled Long / Short', pairs.length === 14, String(pairs.length));
+  check('2 named pairs labelled Ratio spread / Backspread', named.map((c) => c.name).join() === 'Call Ratio,Put Ratio', named.map((c) => c.name).join());
+  check('8 single cards with one Open button', singles.map((c) => c.name).join() === 'Covered Call,Protective Put,Collar,Put Spread Collar,Double Calendar,Diagonal,Risk Reversal,Seagull', singles.map((c) => c.name).join());
+  check('every card is a mirror pair, a named pair or a single', pairs.length + named.length + singles.length === cards.length);
+  for (const c of pairs) {
+    const [a, b] = c.buttons;
+    check(`${c.name}: Long button first, on Long ${c.name}, Short on Short ${c.name}`, a.entry.name === `Long ${c.name}` && b.entry.name === `Short ${c.name}`, `${a.entry.name}, ${b.entry.name}`);
+  }
+  for (const c of named) check(`${c.name}: ratio spread first, backspread second`, /Ratio Spread$/.test(c.buttons[0].entry.name) && /Backspread$/.test(c.buttons[1].entry.name));
+  check('Put Spread Collar in Options with stock', CATALOGUE.find((e) => e.slug === 'put-spread-collar').group === 'Options with stock');
+});
+
+// 9a2. Batch 06: the Definition format of the 36 multi-option and stock pages, and the
+// parity identities of their "Same as" lines, by the engine.
+section('batch 06: definition format, Same as identities', () => {
+  const root = new URL('../', import.meta.url);
+  const read = (f) => readFileSync(new URL(`vanillas/${f}`, root), 'utf8');
+  const SINGLE = ['long-call', 'short-call', 'long-put', 'short-put'];
+  const SAME = ['covered-call', 'protective-put', 'collar', 'put-spread-collar', 'seagull', 'long-synthetic', 'short-synthetic'];
+  const slot = (html) => (html.match(/<section data-slot="definition">\n([\s\S]*?)\n<\/section>/) || [])[1] || '';
+  const vanillas = CATALOGUE.filter((e) => e.section === 'vanillas').map((e) => e.slug);
+  const multi = vanillas.filter((slug) => !SINGLE.includes(slug));
+  check('36 multi-option and stock pages', multi.length === 36, String(multi.length));
+  for (const slug of multi) {
+    const d = slot(read(`${slug}.html`));
+    const leads = [...d.matchAll(/<p class="def-lead">([\s\S]*?)<\/p>/g)];
+    check(`${slug}: one p.def-lead ending with a colon`, leads.length === 1 && leads[0][1].trim().endsWith(':'), leads.map((m) => m[1]).join(' | '));
+    const lists = [...d.matchAll(/<ul class="def-legs">([\s\S]*?)<\/ul>/g)];
+    const items = lists.length === 1 ? (lists[0][1].match(/<li>/g) || []).length : 0;
+    check(`${slug}: one ul.def-legs with 2 to 4 items`, lists.length === 1 && items >= 2 && items <= 4, `${lists.length} lists, ${items} items`);
+    check(`${slug}: at least one plain p`, (d.match(/<p>/g) || []).length >= 1);
+    check(`${slug}: p.def-same ${SAME.includes(slug) ? 'present' : 'absent'}`, d.includes('<p class="def-same">') === SAME.includes(slug));
+    for (const m of d.matchAll(/href="([^"]*)"/g)) {
+      check(`${slug}: definition link ${m[1]} to an existing vanilla page`, /^[a-z0-9-]+\.html$/.test(m[1]) && vanillas.includes(m[1].replace(/\.html$/, '')), m[1]);
+    }
+  }
+  for (const slug of SINGLE) check(`${slug}: no def-lead (single option)`, !slot(read(`${slug}.html`)).includes('def-lead'));
+  for (const slug of vanillas) check(`${slug}: no N_0`, !read(`${slug}.html`).includes('N_0'));
+
+  // Same as lines: the stock version equals the option version plus a bond paying K.
+  const T = 0.25;
+  const sigma = 0.2;
+  const rr = 0.04;
+  const leg = (type, side, K) => ({ type, side, K, T, qty: 1 });
+  const twins = [
+    ['covered call 105 = short put 105 + bond 105', { legs: [leg('call', -1, 105)], stock: 1 }, { legs: [leg('put', -1, 105)] }, 105],
+    ['protective put 95 = long call 95 + bond 95', { legs: [leg('put', +1, 95)], stock: 1 }, { legs: [leg('call', +1, 95)] }, 95],
+    ['collar 95/105 = long call spread 95/105 + bond 95', { legs: [leg('put', +1, 95), leg('call', -1, 105)], stock: 1 }, { legs: [leg('call', +1, 95), leg('call', -1, 105)] }, 95],
+    ['put spread collar 85/95/105 = seagull 85/95/105 + bond 95', { legs: [leg('put', -1, 85), leg('put', +1, 95), leg('call', -1, 105)], stock: 1 },
+      { legs: [leg('put', -1, 85), leg('call', +1, 95), leg('call', -1, 105)] }, 95],
+  ];
+  const SAMEKEYS = ['delta', 'gamma', 'vega', 'vanna', 'volga', 'charm', 'veta', 'speed'];
+  const relOk = (got, want, tol) => Math.abs(got - want) <= tol * Math.max(1, Math.abs(want));
+  for (const [name, stock, option, K] of twins) {
+    for (const S of [80, 100, 120]) {
+      const a = strategyGreeks(stock, S, sigma, rr);
+      const b = strategyGreeks(option, S, sigma, rr);
+      for (const k of SAMEKEYS) check(`${name}: ${k} equal at S=${S}`, Math.abs(a[k] - b[k]) <= 1e-10, `${a[k]} vs ${b[k]}`);
+      check(`${name}: theta differs by r K e^{-r tau} at S=${S}`, relOk(a.theta - b.theta, rr * K * Math.exp(-rr * T), 1e-9), String(a.theta - b.theta));
+      check(`${name}: rho differs by -tau K e^{-r tau} at S=${S}`, relOk(a.rho - b.rho, -T * K * Math.exp(-rr * T), 1e-9), String(a.rho - b.rho));
+    }
+    let worst = 0;
+    for (let i = 0; i < 41; i++) {
+      const S = 50 + 2.5 * i;
+      worst = Math.max(worst, Math.abs(payoffAtExpiry(stock, S) - payoffAtExpiry(option, S) - K));
+    }
+    check(`${name}: payoffs at expiry differ by K on a 41-point grid`, worst === 0, String(worst));
+  }
+  // Long synthetic K = 100: the share bought with a loan of K e^{-r tau}; short: the negatives.
+  for (const [name, sgn] of [['long synthetic', 1], ['short synthetic', -1]]) {
+    const st = { legs: [leg('call', sgn, 100), leg('put', -sgn, 100)] };
+    for (const S of [80, 100, 120]) {
+      const g = strategyGreeks(st, S, sigma, rr);
+      check(`${name}: delta ${sgn} at S=${S}`, Math.abs(g.delta - sgn) <= 1e-12, String(g.delta));
+      for (const k of ['gamma', 'vega', 'vanna', 'volga', 'charm', 'veta', 'speed']) check(`${name}: ${k} zero at S=${S}`, Math.abs(g[k]) <= 1e-12, String(g[k]));
+      check(`${name}: theta ${sgn > 0 ? '-' : ''}r K e^{-r tau} at S=${S}`, relOk(g.theta, -sgn * rr * 100 * Math.exp(-rr * T), 1e-9), String(g.theta));
+      check(`${name}: rho ${sgn > 0 ? '' : '-'}tau K e^{-r tau} at S=${S}`, relOk(g.rho, sgn * T * 100 * Math.exp(-rr * T), 1e-9), String(g.rho));
+    }
+  }
 });
 
 // 9b. Exposure tags: classification from the legs (rule in docs/strategy-template.md).
