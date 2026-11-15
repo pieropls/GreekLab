@@ -282,11 +282,12 @@ a.cat-btn:hover .spark path { stroke: var(--accent); }
 .tag.side.short { background: var(--neg); }
 .tag.side.open { background: var(--muted); }
 /* Two groups of at most two cards share a row: each half holds a 2-column grid, so the
-   cards keep the width of a 4-column row; a 1px line in the gap separates the halves. */
+   cards keep the width of a 4-column row; a 2px ink line, centred in the gap, separates
+   the halves. */
 .vcat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 .vcat-row .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vcat-row > .cat-group + .cat-group { position: relative; }
-.vcat-row > .cat-group + .cat-group::before { content: ''; position: absolute; top: 0; bottom: 0; left: -7px; width: 1px; background: var(--line); }
+.vcat-row > .cat-group + .cat-group::before { content: ''; position: absolute; top: 0; bottom: 0; left: -7px; width: 2px; background: var(--ink); }
 
 /* Strategy pages: content stays hidden until strategy.js has laid it out. */
 
