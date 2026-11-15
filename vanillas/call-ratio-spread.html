@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="call-ratio-spread">
 
 <section data-slot="definition">
-<p>A call ratio spread buys one call struck at $K_1$ and sells two calls struck at $K_2 &gt; K_1$, with the same expiry. The second call sold finances most or all of the call bought: you pay the net premium $D_0 = C_0(K_1) - 2C_0(K_2)$, often close to zero or a credit. In exchange, the position is short one naked call above $K_2$.</p>
+<p class="def-lead">A call ratio spread:</p>
+<ul class="def-legs">
+<li>buys a call struck at $K_1$</li>
+<li>financed by two short calls struck at $K_2 &gt; K_1$</li>
+<li>same expiry</li>
+</ul>
+<p>You pay the net premium $D_0 = C_0(K_1) - 2C_0(K_2)$, often close to zero or a credit. In exchange, the position is short one naked call above $K_2$.</p>
 </section>
 
 <section data-slot="payoff">

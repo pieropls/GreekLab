@@ -294,6 +294,10 @@ main.strategy:not(.ready), main.greek-page:not(.ready) { visibility: hidden; }
 .strat-head { padding-top: 48px; }
 .strat-head h1 { font-size: 44px; letter-spacing: -0.03em; margin-bottom: 12px; }
 .missing { padding-top: 48px; color: var(--neg); }
+/* Definition slot: lead, list of legs, prose, optional Same as line. */
+.def-lead { margin: 0 0 0.3em; }
+ul.def-legs { margin: 0 0 0.9em; }
+p.def-same { color: var(--muted); font-size: 14px; }
 .strat-head .crumbs { margin-bottom: 12px; }
 
 /* Exotic pages: term sheet (two columns, no header, label muted), replication. */

@@ -47,9 +47,30 @@ Copy `vanillas/_template.html` to `vanillas/<slug>.html` (an exotic: `exotics/_t
 
 Content only: no headings, wrappers or scripts inside the slots.
 
+### Definition format
+
+The Definition of every multi-option or stock page says what the position is made of, as a short list in plain words, then the prose on cost and intuition, then, on a few pages, one muted *Same as* line. The single-option pages define the instrument itself and keep one or two paragraphs. Vocabulary of the list: *holds* the share; *buys* what is bought; *sells* what is sold; *financed by* the legs sold to pay for what is bought; *capped by* the legs bought to cap the loss of what is sold; a last item gives the strike and expiry structure (same expiry, same strike, near and far dates). Example:
+
+```html
+<section data-slot="definition">
+<p class="def-lead">A seagull:</p>
+<ul class="def-legs">
+<li>buys a call spread: long a call at $K_2$, short a call at $K_3 &gt; K_2$</li>
+<li>financed by a short put at $K_1 &lt; K_2$</li>
+<li>same expiry</li>
+</ul>
+<p>You pay $D_0 = C_0(K_2) - C_0(K_3) - P_0(K_1)$, small or zero, for a capped upside and an open downside below $K_1$.</p>
+<p class="def-same">Add a bond paying $K_2$ at expiry and it becomes the <a href="put-spread-collar.html">put spread collar</a> on the same strikes, by put-call parity.</p>
+</section>
+```
+
+### Catalogue card
+
+The Vanillas catalogue shows one card per structure, from `vanillaCards()` in `legs.js`. A mirror pair is named `Long X` / `Short X` in the same group and becomes one card `X` automatically, with a Long (green) and a Short (red) button. Any other pair goes in `NAMED_PAIRS`, with its card name and the two labels. Anything else is a single card with an Open (grey) button. No code changes for a new page.
+
 | Slot | Rendered under | Content |
 |---|---|---|
-| `definition` | 01 Introduction · Definition | One or two paragraphs. |
+| `definition` | 01 Introduction · Definition | `p.def-lead` ("A <name>:"), `ul.def-legs` (what the position is made of: holds, buys, sells, financed by, capped by, then the strike and expiry structure), one `p` on cost and intuition, optional `p.def-same` for a parity equivalent. Single options: one or two paragraphs. |
 | `payoff` | Payoff | Display equation(s). |
 | `price` | Black-Scholes price | Display equation(s), then a collapsed derivation. |
 | `after-plot` | Plot, under the chart | Optional; usually a collapsed derivation. |

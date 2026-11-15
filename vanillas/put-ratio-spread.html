@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="put-ratio-spread">
 
 <section data-slot="definition">
-<p>A put ratio spread buys one put struck at $K_2$ and sells two puts struck at $K_1 &lt; K_2$, with the same expiry. The second put sold finances most or all of the put bought: you pay the net premium $D_0 = P_0(K_2) - 2P_0(K_1)$, often close to zero or a credit. In exchange, the position is short one naked put below $K_1$.</p>
+<p class="def-lead">A put ratio spread:</p>
+<ul class="def-legs">
+<li>buys a put struck at $K_2$</li>
+<li>financed by two short puts struck at $K_1 &lt; K_2$</li>
+<li>same expiry</li>
+</ul>
+<p>You pay the net premium $D_0 = P_0(K_2) - 2P_0(K_1)$, often close to zero or a credit. In exchange, the position is short one naked put below $K_1$.</p>
 </section>
 
 <section data-slot="payoff">

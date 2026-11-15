@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="long-call-butterfly">
 
 <section data-slot="definition">
-<p>A long call butterfly buys one call struck at $K_1$, sells two struck at $K_2$ and buys one struck at $K_3$, with equally spaced strikes and the same expiry. You pay a small net premium $D_0 = C_0(K_1) - 2C_0(K_2) + C_0(K_3)$ and earn the most if the underlying ends exactly at the middle strike: a bet that the spot stays where it is.</p>
+<p class="def-lead">A long call butterfly:</p>
+<ul class="def-legs">
+<li>buys a call struck at $K_1$ and a call struck at $K_3$</li>
+<li>sells two calls struck at $K_2$</li>
+<li>equally spaced strikes, same expiry</li>
+</ul>
+<p>You pay a small net premium $D_0 = C_0(K_1) - 2C_0(K_2) + C_0(K_3)$ and earn the most if the underlying ends exactly at the middle strike: a bet that the spot stays where it is.</p>
 </section>
 
 <section data-slot="payoff">

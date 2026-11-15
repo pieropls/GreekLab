@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-call-calendar">
 
 <section data-slot="definition">
-<p>A short call calendar buys the near call and sells the far call with the same strike: the reverse of the long calendar. You receive $D_0 = C_0(K,\tau_2) - C_0(K,\tau_1)$ and gain if the spot moves far from the strike before the near expiry, or if implied volatility falls.</p>
+<p class="def-lead">A short call calendar:</p>
+<ul class="def-legs">
+<li>sells a far-dated call</li>
+<li>buys a near-dated call</li>
+<li>same strike $K$</li>
+</ul>
+<p>The reverse of the long calendar: you receive $D_0 = C_0(K,\tau_2) - C_0(K,\tau_1)$ and gain if the spot moves far from the strike before the near expiry, or if implied volatility falls.</p>
 </section>
 
 <section data-slot="payoff">

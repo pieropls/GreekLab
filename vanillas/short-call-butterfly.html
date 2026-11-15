@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-call-butterfly">
 
 <section data-slot="definition">
-<p>A short call butterfly sells one call struck at $K_1$, buys two struck at $K_2$ and sells one struck at $K_3$, with the same expiry: the reverse of the long butterfly. You receive $D_0 = C_0(K_1) - 2C_0(K_2) + C_0(K_3)$ and keep it if the underlying ends outside the wings; you lose the most if it ends at the middle strike.</p>
+<p class="def-lead">A short call butterfly:</p>
+<ul class="def-legs">
+<li>sells a call struck at $K_1$ and a call struck at $K_3$</li>
+<li>buys two calls struck at $K_2$</li>
+<li>equally spaced strikes, same expiry</li>
+</ul>
+<p>The reverse of the long butterfly: you receive $D_0 = C_0(K_1) - 2C_0(K_2) + C_0(K_3)$ and keep it if the underlying ends outside the wings; you lose the most if it ends at the middle strike.</p>
 </section>
 
 <section data-slot="payoff">

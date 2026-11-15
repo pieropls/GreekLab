@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="long-guts">
 
 <section data-slot="definition">
-<p>A long guts buys a call struck at $K_1$ and a put struck at $K_2 &gt; K_1$, both in the money, with the same expiry. You pay $D_0 = C_0(K_1) + P_0(K_2)$, exactly $(K_2 - K_1)e^{-r\tau}$ more than for the strangle on the same strikes, and receive at least $K_2 - K_1$ at expiry: the strangle's shape, shifted up.</p>
+<p class="def-lead">A long guts:</p>
+<ul class="def-legs">
+<li>buys a call struck at $K_1$, in the money</li>
+<li>buys a put struck at $K_2 &gt; K_1$, in the money</li>
+<li>same expiry</li>
+</ul>
+<p>You pay $D_0 = C_0(K_1) + P_0(K_2)$, exactly $(K_2 - K_1)e^{-r\tau}$ more than for the strangle on the same strikes, and receive at least $K_2 - K_1$ at expiry: the strangle's shape, shifted up.</p>
 </section>
 
 <section data-slot="payoff">

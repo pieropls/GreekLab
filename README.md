@@ -52,7 +52,7 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 ```
 index.html                 landing page
 basics/index.html          conventions, notation, moneyness, Black-Scholes, the Greeks (defined once)
-vanillas/index.html        vanilla catalogue, rendered from CATALOGUE
+vanillas/index.html        vanilla catalogue: one card per structure, from vanillaCards()
 vanillas/<slug>.html       one file per vanilla page: content slots only
 vanillas/_template.html    empty strategy page: copy it to add a strategy
 vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>

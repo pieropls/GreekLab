@@ -19,7 +19,14 @@
 <main class="strategy" data-slug="short-synthetic">
 
 <section data-slot="definition">
-<p>A short synthetic sells a call and buys a put with the same strike and expiry: a share sold forward at $K$. You receive $D_0 = C_0 - P_0$ today and, at expiry, deliver the share for $K$ whatever the stock does.</p>
+<p class="def-lead">A short synthetic:</p>
+<ul class="def-legs">
+<li>buys a put struck at $K$</li>
+<li>financed by a short call struck at the same $K$</li>
+<li>same expiry</li>
+</ul>
+<p>A share sold forward at $K$: you receive $D_0 = C_0 - P_0$ today and, at expiry, deliver the share for $K$ whatever the stock does.</p>
+<p class="def-same">Same as the share sold short with the proceeds of $Ke^{-r\tau}$ lent until expiry, by put-call parity: delta −1, theta and rho the loan's, every other Greek zero.</p>
 </section>
 
 <section data-slot="payoff">

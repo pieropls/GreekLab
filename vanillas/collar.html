@@ -19,7 +19,15 @@
 <main class="strategy" data-slug="collar">
 
 <section data-slot="definition">
-<p>A collar is a long position in the underlying $S$, a long put struck at $K_1$ below the spot and a short call struck at $K_2$ above it. You pay $P_0$ for the put and receive $C_0$ for the call: the call sold pays for some or all of the protection. The position is protected below $K_1$ and capped above $K_2$. When the two premiums offset exactly, it is a <em>zero-cost collar</em>.</p>
+<p class="def-lead">A collar:</p>
+<ul class="def-legs">
+<li>holds the share $S$</li>
+<li>buys a put struck at $K_1$, below the spot</li>
+<li>financed by a short call struck at $K_2$, above it</li>
+<li>same expiry</li>
+</ul>
+<p>You pay $P_0$ for the put and receive $C_0$ for the call. The position is protected below $K_1$ and capped above $K_2$. When the two premiums offset exactly, it is a <em>zero-cost collar</em>.</p>
+<p class="def-same">Same as a <a href="long-call-spread.html">long call spread</a> on $K_1$ and $K_2$ plus a bond paying $K_1$ at expiry, by put-call parity: the same payoff up to a constant, the same Greeks except theta and rho, which are the bond's.</p>
 </section>
 
 <section data-slot="payoff">

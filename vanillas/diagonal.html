@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="diagonal">
 
 <section data-slot="definition">
-<p>A diagonal buys a far-dated call struck at $K_1$ and sells a near-dated call struck at $K_2 &gt; K_1$: a calendar and a vertical spread at once. You pay $D_0 = C_0(K_1, \tau_2) - C_0(K_2, \tau_1)$. With the far call deep enough in the money it behaves like a covered call in which the far call replaces the share, at a fraction of its cost.</p>
+<p class="def-lead">A diagonal:</p>
+<ul class="def-legs">
+<li>buys a far-dated call struck at $K_1$</li>
+<li>financed by a short near-dated call struck at $K_2 &gt; K_1$</li>
+<li>different strikes and dates: a calendar and a vertical spread at once</li>
+</ul>
+<p>You pay $D_0 = C_0(K_1, \tau_2) - C_0(K_2, \tau_1)$. With the far call deep enough in the money it behaves like a covered call in which the far call replaces the share, at a fraction of its cost.</p>
 </section>
 
 <section data-slot="payoff">

@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-put-butterfly">
 
 <section data-slot="definition">
-<p>A short put butterfly sells one put struck at $K_1$, buys two struck at $K_2$ and sells one struck at $K_3$: the reverse of the long put butterfly, and by parity the same position as the short call butterfly.</p>
+<p class="def-lead">A short put butterfly:</p>
+<ul class="def-legs">
+<li>sells a put struck at $K_1$ and a put struck at $K_3$</li>
+<li>buys two puts struck at $K_2$</li>
+<li>equally spaced strikes, same expiry</li>
+</ul>
+<p>The reverse of the long put butterfly: with equally spaced strikes, put-call parity makes it the same position as the <a href="short-call-butterfly.html">short call butterfly</a>.</p>
 </section>
 
 <section data-slot="payoff">

@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="protective-put">
 
 <section data-slot="definition">
-<p>A protective put is a long position in the underlying $S$ plus a long put on it, struck at $K$, usually below the spot. You pay the premium $P_0$ today; in exchange, you can sell the shares at $K$ at expiry, however far the stock falls.</p>
+<p class="def-lead">A protective put:</p>
+<ul class="def-legs">
+<li>holds the share $S$</li>
+<li>buys a put struck at $K$, usually below the spot</li>
+</ul>
+<p>You pay the premium $P_0$ today; in exchange, you can sell the shares at $K$ at expiry, however far the stock falls.</p>
+<p class="def-same">Same as a <a href="long-call.html">long call</a> struck at $K$ plus a bond paying $K$ at expiry, by put-call parity: the same payoff up to a constant, the same Greeks except theta and rho, which are the bond's.</p>
 </section>
 
 <section data-slot="payoff">

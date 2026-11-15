@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-put-spread">
 
 <section data-slot="definition">
-<p>A short put spread, or bull put spread, sells a put struck at $K_2$ and buys a put struck at $K_1 &lt; K_2$, with the same expiry. You receive the net premium $D_0 = P_0(K_2) - P_0(K_1)$ today; the put bought caps the loss if the underlying falls.</p>
+<p class="def-lead">A short put spread, or bull put spread:</p>
+<ul class="def-legs">
+<li>sells a put struck at $K_2$</li>
+<li>capped by a long put struck at $K_1 &lt; K_2$</li>
+<li>same expiry</li>
+</ul>
+<p>You receive the net premium $D_0 = P_0(K_2) - P_0(K_1)$ today and keep it all if the underlying ends above $K_2$.</p>
 </section>
 
 <section data-slot="payoff">

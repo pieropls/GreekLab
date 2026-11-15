@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="long-put-calendar">
 
 <section data-slot="definition">
-<p>A long put calendar sells a near-dated put and buys a far-dated put with the same strike $K$. You pay $D_0 = P_0(K,\tau_2) - P_0(K,\tau_1)$, and the position behaves like the call calendar: it earns the near put's faster decay while the spot stays near the strike, and is long vega.</p>
+<p class="def-lead">A long put calendar:</p>
+<ul class="def-legs">
+<li>buys a far-dated put</li>
+<li>financed by a short near-dated put</li>
+<li>same strike $K$</li>
+</ul>
+<p>You pay $D_0 = P_0(K,\tau_2) - P_0(K,\tau_1)$, and the position behaves like the call calendar: it earns the near put's faster decay while the spot stays near the strike, and is long vega.</p>
 </section>
 
 <section data-slot="payoff">

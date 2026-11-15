@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-guts">
 
 <section data-slot="definition">
-<p>A short guts sells a call struck at $K_1$ and a put struck at $K_2 &gt; K_1$, both in the money, with the same expiry. You receive $D_0 = C_0(K_1) + P_0(K_2)$ and owe at least $K_2 - K_1$ at expiry: the short strangle's shape, shifted down.</p>
+<p class="def-lead">A short guts:</p>
+<ul class="def-legs">
+<li>sells a call struck at $K_1$, in the money</li>
+<li>sells a put struck at $K_2 &gt; K_1$, in the money</li>
+<li>same expiry</li>
+</ul>
+<p>You receive $D_0 = C_0(K_1) + P_0(K_2)$ and owe at least $K_2 - K_1$ at expiry: the short strangle's shape, shifted down.</p>
 </section>
 
 <section data-slot="payoff">

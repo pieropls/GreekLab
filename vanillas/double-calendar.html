@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="double-calendar">
 
 <section data-slot="definition">
-<p>A double calendar combines a put calendar at $K_1$ and a call calendar at $K_2 &gt; K_1$: sell the near put and call, buy the far put and call. You pay $D_0$, the sum of the two calendars' debits, and earn time decay over a wider range than a single calendar, with two peaks at the strikes.</p>
+<p class="def-lead">A double calendar:</p>
+<ul class="def-legs">
+<li>buys a far-dated put at $K_1$ and a far-dated call at $K_2 &gt; K_1$</li>
+<li>financed by a short near-dated put at $K_1$ and a short near-dated call at $K_2$</li>
+<li>a put calendar at $K_1$ plus a call calendar at $K_2$</li>
+</ul>
+<p>You pay $D_0$, the sum of the two calendars' debits, and earn time decay over a wider range than a single calendar, with two peaks at the strikes.</p>
 </section>
 
 <section data-slot="payoff">

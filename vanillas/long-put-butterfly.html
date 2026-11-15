@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="long-put-butterfly">
 
 <section data-slot="definition">
-<p>A long put butterfly buys one put struck at $K_1$, sells two struck at $K_2$ and buys one struck at $K_3$, with the same expiry. Its payoff is the same tent as the call butterfly's, and so is its price: by put-call parity the two positions are identical.</p>
+<p class="def-lead">A long put butterfly:</p>
+<ul class="def-legs">
+<li>buys a put struck at $K_1$ and a put struck at $K_3$</li>
+<li>sells two puts struck at $K_2$</li>
+<li>equally spaced strikes, same expiry</li>
+</ul>
+<p>Its payoff is the same tent as the <a href="long-call-butterfly.html">call butterfly</a>'s, and so is its price: with equally spaced strikes, put-call parity makes the two positions identical.</p>
 </section>
 
 <section data-slot="payoff">

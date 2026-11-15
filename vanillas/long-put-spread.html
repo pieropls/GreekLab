@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="long-put-spread">
 
 <section data-slot="definition">
-<p>A long put spread, or bear put spread, buys a put struck at $K_2$ and sells a put struck at $K_1 &lt; K_2$, with the same expiry. You pay the net premium $D_0 = P_0(K_2) - P_0(K_1)$ today, less than for the put alone: the put sold gives up the gains below $K_1$ in exchange.</p>
+<p class="def-lead">A long put spread, or bear put spread:</p>
+<ul class="def-legs">
+<li>buys a put struck at $K_2$</li>
+<li>financed by a short put struck at $K_1 &lt; K_2$</li>
+<li>same expiry</li>
+</ul>
+<p>You pay the net premium $D_0 = P_0(K_2) - P_0(K_1)$ today, less than for the put alone: the put sold gives up the gains below $K_1$ in exchange.</p>
 </section>
 
 <section data-slot="payoff">

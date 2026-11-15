@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="call-backspread">
 
 <section data-slot="definition">
-<p>A call backspread sells one call struck at $K_1$ and buys two calls struck at $K_2 &gt; K_1$, with the same expiry: the reverse of the call ratio spread. The call sold pays for most or all of the two calls bought, and you receive $D_0 = C_0(K_1) - 2C_0(K_2)$ (a credit when positive, a debit when negative). The position profits from a large rally and loses most if the spot ends at $K_2$.</p>
+<p class="def-lead">A call backspread:</p>
+<ul class="def-legs">
+<li>buys two calls struck at $K_2$</li>
+<li>financed by a short call struck at $K_1 &lt; K_2$</li>
+<li>same expiry</li>
+</ul>
+<p>The reverse of the call ratio spread: you receive $D_0 = C_0(K_1) - 2C_0(K_2)$ (a credit when positive, a debit when negative). The position profits from a large rally and loses most if the spot ends at $K_2$.</p>
 </section>
 
 <section data-slot="payoff">

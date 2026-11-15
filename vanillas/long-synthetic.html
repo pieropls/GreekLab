@@ -19,7 +19,14 @@
 <main class="strategy" data-slug="long-synthetic">
 
 <section data-slot="definition">
-<p>A long synthetic buys a call and sells a put with the same strike $K$ and expiry. Whatever the stock does, one of the two is exercised at expiry and you buy the share at $K$: the position is a share bought forward, built from options. You pay $D_0 = C_0 - P_0$ today, close to zero at the money.</p>
+<p class="def-lead">A long synthetic:</p>
+<ul class="def-legs">
+<li>buys a call struck at $K$</li>
+<li>financed by a short put struck at the same $K$</li>
+<li>same expiry</li>
+</ul>
+<p>Whatever the stock does, one of the two is exercised at expiry and you buy the share at $K$: the position is a share bought forward, built from options. You pay $D_0 = C_0 - P_0$ today, close to zero at the money.</p>
+<p class="def-same">Same as the share bought with a loan of $Ke^{-r\tau}$, repaid with $K$ at expiry, by put-call parity: delta 1, theta and rho the loan's, every other Greek zero.</p>
 </section>
 
 <section data-slot="payoff">

@@ -28,6 +28,7 @@
   notes. Exotic pages: breadcrumb, then 01 Product (Definition, Term sheet, Who uses it) ·
   02 Payoff and price · 03 Replication (legs table, comparison chart from the replica JSON)
   · 04 Greeks · 05 Desk notes. Sticky TOC; header = name and tags from CATALOGUE.
+- Definition: the format of docs/strategy-template.md (lead, list of legs, prose, optional Same as line).
 - LIVE (legs.js): all 55 pages, as objects {legs, stock?}; legs may have their own T
   (near expiry = earliest) and a style (digital Q, barrier dir/knock/H, asian); bond legs;
   option legs with a notional (qty 100/K); notes (notional 100, coupon); autocalls (a
@@ -81,8 +82,7 @@
   slider thumbs; borders 1px --line. One 1000px column, one left edge. The map's two
   brackets ("with respect to", "derivative of") are CSS, in --muted, in the left margin.
 - Headings never end with a dot. Body emphasis italic, never bold. No em dashes.
-- Tags: direction filled (bullish green, bearish red, neutral gray), vol outlined;
-  exposure filled (long green, short red).
+- Tags: direction filled (bullish green, bearish red, neutral gray), vol outlined; exposure filled (long green, short red); catalogue labels filled (Long green, Short red, Open gray).
 - Tables: fixed layout, shared widths per kind; math-only columns centered.
 
 ## Tests

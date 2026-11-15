@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="long-call-calendar">
 
 <section data-slot="definition">
-<p>A long call calendar sells a call expiring at the near date and buys a call with the same strike $K$ expiring at a later date. You pay $D_0 = C_0(K, \tau_2) - C_0(K, \tau_1)$, positive since the longer option is worth more. The position earns the faster decay of the near call while the spot stays near the strike, and gains from a rise in implied volatility, which lifts the far call more.</p>
+<p class="def-lead">A long call calendar:</p>
+<ul class="def-legs">
+<li>buys a far-dated call</li>
+<li>financed by a short near-dated call</li>
+<li>same strike $K$</li>
+</ul>
+<p>You pay $D_0 = C_0(K, \tau_2) - C_0(K, \tau_1)$, positive since the longer option is worth more. The position earns the faster decay of the near call while the spot stays near the strike, and gains from a rise in implied volatility, which lifts the far call more.</p>
 </section>
 
 <section data-slot="payoff">

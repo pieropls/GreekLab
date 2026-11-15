@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-strangle">
 
 <section data-slot="definition">
-<p>A short strangle sells a put struck at $K_1$ and a call struck at $K_2 &gt; K_1$, both usually out of the money, with the same expiry. You receive $D_0 = P_0(K_1) + C_0(K_2)$ and keep all of it if the underlying ends between the strikes.</p>
+<p class="def-lead">A short strangle:</p>
+<ul class="def-legs">
+<li>sells a put struck at $K_1$</li>
+<li>sells a call struck at $K_2 &gt; K_1$</li>
+<li>same expiry, both strikes usually out of the money</li>
+</ul>
+<p>You receive $D_0 = P_0(K_1) + C_0(K_2)$ and keep all of it if the underlying ends between the strikes.</p>
 </section>
 
 <section data-slot="payoff">

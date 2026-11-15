@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="risk-reversal">
 
 <section data-slot="definition">
-<p>A risk reversal sells an out-of-the-money put struck at $K_1$ and buys an out-of-the-money call struck at $K_2 &gt; K_1$, with the same expiry. You pay $D_0 = C_0(K_2) - P_0(K_1)$, often close to zero, and hold a bullish position with no exposure between the strikes. Desks also use the name for the price of this trade in volatility terms, the market's standard measure of skew.</p>
+<p class="def-lead">A risk reversal:</p>
+<ul class="def-legs">
+<li>buys an out-of-the-money call struck at $K_2$</li>
+<li>financed by a short out-of-the-money put struck at $K_1 &lt; K_2$</li>
+<li>same expiry</li>
+</ul>
+<p>You pay $D_0 = C_0(K_2) - P_0(K_1)$, often close to zero, and hold a bullish position with no exposure between the strikes. Desks also use the name for the price of this trade in volatility terms, the market's standard measure of skew.</p>
 </section>
 
 <section data-slot="payoff">

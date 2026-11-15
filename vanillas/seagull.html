@@ -19,7 +19,14 @@
 <main class="strategy" data-slug="seagull">
 
 <section data-slot="definition">
-<p>A seagull buys a call spread, long a call at $K_2$ and short a call at $K_3$, and finances it by selling a put at $K_1 &lt; K_2$, with the same expiry. You pay $D_0 = C_0(K_2) - C_0(K_3) - P_0(K_1)$, small or zero, for a capped upside and an open downside below $K_1$.</p>
+<p class="def-lead">A seagull:</p>
+<ul class="def-legs">
+<li>buys a call spread: long a call at $K_2$, short a call at $K_3 &gt; K_2$</li>
+<li>financed by a short put at $K_1 &lt; K_2$</li>
+<li>same expiry</li>
+</ul>
+<p>You pay $D_0 = C_0(K_2) - C_0(K_3) - P_0(K_1)$, small or zero, for a capped upside and an open downside below $K_1$.</p>
+<p class="def-same">Add a bond paying $K_2$ at expiry and it becomes the <a href="put-spread-collar.html">put spread collar</a> on the same strikes, by put-call parity.</p>
 </section>
 
 <section data-slot="payoff">

@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-iron-butterfly">
 
 <section data-slot="definition">
-<p>A short iron butterfly sells a straddle at the middle strike $K_2$ and buys a strangle on the wings $K_1$ and $K_3$, with the same expiry. You receive $D_0 = P_0(K_2) + C_0(K_2) - P_0(K_1) - C_0(K_3)$ and keep the most if the underlying ends at $K_2$; the wings bought cap the loss. It is the most common way to sell an at-the-money straddle with defined risk.</p>
+<p class="def-lead">A short iron butterfly:</p>
+<ul class="def-legs">
+<li>sells a straddle at the middle strike $K_2$</li>
+<li>capped by a long strangle on the wings $K_1$ and $K_3$</li>
+<li>same expiry</li>
+</ul>
+<p>You receive $D_0 = P_0(K_2) + C_0(K_2) - P_0(K_1) - C_0(K_3)$ and keep the most if the underlying ends at $K_2$. It is the most common way to sell an at-the-money straddle with defined risk.</p>
 </section>
 
 <section data-slot="payoff">

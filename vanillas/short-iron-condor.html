@@ -19,7 +19,13 @@
 <main class="strategy" data-slug="short-iron-condor">
 
 <section data-slot="definition">
-<p>A short iron condor sells a strangle on the inner strikes $K_2$ and $K_3$ and buys a strangle on the outer strikes $K_1$ and $K_4$, with the same expiry. You receive $D_0 = P_0(K_2) + C_0(K_3) - P_0(K_1) - C_0(K_4)$ and keep it all if the underlying ends between the inner strikes; the outer options cap the loss. It is the standard defined-risk range trade.</p>
+<p class="def-lead">A short iron condor:</p>
+<ul class="def-legs">
+<li>sells a strangle on the inner strikes $K_2$ and $K_3$</li>
+<li>capped by a long strangle on the outer strikes $K_1$ and $K_4$</li>
+<li>same expiry</li>
+</ul>
+<p>You receive $D_0 = P_0(K_2) + C_0(K_3) - P_0(K_1) - C_0(K_4)$ and keep it all if the underlying ends between the inner strikes. It is the standard defined-risk range trade.</p>
 </section>
 
 <section data-slot="payoff">
