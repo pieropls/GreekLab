@@ -499,17 +499,17 @@ const LIVE = {
   'short-put-calendar': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1 }, { type: 'put', side: -1, K: 100, T: 0.5, qty: 1 }] },
   'double-calendar': { legs: [{ type: 'put', side: -1, K: 95, T: 0.25, qty: 1 }, { type: 'put', side: +1, K: 95, T: 0.5, qty: 1 }, { type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 105, T: 0.5, qty: 1 }] },
   'diagonal': { legs: [{ type: 'call', side: -1, K: 105, T: 0.25, qty: 1 }, { type: 'call', side: +1, K: 100, T: 0.5, qty: 1 }] },
-  'digital-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
-  'digital-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
-  'down-and-out-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'out', H: 90 }] },
-  'up-and-out-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'out', H: 110 }] },
+  'long-digital-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
+  'long-digital-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'digital', Q: 10 }] },
+  'long-down-and-out-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'out', H: 90 }] },
+  'long-up-and-out-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'out', H: 110 }] },
   'down-and-in-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'in', H: 90 }] },
   'up-and-out-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'out', H: 110 }] },
-  'up-and-in-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'in', H: 110 }] },
+  'long-up-and-in-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'in', H: 110 }] },
   'down-and-out-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'out', H: 90 }] },
-  'down-and-in-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'in', H: 90 }] },
+  'long-down-and-in-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'down', knock: 'in', H: 90 }] },
   'up-and-in-put': { legs: [{ type: 'put', side: +1, K: 100, T: 0.25, qty: 1, style: 'barrier', dir: 'up', knock: 'in', H: 110 }] },
-  'asian-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'asian' }] },
+  'long-asian-call': { legs: [{ type: 'call', side: +1, K: 100, T: 0.25, qty: 1, style: 'asian' }] },
   'reverse-convertible': { legs: [{ type: 'bond', side: +1, face: 109, T: 1, qty: 1 }, { type: 'put', side: -1, K: 100, T: 1, qty: 1, notional: 100 }], notional: 100, coupon: 9, chips: NOTE_CHIPS },
   'barrier-reverse-convertible': { legs: [{ type: 'bond', side: +1, face: 105, T: 1, qty: 1 }, { type: 'put', side: -1, K: 100, T: 1, qty: 1, notional: 100, style: 'barrier', dir: 'down', knock: 'in', H: 70 }], notional: 100, coupon: 5, chips: NOTE_CHIPS },
   'athena-autocall': { legs: [], autocall: ATHENA, notional: 100, greeks: FIRST_ORDER, chips: [] },
@@ -548,12 +548,25 @@ const VANILLA_GROUPS = [
 ];
 
 // Exotics: direction authored (calls and notes bullish, puts bearish), vol computed.
+// A group is [name, entries, note?]; an entry is [name, dir, vol, options], options.rare
+// marking a page that rarely trades on its own.
 const EXOTIC_GROUPS = [
-  ['Digitals', [['Digital Call', 'bullish'], ['Digital Put', 'bearish']]],
+  ['Digitals', [
+    ['Long Digital Call', 'bullish'], ['Short Digital Call', 'bearish'],
+    ['Long Digital Put', 'bearish'], ['Short Digital Put', 'bullish']]],
+  ['Averages', [
+    ['Long Asian Call', 'bullish'], ['Short Asian Call', 'bearish'],
+    ['Long Asian Put', 'bearish'], ['Short Asian Put', 'bullish']]],
   ['Barriers', [
-    ['Down-and-Out Call', 'bullish'], ['Down-and-In Call', 'bullish'], ['Up-and-Out Call', 'bullish'], ['Up-and-In Call', 'bullish'],
-    ['Down-and-Out Put', 'bearish'], ['Down-and-In Put', 'bearish'], ['Up-and-Out Put', 'bearish'], ['Up-and-In Put', 'bearish']]],
-  ['Averages', [['Asian Call', 'bullish']]],
+    ['Long Up-and-In Call', 'bullish'], ['Short Up-and-In Call', 'bearish'],
+    ['Long Down-and-Out Call', 'bullish'], ['Short Down-and-Out Call', 'bearish'],
+    ['Long Down-and-In Put', 'bearish'], ['Short Down-and-In Put', 'bullish'],
+    ['Long Up-and-Out Put', 'bearish'], ['Short Up-and-Out Put', 'bullish']],
+  'The four most traded barriers, and the ones asked in interviews.'],
+  ['Other barriers', [
+    ['Up-and-Out Call', 'bullish'], ['Down-and-Out Put', 'bearish'],
+    ['Down-and-In Call', 'bullish', null, { rare: true }], ['Up-and-In Put', 'bearish', null, { rare: true }]],
+  'Traded less, in order of how often they trade. The last two rarely trade on their own.'],
   ['Structured notes', [
     ['Reverse Convertible', 'bullish'], ['Barrier Reverse Convertible', 'bullish'],
     ['Athena Autocall', 'bullish'], ['Phoenix Autocall', 'bullish']]],
@@ -573,22 +586,28 @@ const volTag = (strategy) => {
 
 const slugify = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
+// Extra tags: a barrier option's regime, a note's 'capital at risk', then 'rarely traded'.
 const entries = (section, groups) => groups.flatMap(([group, items]) =>
-  items.map(([name, dir, vol = null]) => {
+  items.map(([name, dir, vol = null, { rare = false } = {}]) => {
     const slug = slugify(name);
     const strategy = slug in LIVE ? { name, ...LIVE[slug] } : null;
-    const e = { section, group, name, slug, dir, vol, extra: [], live: !!strategy, strategy };
+    const e = { section, group, name, slug, dir, vol, extra: [], rare, live: !!strategy, strategy };
     if (section === 'exotics') {
       // Computed once, on first use (the catalogue and the page header).
       let memo;
       Object.defineProperty(e, 'vol', { enumerable: true, get: () => (memo === undefined ? (memo = strategy ? volTag(strategy) : null) : memo) });
       const b = strategy && barrierLeg(strategy);
-      if (group === 'Barriers' && b) e.extra.push(barrierRegime(b));
-      if (group === 'Structured notes') e.extra.push('capital at risk');
+      const note = group === 'Structured notes' || strategy?.notional != null;
+      if (b && !note) e.extra.push(barrierRegime(b));
+      if (note) e.extra.push('capital at risk');
     }
+    if (rare) e.extra.push('rarely traded');
     return e;
   }),
 );
+
+// Group notes, by section and group (the catalogue shows each under its heading).
+const GROUP_NOTES = Object.fromEntries(EXOTIC_GROUPS.filter((g) => g[2]).map(([group, , note]) => [group, note]));
 
 export const CATALOGUE = [...entries('vanillas', VANILLA_GROUPS), ...entries('exotics', EXOTIC_GROUPS)];
 
@@ -598,21 +617,22 @@ const NAMED_PAIRS = [
   ['Put Ratio', ['put-ratio-spread', 'Ratio spread'], ['put-backspread', 'Backspread']],
 ];
 
-// The vanilla catalogue as cards: one card per structure, one button per page.
-// Returns [{ group, cards: [{ name, buttons: [{ label, side, entry }] }] }], side in
-// 'long' | 'short' | 'open'. Per group, in CATALOGUE order, an entry not yet placed opens:
+// A section's catalogue as cards: one card per structure, one button per page.
+// Returns [{ group, note, cards: [{ name, rare, buttons: [{ label, side, entry }] }] }], side
+// in 'long' | 'short' | 'open'. Per group, in CATALOGUE order, an entry not yet placed opens:
 // its NAMED_PAIRS card; else, with its mirror "Long X" / "Short X" in the group, a card X
 // with Long then Short; else a card of its own with one Open button. A card sits at the
-// position of its first member.
-export function vanillaCards() {
-  const vanillas = CATALOGUE.filter((e) => e.section === 'vanillas');
-  return [...new Set(vanillas.map((e) => e.group))].map((group) => {
-    const entries = vanillas.filter((e) => e.group === group);
+// position of its first member; it is rare when one of its pages is.
+export const vanillaCards = () => sectionCards('vanillas');
+export function sectionCards(section) {
+  const pages = CATALOGUE.filter((e) => e.section === section);
+  return [...new Set(pages.map((e) => e.group))].map((group) => {
+    const entries = pages.filter((e) => e.group === group);
     const placed = new Set();
     const cards = [];
     const card = (name, buttons) => {
       for (const b of buttons) placed.add(b.entry.slug);
-      cards.push({ name, buttons });
+      cards.push({ name, rare: buttons.some((b) => b.entry.rare), buttons });
     };
     for (const e of entries) {
       if (placed.has(e.slug)) continue;
@@ -633,6 +653,6 @@ export function vanillaCards() {
       }
       card(e.name, [{ label: 'Open', side: 'open', entry: e }]);
     }
-    return { group, cards };
+    return { group, note: GROUP_NOTES[group] || null, cards };
   });
 }

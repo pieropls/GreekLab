@@ -21,30 +21,13 @@
   <div class="catalogue"></div>
 </main>
 <script type="module">
-  import { injectHeader, tagsHTML } from '../assets/js/ui.js';
-  import { CATALOGUE } from '../assets/js/legs.js';
-  import { sparkline } from '../assets/js/charts.js';
+  import { injectHeader } from '../assets/js/ui.js';
+  import { catalogueCards } from '../assets/js/charts.js';
   injectHeader();
-
-  const entries = CATALOGUE.filter((e) => e.section === 'exotics');
-  // One muted line under each group title.
-  const NOTES = {
-    Digitals: 'Pay a fixed amount if the spot ends beyond the strike.',
-    Barriers: 'Switched off or on when the spot touches a level. <a href="barriers.html">How barriers work →</a>',
-    Averages: 'Pay on the average of the spot, not its last value.',
-    'Structured notes': 'What banks sell to investors, built from the options above.',
-  };
-  const groups = [...new Set(entries.map((e) => e.group))];
-  const card = (e) => {
-    const spark = e.strategy ? sparkline(e.strategy) : '<span></span>';
-    const foot = `<span class="tags">${tagsHTML(e)}</span>` + (e.live ? '<span class="arrow">→</span>' : '<span class="tag">in progress</span>');
-    return e.live
-      ? `<a class="cat-card" href="${e.slug}.html">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></a>`
-      : `<div class="cat-card off">${spark}<span class="name">${e.name}</span><span class="foot">${foot}</span></div>`;
-  };
-  document.querySelector('.catalogue').innerHTML = groups
-    .map((g) => `<section class="cat-group"><h2>${g}</h2><p class="cat-note">${NOTES[g]}</p><div class="cat-grid">${entries.filter((e) => e.group === g).map(card).join('')}</div></section>`)
-    .join('');
+  // One card per structure, one button per page (catalogueCards in charts.js).
+  catalogueCards(document.querySelector('.catalogue'), 'exotics');
+  // The explainer page, after the Barriers group's note.
+  document.querySelector('.cat-group[data-group="Barriers"] .cat-note')?.insertAdjacentHTML('beforeend', ' <a href="barriers.html">How barriers work →</a>');
 </script>
 </body>
 </html>

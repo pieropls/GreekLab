@@ -261,6 +261,7 @@ a.cat-card:hover .arrow { color: var(--accent); }
   border-radius: 2px;
 }
 .vcard .name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
+.vcard .name .tag { margin-left: 6px; font-weight: 400; letter-spacing: 0; }
 .vcard .btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cat-btn {
   display: flex;

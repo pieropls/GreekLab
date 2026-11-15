@@ -4,7 +4,7 @@
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
-import { strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
+import { sectionCards, strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
 import { instruments, replicaValue, replicaScope } from './replica.js';
 import { maturityValue } from './mc.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
@@ -916,6 +916,37 @@ export function barrierSketch(mount, leg) {
     band: { a: 'top', b: 'bottom', color: C.neg, opacity: 0.08 },
     markers: [barrierMarker(leg, leg.H, `barrier ${leg.H}`)],
   }, false);
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue (vanillas/index.html, exotics/index.html): one card per structure, one button
+// per page, from sectionCards (legs.js). A button holds its label (Long, Short, Open or a
+// named pair's) and the page's payoff sparkline; a rare card adds 'rarely traded' after its
+// name; a group's note sits under its heading. Two consecutive groups of at most 2 cards
+// each share one row; a group is paired once.
+
+export function catalogueCards(mount, section) {
+  const button = ({ label, side, entry }) => {
+    const spark = entry.strategy ? sparkline(entry.strategy, { w: 120, h: 24 }) : '<svg class="spark" viewBox="0 0 120 24" aria-hidden="true"></svg>';
+    const inner = `<span class="tag side ${side}">${label}</span>${spark}`;
+    return entry.live
+      ? `<a class="cat-btn" href="${entry.slug}.html" aria-label="${entry.name}" title="${entry.name}">${inner}</a>`
+      : `<span class="cat-btn off" title="${entry.name}">${inner}</span>`;
+  };
+  const card = (c) => `<div class="vcard"><span class="name">${c.name}${c.rare ? ' <span class="tag kind">rarely traded</span>' : ''}</span>` +
+    `<div class="btns">${c.buttons.map(button).join('')}</div></div>`;
+  const group = (g) => `<section class="cat-group" data-group="${g.group}"><h2>${g.group}</h2>${g.note ? `<p class="cat-note">${g.note}</p>` : ''}` +
+    `<div class="cat-grid">${g.cards.map(card).join('')}</div></section>`;
+  const groups = sectionCards(section);
+  let html = '';
+  for (let i = 0; i < groups.length; i++) {
+    const next = groups[i + 1];
+    if (next && groups[i].cards.length <= 2 && next.cards.length <= 2) {
+      html += `<div class="vcat-row">${group(groups[i])}${group(next)}</div>`;
+      i++;
+    } else html += group(groups[i]);
+  }
+  mount.innerHTML = html;
 }
 
 // ---------------------------------------------------------------------------

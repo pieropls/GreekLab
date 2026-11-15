@@ -28,7 +28,7 @@
 
 <section data-slot="price">
 <div class="eq">$$V_{\text{in}} = V_{\text{vanilla}} - V_{\text{out}},$$</div>
-<p>for $S &lt; H$, with $V_{\text{vanilla}} = P(S)$ and $V_{\text{out}}$ the <a href="up-and-out-put.html">Up-and-Out Put</a>; $V_{\text{in}} = P(S)$ once the barrier has been touched.</p>
+<p>for $S &lt; H$, with $V_{\text{vanilla}} = P(S)$ and $V_{\text{out}}$ the <a href="long-up-and-out-put.html">Up-and-Out Put</a>; $V_{\text{in}} = P(S)$ once the barrier has been touched.</p>
 <details class="derivation"><summary>In-out parity</summary>
 <p>On every path exactly one of the knock-in and the knock-out is alive at expiry, and the live one pays the vanilla payoff. Holding both is holding the vanilla, so their prices add up to the vanilla's. $\blacksquare$</p>
 </details>
@@ -122,82 +122,82 @@
 </script>
 
 <article data-greek="delta">
-<div class="formula">$$\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$$<p class="formula-line">$\Delta_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=delta">Up-and-Out Put Delta</a></p></div>
+<div class="formula">$$\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$$<p class="formula-line">$\Delta_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=delta">Up-and-Out Put Delta</a></p></div>
 <p>Positive below the barrier: a rally brings the knock-in closer. Above the barrier the option has knocked in and becomes a put, with a negative delta.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$: the put's <em>delta</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=delta">Up-and-Out Put Delta</a> page.</p>
+<p>By in-out parity, $\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$: the put's <em>delta</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=delta">Long Put Delta</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=delta">Up-and-Out Put Delta</a> page.</p>
 </details>
 </article>
 
 <article data-greek="gamma">
-<div class="formula">$$\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$$<p class="formula-line">$\Gamma_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=gamma">Up-and-Out Put Gamma</a></p></div>
+<div class="formula">$$\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$$<p class="formula-line">$\Gamma_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=gamma">Up-and-Out Put Gamma</a></p></div>
 <p>Positive.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$: the put's <em>gamma</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=gamma">Up-and-Out Put Gamma</a> page.</p>
+<p>By in-out parity, $\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$: the put's <em>gamma</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=gamma">Long Put Gamma</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=gamma">Up-and-Out Put Gamma</a> page.</p>
 </details>
 </article>
 
 <article data-greek="vega">
-<div class="formula">$$\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$$<p class="formula-line">$\nu_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=vega">Up-and-Out Put Vega</a></p></div>
+<div class="formula">$$\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$$<p class="formula-line">$\nu_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=vega">Up-and-Out Put Vega</a></p></div>
 <p>Positive: more volatility raises the chance of touching the barrier and the put's value once alive.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$: the put's <em>vega</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=vega">Up-and-Out Put Vega</a> page.</p>
+<p>By in-out parity, $\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$: the put's <em>vega</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=vega">Long Put Vega</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=vega">Up-and-Out Put Vega</a> page.</p>
 </details>
 </article>
 
 <article data-greek="theta">
-<div class="formula">$$\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$$<p class="formula-line">$\Theta_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=theta">Up-and-Out Put Theta</a></p></div>
+<div class="formula">$$\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$$<p class="formula-line">$\Theta_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=theta">Up-and-Out Put Theta</a></p></div>
 <p>Negative.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$: the put's <em>theta</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=theta">Up-and-Out Put Theta</a> page.</p>
+<p>By in-out parity, $\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$: the put's <em>theta</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=theta">Long Put Theta</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=theta">Up-and-Out Put Theta</a> page.</p>
 </details>
 </article>
 
 <article data-greek="rho">
-<div class="formula">$$\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$$<p class="formula-line">$\rho_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=rho">Up-and-Out Put Rho</a></p></div>
+<div class="formula">$$\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$$<p class="formula-line">$\rho_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=rho">Up-and-Out Put Rho</a></p></div>
 <p>Negative and small at the reference point.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$: the put's <em>rho</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=rho">Up-and-Out Put Rho</a> page.</p>
+<p>By in-out parity, $\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$: the put's <em>rho</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=rho">Long Put Rho</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=rho">Up-and-Out Put Rho</a> page.</p>
 </details>
 </article>
 
 <article data-greek="vanna">
-<div class="formula">$$\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$$<p class="formula-line">$\text{vanna}_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=vanna">Up-and-Out Put Vanna</a></p></div>
+<div class="formula">$$\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$$<p class="formula-line">$\text{vanna}_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=vanna">Up-and-Out Put Vanna</a></p></div>
 <p>Positive over most of the range, negative far above the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$: the put's <em>vanna</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=vanna">Up-and-Out Put Vanna</a> page.</p>
+<p>By in-out parity, $\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$: the put's <em>vanna</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=vanna">Long Put Vanna</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=vanna">Up-and-Out Put Vanna</a> page.</p>
 </details>
 </article>
 
 <article data-greek="volga">
-<div class="formula">$$\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$$<p class="formula-line">$\text{volga}_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=volga">Up-and-Out Put Volga</a></p></div>
+<div class="formula">$$\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$$<p class="formula-line">$\text{volga}_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=volga">Up-and-Out Put Volga</a></p></div>
 <p>Positive.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$: the put's <em>volga</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=volga">Up-and-Out Put Volga</a> page.</p>
+<p>By in-out parity, $\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$: the put's <em>volga</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=volga">Long Put Volga</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=volga">Up-and-Out Put Volga</a> page.</p>
 </details>
 </article>
 
 <article data-greek="charm">
-<div class="formula">$$\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$$<p class="formula-line">$\text{charm}_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=charm">Up-and-Out Put Charm</a></p></div>
+<div class="formula">$$\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$$<p class="formula-line">$\text{charm}_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=charm">Up-and-Out Put Charm</a></p></div>
 <p>Negative over most of the range, positive far above the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$: the put's <em>charm</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=charm">Up-and-Out Put Charm</a> page.</p>
+<p>By in-out parity, $\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$: the put's <em>charm</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=charm">Long Put Charm</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=charm">Up-and-Out Put Charm</a> page.</p>
 </details>
 </article>
 
 <article data-greek="veta">
-<div class="formula">$$\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$$<p class="formula-line">$\text{veta}_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=veta">Up-and-Out Put Veta</a></p></div>
+<div class="formula">$$\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$$<p class="formula-line">$\text{veta}_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=veta">Up-and-Out Put Veta</a></p></div>
 <p>Negative.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$: the put's <em>veta</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=veta">Up-and-Out Put Veta</a> page.</p>
+<p>By in-out parity, $\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$: the put's <em>veta</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=veta">Long Put Veta</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=veta">Up-and-Out Put Veta</a> page.</p>
 </details>
 </article>
 
 <article data-greek="speed">
-<div class="formula">$$\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$$<p class="formula-line">$\text{speed}_{\text{out}}$ = <a href="greek.html?s=up-and-out-put&amp;g=speed">Up-and-Out Put Speed</a></p></div>
+<div class="formula">$$\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$$<p class="formula-line">$\text{speed}_{\text{out}}$ = <a href="greek.html?s=long-up-and-out-put&amp;g=speed">Up-and-Out Put Speed</a></p></div>
 <p>Positive over most of the range, negative far above the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$: the put's <em>speed</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page and the knock-out's on the <a href="greek.html?s=up-and-out-put&amp;g=speed">Up-and-Out Put Speed</a> page.</p>
+<p>By in-out parity, $\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$: the put's <em>speed</em> is derived on the <a href="../vanillas/greek.html?s=long-put&amp;g=speed">Long Put Speed</a> page and the knock-out's on the <a href="greek.html?s=long-up-and-out-put&amp;g=speed">Up-and-Out Put Speed</a> page.</p>
 </details>
 </article>
 

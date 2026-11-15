@@ -28,7 +28,7 @@
 
 <section data-slot="price">
 <div class="eq">$$V_{\text{in}} = V_{\text{vanilla}} - V_{\text{out}},$$</div>
-<p>for $S &gt; H$, with $V_{\text{vanilla}} = C(S)$ and $V_{\text{out}}$ the <a href="down-and-out-call.html">Down-and-Out Call</a>; $V_{\text{in}} = C(S)$ once the barrier has been touched.</p>
+<p>for $S &gt; H$, with $V_{\text{vanilla}} = C(S)$ and $V_{\text{out}}$ the <a href="long-down-and-out-call.html">Down-and-Out Call</a>; $V_{\text{in}} = C(S)$ once the barrier has been touched.</p>
 <details class="derivation"><summary>In-out parity</summary>
 <p>On every path exactly one of the knock-in and the knock-out is alive at expiry, and the live one pays the vanilla payoff. Holding both is holding the vanilla, so their prices add up to the vanilla's. $\blacksquare$</p>
 </details>
@@ -122,82 +122,82 @@
 </script>
 
 <article data-greek="delta">
-<div class="formula">$$\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$$<p class="formula-line">$\Delta_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=delta">Down-and-Out Call Delta</a></p></div>
+<div class="formula">$$\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$$<p class="formula-line">$\Delta_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=delta">Down-and-Out Call Delta</a></p></div>
 <p>Negative above the barrier: a fall brings the knock-in closer, which matters more than the call's own delta at these spots. Below the barrier the option has knocked in and becomes a call, with a positive delta.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$: the call's <em>delta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=delta">Down-and-Out Call Delta</a> page.</p>
+<p>By in-out parity, $\Delta = \Delta_{\text{vanilla}} - \Delta_{\text{out}}$: the call's <em>delta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=delta">Down-and-Out Call Delta</a> page.</p>
 </details>
 </article>
 
 <article data-greek="gamma">
-<div class="formula">$$\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$$<p class="formula-line">$\Gamma_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=gamma">Down-and-Out Call Gamma</a></p></div>
+<div class="formula">$$\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$$<p class="formula-line">$\Gamma_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=gamma">Down-and-Out Call Gamma</a></p></div>
 <p>Positive: the option gains from large moves, which make both the knock-in and the recovery more likely.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$: the call's <em>gamma</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=gamma">Down-and-Out Call Gamma</a> page.</p>
+<p>By in-out parity, $\Gamma = \Gamma_{\text{vanilla}} - \Gamma_{\text{out}}$: the call's <em>gamma</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=gamma">Down-and-Out Call Gamma</a> page.</p>
 </details>
 </article>
 
 <article data-greek="vega">
-<div class="formula">$$\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$$<p class="formula-line">$\nu_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=vega">Down-and-Out Call Vega</a></p></div>
+<div class="formula">$$\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$$<p class="formula-line">$\nu_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=vega">Down-and-Out Call Vega</a></p></div>
 <p>Positive: more volatility raises the chance of touching the barrier and the value of the call once alive.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$: the call's <em>vega</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=vega">Down-and-Out Call Vega</a> page.</p>
+<p>By in-out parity, $\nu = \nu_{\text{vanilla}} - \nu_{\text{out}}$: the call's <em>vega</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=vega">Down-and-Out Call Vega</a> page.</p>
 </details>
 </article>
 
 <article data-greek="theta">
-<div class="formula">$$\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$$<p class="formula-line">$\Theta_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=theta">Down-and-Out Call Theta</a></p></div>
+<div class="formula">$$\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$$<p class="formula-line">$\Theta_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=theta">Down-and-Out Call Theta</a></p></div>
 <p>Negative: time running out lowers the chance of a dip followed by a recovery.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$: the call's <em>theta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=theta">Down-and-Out Call Theta</a> page.</p>
+<p>By in-out parity, $\Theta = \Theta_{\text{vanilla}} - \Theta_{\text{out}}$: the call's <em>theta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=theta">Down-and-Out Call Theta</a> page.</p>
 </details>
 </article>
 
 <article data-greek="rho">
-<div class="formula">$$\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$$<p class="formula-line">$\rho_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=rho">Down-and-Out Call Rho</a></p></div>
+<div class="formula">$$\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$$<p class="formula-line">$\rho_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=rho">Down-and-Out Call Rho</a></p></div>
 <p>Positive and small at the reference point.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$: the call's <em>rho</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=rho">Down-and-Out Call Rho</a> page.</p>
+<p>By in-out parity, $\rho = \rho_{\text{vanilla}} - \rho_{\text{out}}$: the call's <em>rho</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=rho">Down-and-Out Call Rho</a> page.</p>
 </details>
 </article>
 
 <article data-greek="vanna">
-<div class="formula">$$\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$$<p class="formula-line">$\text{vanna}_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=vanna">Down-and-Out Call Vanna</a></p></div>
+<div class="formula">$$\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$$<p class="formula-line">$\text{vanna}_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=vanna">Down-and-Out Call Vanna</a></p></div>
 <p>Negative over most of the range, positive far below the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$: the call's <em>vanna</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=vanna">Down-and-Out Call Vanna</a> page.</p>
+<p>By in-out parity, $\text{vanna} = \text{vanna}_{\text{vanilla}} - \text{vanna}_{\text{out}}$: the call's <em>vanna</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=vanna">Down-and-Out Call Vanna</a> page.</p>
 </details>
 </article>
 
 <article data-greek="volga">
-<div class="formula">$$\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$$<p class="formula-line">$\text{volga}_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=volga">Down-and-Out Call Volga</a></p></div>
+<div class="formula">$$\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$$<p class="formula-line">$\text{volga}_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=volga">Down-and-Out Call Volga</a></p></div>
 <p>Positive.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$: the call's <em>volga</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=volga">Down-and-Out Call Volga</a> page.</p>
+<p>By in-out parity, $\text{volga} = \text{volga}_{\text{vanilla}} - \text{volga}_{\text{out}}$: the call's <em>volga</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=volga">Down-and-Out Call Volga</a> page.</p>
 </details>
 </article>
 
 <article data-greek="charm">
-<div class="formula">$$\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$$<p class="formula-line">$\text{charm}_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=charm">Down-and-Out Call Charm</a></p></div>
+<div class="formula">$$\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$$<p class="formula-line">$\text{charm}_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=charm">Down-and-Out Call Charm</a></p></div>
 <p>Positive over most of the range, negative far below the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$: the call's <em>charm</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=charm">Down-and-Out Call Charm</a> page.</p>
+<p>By in-out parity, $\text{charm} = \text{charm}_{\text{vanilla}} - \text{charm}_{\text{out}}$: the call's <em>charm</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=charm">Down-and-Out Call Charm</a> page.</p>
 </details>
 </article>
 
 <article data-greek="veta">
-<div class="formula">$$\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$$<p class="formula-line">$\text{veta}_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=veta">Down-and-Out Call Veta</a></p></div>
+<div class="formula">$$\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$$<p class="formula-line">$\text{veta}_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=veta">Down-and-Out Call Veta</a></p></div>
 <p>Negative: the vega shrinks as expiry approaches.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$: the call's <em>veta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=veta">Down-and-Out Call Veta</a> page.</p>
+<p>By in-out parity, $\text{veta} = \text{veta}_{\text{vanilla}} - \text{veta}_{\text{out}}$: the call's <em>veta</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=veta">Down-and-Out Call Veta</a> page.</p>
 </details>
 </article>
 
 <article data-greek="speed">
-<div class="formula">$$\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$$<p class="formula-line">$\text{speed}_{\text{out}}$ = <a href="greek.html?s=down-and-out-call&amp;g=speed">Down-and-Out Call Speed</a></p></div>
+<div class="formula">$$\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$$<p class="formula-line">$\text{speed}_{\text{out}}$ = <a href="greek.html?s=long-down-and-out-call&amp;g=speed">Down-and-Out Call Speed</a></p></div>
 <p>Negative over most of the range, positive far below the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>By in-out parity, $\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$: the call's <em>speed</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page and the knock-out's on the <a href="greek.html?s=down-and-out-call&amp;g=speed">Down-and-Out Call Speed</a> page.</p>
+<p>By in-out parity, $\text{speed} = \text{speed}_{\text{vanilla}} - \text{speed}_{\text{out}}$: the call's <em>speed</em> is derived on the <a href="../vanillas/greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page and the knock-out's on the <a href="greek.html?s=long-down-and-out-call&amp;g=speed">Down-and-Out Call Speed</a> page.</p>
 </details>
 </article>
 

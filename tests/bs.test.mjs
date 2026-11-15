@@ -276,15 +276,19 @@ section('catalogue: two sections, 8 + 4 groups, unique slugs, valid tags, Long C
   const groups = (sec) => [...new Set(CATALOGUE.filter((e) => e.section === sec).map((e) => e.group))];
   check('every entry in vanillas or exotics', CATALOGUE.every((e) => e.section === 'vanillas' || e.section === 'exotics'));
   check('8 vanilla groups', groups('vanillas').length === 8, groups('vanillas').join(', '));
-  check('4 exotic groups', groups('exotics').join() === 'Digitals,Barriers,Averages,Structured notes', groups('exotics').join(', '));
+  check('5 exotic groups', groups('exotics').join() === 'Digitals,Averages,Barriers,Other barriers,Structured notes', groups('exotics').join(', '));
   const vanillas = CATALOGUE.filter((e) => e.section === 'vanillas');
   check('40 vanilla pages, all live', vanillas.length === 40 && vanillas.every((e) => e.live), String(vanillas.length));
-  check('15 exotic entries', CATALOGUE.filter((e) => e.section === 'exotics').length === 15);
-  // Barrier cards carry their regime, structured notes 'capital at risk'; other entries no extra tag.
+  check('24 exotic entries', CATALOGUE.filter((e) => e.section === 'exotics').length === 24);
+  // Live barrier options carry their regime, structured notes 'capital at risk', the two
+  // rarely traded pages 'rarely traded' last; other entries no extra tag.
+  const isBarrier = (e) => e.group === 'Barriers' || e.group === 'Other barriers';
   for (const e of CATALOGUE) {
-    const want = e.group === 'Barriers' ? (e.live ? 1 : 0) : e.group === 'Structured notes' ? 1 : 0;
-    check(`${e.slug}: extra tags`, e.extra.length === want && e.extra.every((t) => ['regular', 'reverse', 'capital at risk'].includes(t)), e.extra.join());
+    const want = (isBarrier(e) && e.live ? 1 : 0) + (e.group === 'Structured notes' ? 1 : 0) + (e.rare ? 1 : 0);
+    check(`${e.slug}: extra tags`, e.extra.length === want && e.extra.every((t) => ['regular', 'reverse', 'capital at risk', 'rarely traded'].includes(t)) &&
+      (!e.rare || e.extra.at(-1) === 'rarely traded'), e.extra.join());
   }
+  check('rare: exactly the down-and-in call and the up-and-in put', CATALOGUE.filter((e) => e.rare).map((e) => e.slug).join() === 'down-and-in-call,up-and-in-put');
   check('unique slugs', new Set(CATALOGUE.map((e) => e.slug)).size === CATALOGUE.length);
   check('valid dir', CATALOGUE.every((e) => ['bullish', 'bearish', 'neutral'].includes(e.dir)));
   check('valid vol', CATALOGUE.every((e) => [null, 'long vol', 'short vol'].includes(e.vol)));
@@ -1217,7 +1221,7 @@ B4['diagonal'] = {
   },
 };
 
-B4['digital-call'] = {
+B4['long-digital-call'] = {
   legs: [['call', +1, 100, 1, 0.25, { style: 'digital', Q: 10 }]],
   value: 5.147653, be: [100], loss: 5.1477, gain: 4.8523,
   greeks: [0.394479, -0.005917, -2.958595, -0.188573, 8.575070, -1.957604, 19.613019, 0.806710, 5.784053, -0.003797],
@@ -1229,7 +1233,7 @@ B4['digital-call'] = {
 };
 
 // D.3: a bond paying Q minus the digital call.
-B4['digital-put'] = {
+B4['long-digital-put'] = {
   legs: [['put', +1, 100, 1, 0.25, { style: 'digital', Q: 10 }]],
   value: 4.752845, be: [100], loss: 4.7528, gain: 5.2472,
   greeks: [-0.394479, 0.005917, 2.958595, 0.584593, -11.050195, 1.957604, -19.613019, -0.806710, -5.784053, 0.003797],
@@ -1241,7 +1245,7 @@ B4['digital-put'] = {
   },
 };
 
-B4['down-and-out-call'] = {
+B4['long-down-and-out-call'] = {
   legs: [['call', +1, 100, 1, 0.25, { style: 'barrier', dir: 'down', knock: 'out', H: 90 }]],
   value: 4.418182, be: [104.4182], loss: 4.4182, gain: Infinity,
   greeks: [0.578631, 0.034417, 17.440825, -9.021222, 12.780578, 0.390075, -49.584762, -0.321002, -13.397765, 0.000228],
@@ -1251,7 +1255,7 @@ B4['down-and-out-call'] = {
   },
 };
 
-B4['up-and-out-put'] = {
+B4['long-up-and-out-put'] = {
   legs: [['put', +1, 100, 1, 0.25, { style: 'barrier', dir: 'up', knock: 'out', H: 110 }]],
   value: 3.389780, be: [96.6102], loss: 3.3898, gain: 96.6102,
   greeks: [-0.465840, 0.034074, 16.709411, -4.815909, -11.674093, -0.665281, -54.753148, 0.095147, -11.228873, -0.001839],
@@ -1261,7 +1265,7 @@ B4['up-and-out-put'] = {
   },
 };
 
-B4['asian-call'] = {
+B4['long-asian-call'] = {
   legs: [['call', +1, 100, 1, 0.25, { style: 'asian' }]],
   value: 2.497456, be: [102.4975], loss: 2.4975, gain: Infinity,
   greeks: [0.537097, 0.068347, 10.943616, -5.351742, 6.089348, -0.146866, -1.795138, -0.067206, -20.437700, -0.001880],
@@ -1293,7 +1297,7 @@ B5['up-and-out-call'] = {
   tags: { delta: 'long OTM, short ITM', gamma: 'long OTM, short ITM', vega: 'long OTM, short ITM', theta: 'short OTM, long ITM', rho: 'long, short deep ITM', vanna: 'short, long deep OTM, long deep ITM', volga: 'long deep OTM, long ITM', charm: 'short OTM, long ITM, short deep ITM', veta: 'short', speed: 'long deep OTM, short OTM, long ITM' },
 };
 
-B5['up-and-in-call'] = {
+B5['long-up-and-in-call'] = {
   legs: [['call', +1, 100, 1, 0.25, { style: 'barrier', dir: 'up', knock: 'in', H: 110 }]],
   value: 3.825515, be: [103.8255], loss: 3.825515, gain: Infinity,
   greeks: [0.574441, 0.052283, 26.583904, -12.601333, 12.298568, 0.211373, -79.335562, -0.270447, -22.278685, -0.000739],
@@ -1307,7 +1311,7 @@ B5['down-and-out-put'] = {
   tags: { delta: 'long ITM, short OTM', gamma: 'short ITM, long OTM', vega: 'short ITM, long OTM', theta: 'long ITM, short OTM', rho: 'short, long deep ITM', vanna: 'short deep ITM, long ITM, short OTM', volga: 'long ITM, long deep OTM', charm: 'long deep ITM, short ITM, long OTM', veta: 'short', speed: 'short deep ITM, long ITM, short OTM' },
 };
 
-B5['down-and-in-put'] = {
+B5['long-down-and-in-put'] = {
   legs: [['put', +1, 100, 1, 0.25, { style: 'barrier', dir: 'down', knock: 'in', H: 90 }]],
   value: 2.695096, be: [97.3049], loss: 2.695096, gain: 97.304904,
   greeks: [-0.436673, 0.053696, 26.416208, -8.884711, -10.511078, -0.882534, -44.931679, 0.165037, -29.785797, -0.002973],
@@ -1511,8 +1515,8 @@ section('content contract: GREEKS definitions, Basics rows, one article per Gree
 // product at the reference point (S = 100, sigma 20%, r 4%, at inception). Exact
 // replications agree to 1e-8; those exact at r = 0 (put-call symmetry) agree there; the
 // others are reported by the page's chart and must at least evaluate.
-const EXACT = { 'asian-call': [0], 'down-and-in-call': [0], 'up-and-in-call': [0], 'down-and-in-put': [0], 'up-and-in-put': [0], 'reverse-convertible': [0], 'barrier-reverse-convertible': [0] };
-const EXACT_AT_ZERO = { 'down-and-out-call': [0], 'up-and-out-put': [0], 'down-and-in-call': [1], 'up-and-in-put': [1] };
+const EXACT = { 'long-asian-call': [0], 'down-and-in-call': [0], 'long-up-and-in-call': [0], 'long-down-and-in-put': [0], 'up-and-in-put': [0], 'reverse-convertible': [0], 'barrier-reverse-convertible': [0] };
+const EXACT_AT_ZERO = { 'long-down-and-out-call': [0], 'long-up-and-out-put': [0], 'down-and-in-call': [1], 'up-and-in-put': [1] };
 section('exotic pages: term sheets, replicas against their products', () => {
   const root = new URL('../', import.meta.url);
   for (const e of CATALOGUE.filter((x) => x.live && x.section === 'exotics')) {

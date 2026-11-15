@@ -124,7 +124,7 @@
 <p class="formula-note">$\Delta_f = \Delta_C(K) - \Delta_C(H) - (H - K)\,\Delta_{D_C}(H)$</p>
 <p>Positive below the strike, negative in the money: above $K$, a further rise brings the knock-out closer, and that costs more than the option gains from being deeper in the money. Close to expiry, just below $H$, delta is large and negative, then jumps to zero at the barrier: the hedge is unstable exactly where the option is worth the most.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\Delta = \Delta_f(S) - \Delta_R$, with $\Delta_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=delta">Digital Call Delta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Delta = \Delta_f(S) - \Delta_R$, with $\Delta_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=delta">Long Call Delta</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=delta">Digital Call Delta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>Differentiate $R = \lambda f(S^*)$ in $S$, with $\partial\lambda/\partial S = -\alpha\lambda/S$ and $\partial S^*/\partial S = -S^*/S$:</p>
 <div class="eq">$$\Delta_R = \frac{\partial \lambda}{\partial S}f^* + \lambda\,\Delta^*\frac{\partial S^*}{\partial S} = -\frac{\alpha\lambda}{S}f^* - \lambda\Delta^*\frac{S^*}{S} = -\frac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big) . \qquad\blacksquare$$</div>
 </details>
@@ -135,7 +135,7 @@
 <p class="formula-note">$\Gamma_f = \Gamma_C(K) - \Gamma_C(H) - (H - K)\,\Gamma_{D_C}(H)$</p>
 <p>Positive below the strike, negative above it, and very negative just below the barrier close to expiry, where the digital in the live-side payoff dominates.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\Gamma = \Gamma_f(S) - \Gamma_R$, with $\Gamma_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=gamma">Digital Call Gamma</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Gamma = \Gamma_f(S) - \Gamma_R$, with $\Gamma_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=gamma">Long Call Gamma</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=gamma">Digital Call Gamma</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $S$. The first factor gives $\partial(-\lambda/S)/\partial S = \alpha\lambda/S^2 + \lambda/S^2 = (\alpha + 1)\lambda/S^2$; the bracket gives</p>
 <div class="eq">$$\frac{\partial}{\partial S}\big(\alpha f^* + S^*\Delta^*\big) = \big(\alpha\Delta^* + \Delta^* + S^*\Gamma^*\big)\frac{\partial S^*}{\partial S} = -\frac{S^*}{S}\big[(\alpha + 1)\Delta^* + S^*\Gamma^*\big] .$$</div>
 <p>So</p>
@@ -148,7 +148,7 @@
 <p class="formula-note">$\nu_f = \nu_C(K) - \nu_C(H) - (H - K)\,\nu_{D_C}(H)$</p>
 <p>Positive below the strike, negative above it: in the money, more volatility mostly raises the chance of a knock-out. A reverse barrier is short volatility where it is worth the most.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\nu = \nu_f(S) - \nu_R$, with $\nu_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=vega">Digital Call Vega</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\nu = \nu_f(S) - \nu_R$, with $\nu_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=vega">Long Call Vega</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=vega">Digital Call Vega</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>$\lambda = e^{\alpha L}$ depends on $\sigma$ through $\alpha$, so $\partial\lambda/\partial\sigma = \alpha' L\lambda$; $S^*$ does not depend on $\sigma$, and $f(S^*)$ has vega $\nu^*$:</p>
 <div class="eq">$$\nu_R = \frac{\partial \lambda}{\partial \sigma}f^* + \lambda\,\nu^* = \lambda\big(\alpha' L\,f^* + \nu^*\big) . \qquad\blacksquare$$</div>
 </details>
@@ -159,7 +159,7 @@
 <p class="formula-note">$\Theta_f = \Theta_C(K) - \Theta_C(H) - (H - K)\,\Theta_{D_C}(H)$</p>
 <p>Negative below the strike, positive in the money: each day without a knock-out makes the payout safer.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\Theta = \Theta_f(S) - \Theta_R$, with $\Theta_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=theta">Digital Call Theta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\Theta = \Theta_f(S) - \Theta_R$, with $\Theta_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=theta">Long Call Theta</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=theta">Digital Call Theta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>$\lambda$ and $S^*$ do not depend on $t$, so only $f(S^*)$ moves with time:</p>
 <div class="eq">$$\Theta_R = \lambda\,\frac{\partial f^*}{\partial t} = \lambda\,\Theta^* . \qquad\blacksquare$$</div>
 </details>
@@ -170,7 +170,7 @@
 <p class="formula-note">$\rho_f = \rho_C(K) - \rho_C(H) - (H - K)\,\rho_{D_C}(H)$</p>
 <p>Positive over most of the range, negative deep in the money.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\rho = \rho_f(S) - \rho_R$, with $\rho_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=rho">Digital Call Rho</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\rho = \rho_f(S) - \rho_R$, with $\rho_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=rho">Long Call Rho</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=rho">Digital Call Rho</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>$\lambda$ depends on $r$ through $\alpha = 2r/\sigma^2 - 1$, so $\partial\lambda/\partial r = (2/\sigma^2)L\lambda$; $f(S^*)$ has rho $\rho^*$:</p>
 <div class="eq">$$\rho_R = \frac{\partial \lambda}{\partial r}f^* + \lambda\,\rho^* = \lambda\Big(\frac{2}{\sigma^2}L\,f^* + \rho^*\Big) . \qquad\blacksquare$$</div>
 </details>
@@ -181,7 +181,7 @@
 <p class="formula-note">$\text{vanna}_f = \text{vanna}_C(K) - \text{vanna}_C(H) - (H - K)\,\text{vanna}_{D_C}(H)$</p>
 <p>Negative around the strike, positive far from it on both sides.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{vanna} = \text{vanna}_f(S) - \text{vanna}_R$, with $\text{vanna}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=vanna">Digital Call Vanna</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{vanna} = \text{vanna}_f(S) - \text{vanna}_R$, with $\text{vanna}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=vanna">Long Call Vanna</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=vanna">Digital Call Vanna</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $\sigma$: $\partial\lambda/\partial\sigma = \alpha' L\lambda$, and the bracket gives $\alpha' f^* + \alpha\nu^* + S^*\,\text{vanna}^*$:</p>
 <div class="eq">$$\text{vanna}_R = -\frac{1}{S}\Big[\alpha' L\lambda\big(\alpha f^* + S^*\Delta^*\big) + \lambda\big(\alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big)\Big] = -\frac{\lambda}{S}\big[\alpha' L(\alpha f^* + S^*\Delta^*) + \alpha' f^* + \alpha\nu^* + S^*\text{vanna}^*\big] . \qquad\blacksquare$$</div>
 </details>
@@ -192,7 +192,7 @@
 <p class="formula-note">$\text{volga}_f = \text{volga}_C(K) - \text{volga}_C(H) - (H - K)\,\text{volga}_{D_C}(H)$</p>
 <p>Positive far below the strike and in the money.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{volga} = \text{volga}_f(S) - \text{volga}_R$, with $\text{volga}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=volga">Digital Call Volga</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{volga} = \text{volga}_f(S) - \text{volga}_R$, with $\text{volga}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=volga">Long Call Volga</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=volga">Digital Call Volga</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>Differentiate $\nu_R = \lambda\big(\alpha' L\,f^* + \nu^*\big)$ in $\sigma$, with $\partial\lambda/\partial\sigma = \alpha' L\lambda$, $\partial\alpha'/\partial\sigma = \alpha''$ and $\partial f^*/\partial\sigma = \nu^*$:</p>
 <div class="eq">$$\text{volga}_R = \alpha' L\lambda\big(\alpha' L\,f^* + \nu^*\big) + \lambda\big(\alpha'' L\,f^* + \alpha' L\,\nu^* + \text{volga}^*\big) = \lambda\big[\alpha'^2L^2f^* + 2\alpha' L\nu^* + \alpha'' L\,f^* + \text{volga}^*\big] . \qquad\blacksquare$$</div>
 </details>
@@ -203,7 +203,7 @@
 <p class="formula-note">$\text{charm}_f = \text{charm}_C(K) - \text{charm}_C(H) - (H - K)\,\text{charm}_{D_C}(H)$</p>
 <p>With no move in the spot, delta drifts down below the strike, up in the money, and down again close to the barrier.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{charm} = \text{charm}_f(S) - \text{charm}_R$, with $\text{charm}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=charm">Digital Call Charm</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{charm} = \text{charm}_f(S) - \text{charm}_R$, with $\text{charm}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=charm">Long Call Charm</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=charm">Digital Call Charm</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>Differentiate $\Delta_R = -\dfrac{\lambda}{S}\big(\alpha f^* + S^*\Delta^*\big)$ in $t$; $\lambda$, $\alpha$ and $S^*$ do not depend on $t$:</p>
 <div class="eq">$$\text{charm}_R = -\frac{\lambda}{S}\Big(\alpha\frac{\partial f^*}{\partial t} + S^*\frac{\partial \Delta^*}{\partial t}\Big) = -\frac{\lambda}{S}\big(\alpha\Theta^* + S^*\text{charm}^*\big) . \qquad\blacksquare$$</div>
 </details>
@@ -214,7 +214,7 @@
 <p class="formula-note">$\text{veta}_f = \text{veta}_C(K) - \text{veta}_C(H) - (H - K)\,\text{veta}_{D_C}(H)$</p>
 <p>Negative.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{veta} = \text{veta}_f(S) - \text{veta}_R$, with $\text{veta}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=veta">Digital Call Veta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{veta} = \text{veta}_f(S) - \text{veta}_R$, with $\text{veta}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=veta">Long Call Veta</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=veta">Digital Call Veta</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>Differentiate $\nu_R = \lambda\big(\alpha' L\,f^* + \nu^*\big)$ in $t$; only $f^*$ and $\nu^*$ depend on $t$:</p>
 <div class="eq">$$\text{veta}_R = \lambda\big(\alpha' L\,\Theta^* + \text{veta}^*\big) . \qquad\blacksquare$$</div>
 </details>
@@ -225,7 +225,7 @@
 <p class="formula-note">$\text{speed}_f = \text{speed}_C(K) - \text{speed}_C(H) - (H - K)\,\text{speed}_{D_C}(H)$</p>
 <p>Positive far below the strike, negative near it, positive in the money.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{speed} = \text{speed}_f(S) - \text{speed}_R$, with $\text{speed}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page and the digital's from the <a href="greek.html?s=digital-call&amp;g=speed">Digital Call Speed</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
+<p>The knock-out is worth $V = f(S) - R(S)$, so $\text{speed} = \text{speed}_f(S) - \text{speed}_R$, with $\text{speed}_f$ from the <a href="../vanillas/greek.html?s=long-call&amp;g=speed">Long Call Speed</a> page and the digital's from the <a href="greek.html?s=long-digital-call&amp;g=speed">Digital Call Speed</a> page (with $Q = 1$). For $R = \lambda f(S^*)$:</p>
 <p>Differentiate $\Gamma_R = \dfrac{\lambda}{S^2}\big[\alpha(\alpha+1)f^* + 2(\alpha+1)S^*\Delta^* + S^{*2}\Gamma^*\big]$ in $S$. The first factor gives $\partial(\lambda/S^2)/\partial S = -(\alpha + 2)\lambda/S^3$; the bracket gives</p>
 <div class="eq">$$-\frac{S^*}{S}\big[(\alpha+1)(\alpha+2)\Delta^* + 2(\alpha+2)S^*\Gamma^* + S^{*2}\text{speed}^*\big] .$$</div>
 <p>Collecting the terms:</p>

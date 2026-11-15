@@ -40,9 +40,9 @@
 
 <section data-slot="price">
 <div class="eq">$$V = (100 + c)\,e^{-r\tau} - \frac{100}{K}\,P_{\text{DI}}(K, H),$$</div>
-<p>with $P_{\text{DI}}$ the down-and-in put of the <a href="down-and-in-put.html">Down-and-In Put</a> page.</p>
+<p>with $P_{\text{DI}}$ the down-and-in put of the <a href="long-down-and-in-put.html">Down-and-In Put</a> page.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The payoff identity above splits the note into a zero-coupon bond paying $100 + c$ and a short position in $100/K$ down-and-in puts struck at $K$ with barrier $H$. Each is priced as in Basics and on the <a href="down-and-in-put.html">Down-and-In Put</a> page. $\blacksquare$</p>
+<p>The payoff identity above splits the note into a zero-coupon bond paying $100 + c$ and a short position in $100/K$ down-and-in puts struck at $K$ with barrier $H$. Each is priced as in Basics and on the <a href="long-down-and-in-put.html">Down-and-In Put</a> page. $\blacksquare$</p>
 </details>
 <p><em>Single-asset Black-Scholes model, constant σ and r, no dividends.</em></p>
 </section>
@@ -121,82 +121,82 @@
 </script>
 
 <article data-greek="delta">
-<div class="formula">$$\Delta = -\dfrac{100}{K}\,\Delta_{\text{DI}}$$<p class="formula-line">$\Delta_{\text{DI}} = \Delta_P(K) - \Delta_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=delta">Down-and-In Put Delta</a></p></div>
+<div class="formula">$$\Delta = -\dfrac{100}{K}\,\Delta_{\text{DI}}$$<p class="formula-line">$\Delta_{\text{DI}} = \Delta_P(K) - \Delta_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=delta">Down-and-In Put Delta</a></p></div>
 <p>Positive and small near the spot, where the barrier is far; it rises steeply toward the barrier and can exceed 1 just above it, where the put sold is about to knock in.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=delta">Down-and-In Put <em>Delta</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=delta">Down-and-In Put <em>Delta</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="gamma">
-<div class="formula">$$\Gamma = -\dfrac{100}{K}\,\Gamma_{\text{DI}}$$<p class="formula-line">$\Gamma_{\text{DI}} = \Gamma_P(K) - \Gamma_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=gamma">Down-and-In Put Gamma</a></p></div>
+<div class="formula">$$\Gamma = -\dfrac{100}{K}\,\Gamma_{\text{DI}}$$<p class="formula-line">$\Gamma_{\text{DI}} = \Gamma_P(K) - \Gamma_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=gamma">Down-and-In Put Gamma</a></p></div>
 <p>Negative, most negative just above the barrier.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=gamma">Down-and-In Put <em>Gamma</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=gamma">Down-and-In Put <em>Gamma</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="vega">
-<div class="formula">$$\nu = -\dfrac{100}{K}\,\nu_{\text{DI}}$$<p class="formula-line">$\nu_{\text{DI}} = \nu_P(K) - \nu_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=vega">Down-and-In Put Vega</a></p></div>
+<div class="formula">$$\nu = -\dfrac{100}{K}\,\nu_{\text{DI}}$$<p class="formula-line">$\nu_{\text{DI}} = \nu_P(K) - \nu_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=vega">Down-and-In Put Vega</a></p></div>
 <p>Negative, and larger than the reverse convertible's near the barrier: more volatility raises the chance of touching it.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=vega">Down-and-In Put <em>Vega</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=vega">Down-and-In Put <em>Vega</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="theta">
-<div class="formula">$$\Theta = -\dfrac{100}{K}\,\Theta_{\text{DI}} + r(100 + c)e^{-r\tau}$$<p class="formula-line">$\Theta_{\text{DI}} = \Theta_P(K) - \Theta_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=theta">Down-and-In Put Theta</a></p></div>
+<div class="formula">$$\Theta = -\dfrac{100}{K}\,\Theta_{\text{DI}} + r(100 + c)e^{-r\tau}$$<p class="formula-line">$\Theta_{\text{DI}} = \Theta_P(K) - \Theta_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=theta">Down-and-In Put Theta</a></p></div>
 <p>Positive: each day without touching the barrier makes the redemption safer.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=theta">Down-and-In Put <em>Theta</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=theta">Down-and-In Put <em>Theta</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="rho">
-<div class="formula">$$\rho = -\dfrac{100}{K}\,\rho_{\text{DI}} - \tau(100 + c)e^{-r\tau}$$<p class="formula-line">$\rho_{\text{DI}} = \rho_P(K) - \rho_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=rho">Down-and-In Put Rho</a></p></div>
+<div class="formula">$$\rho = -\dfrac{100}{K}\,\rho_{\text{DI}} - \tau(100 + c)e^{-r\tau}$$<p class="formula-line">$\rho_{\text{DI}} = \rho_P(K) - \rho_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=rho">Down-and-In Put Rho</a></p></div>
 <p>Negative, like a bond's.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=rho">Down-and-In Put <em>Rho</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=rho">Down-and-In Put <em>Rho</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="vanna">
-<div class="formula">$$\text{vanna} = -\dfrac{100}{K}\,\text{vanna}_{\text{DI}}$$<p class="formula-line">$\text{vanna}_{\text{DI}} = \text{vanna}_P(K) - \text{vanna}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=vanna">Down-and-In Put Vanna</a></p></div>
+<div class="formula">$$\text{vanna} = -\dfrac{100}{K}\,\text{vanna}_{\text{DI}}$$<p class="formula-line">$\text{vanna}_{\text{DI}} = \text{vanna}_P(K) - \text{vanna}_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=vanna">Down-and-In Put Vanna</a></p></div>
 <p>Positive over most of the range, negative far below the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=vanna">Down-and-In Put <em>Vanna</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=vanna">Down-and-In Put <em>Vanna</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="volga">
-<div class="formula">$$\text{volga} = -\dfrac{100}{K}\,\text{volga}_{\text{DI}}$$<p class="formula-line">$\text{volga}_{\text{DI}} = \text{volga}_P(K) - \text{volga}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=volga">Down-and-In Put Volga</a></p></div>
+<div class="formula">$$\text{volga} = -\dfrac{100}{K}\,\text{volga}_{\text{DI}}$$<p class="formula-line">$\text{volga}_{\text{DI}} = \text{volga}_P(K) - \text{volga}_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=volga">Down-and-In Put Volga</a></p></div>
 <p>Negative far below the strike and above it.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=volga">Down-and-In Put <em>Volga</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=volga">Down-and-In Put <em>Volga</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="charm">
-<div class="formula">$$\text{charm} = -\dfrac{100}{K}\,\text{charm}_{\text{DI}}$$<p class="formula-line">$\text{charm}_{\text{DI}} = \text{charm}_P(K) - \text{charm}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=charm">Down-and-In Put Charm</a></p></div>
+<div class="formula">$$\text{charm} = -\dfrac{100}{K}\,\text{charm}_{\text{DI}}$$<p class="formula-line">$\text{charm}_{\text{DI}} = \text{charm}_P(K) - \text{charm}_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=charm">Down-and-In Put Charm</a></p></div>
 <p>Negative over most of the range, positive far below the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=charm">Down-and-In Put <em>Charm</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=charm">Down-and-In Put <em>Charm</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="veta">
-<div class="formula">$$\text{veta} = -\dfrac{100}{K}\,\text{veta}_{\text{DI}}$$<p class="formula-line">$\text{veta}_{\text{DI}} = \text{veta}_P(K) - \text{veta}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=veta">Down-and-In Put Veta</a></p></div>
+<div class="formula">$$\text{veta} = -\dfrac{100}{K}\,\text{veta}_{\text{DI}}$$<p class="formula-line">$\text{veta}_{\text{DI}} = \text{veta}_P(K) - \text{veta}_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=veta">Down-and-In Put Veta</a></p></div>
 <p>Positive far below the strike and above it.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=veta">Down-and-In Put <em>Veta</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=veta">Down-and-In Put <em>Veta</em></a> page.</p>
 </details>
 </article>
 
 <article data-greek="speed">
-<div class="formula">$$\text{speed} = -\dfrac{100}{K}\,\text{speed}_{\text{DI}}$$<p class="formula-line">$\text{speed}_{\text{DI}} = \text{speed}_P(K) - \text{speed}_{\text{DO}}$: <a href="greek.html?s=down-and-in-put&amp;g=speed">Down-and-In Put Speed</a></p></div>
+<div class="formula">$$\text{speed} = -\dfrac{100}{K}\,\text{speed}_{\text{DI}}$$<p class="formula-line">$\text{speed}_{\text{DI}} = \text{speed}_P(K) - \text{speed}_{\text{DO}}$: <a href="greek.html?s=long-down-and-in-put&amp;g=speed">Down-and-In Put Speed</a></p></div>
 <p>Positive over most of the range, negative far below the strike.</p>
 <details class="derivation"><summary>Derivation</summary>
-<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=down-and-in-put&amp;g=speed">Down-and-In Put <em>Speed</em></a> page.</p>
+<p>The bond has only theta and rho (Basics); the down-and-in put's Greeks are derived on the <a href="greek.html?s=long-down-and-in-put&amp;g=speed">Down-and-In Put <em>Speed</em></a> page.</p>
 </details>
 </article>
 

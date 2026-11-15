@@ -90,7 +90,7 @@ The Definition of every multi-option or stock page says what the position is mad
 
 ### Catalogue card
 
-The Vanillas catalogue shows one card per structure, from `vanillaCards()` in `legs.js`. A mirror pair is named `Long X` / `Short X` in the same group and becomes one card `X` automatically, with a Long (green) and a Short (red) button. Any other pair goes in `NAMED_PAIRS`, with its card name and the two labels. Anything else is a single card with an Open (grey) button. No code changes for a new page.
+Both catalogues (Vanillas and Exotics) show one card per structure, from `sectionCards(section)` in `legs.js`, drawn by `catalogueCards` in `charts.js`. A mirror pair is named `Long X` / `Short X` in the same group and becomes one card `X` automatically, with a Long (green) and a Short (red) button. Any other pair goes in `NAMED_PAIRS`, with its card name and the two labels. Anything else is a single card with an Open (grey) button. A group may carry a note (third element of its `GROUPS` row), shown muted under its heading; an entry may carry `{ rare: true }` (fourth element), which adds the outlined `rarely traded` tag after the card's name and on the page header. No code changes for a new page.
 
 ## 4. Exotic pages
 
