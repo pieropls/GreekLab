@@ -21,7 +21,7 @@
      3. Fill the slots below with content only. Do not add layout, headings or scripts:
         assets/js/strategy.js builds the page (breadcrumb, header, tags, five sections,
         plot, replication, exposure table, Greeks grid) from these slots, CATALOGUE and
-        GREEKS. termsheet: [label, value] rows; replica: see assets/js/replica.js. -->
+        GREEKS. termsheet: [label, value] rows; replica: see docs/strategy-template.md. -->
 <main class="strategy" data-slug="">
 
 <section data-slot="definition">
@@ -46,8 +46,22 @@
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "",
-  "instruments": []
+  "title": "",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": ""
+  },
+  "replica": {
+    "label": "",
+    "instruments": []
+  }
 }
 </script>
 

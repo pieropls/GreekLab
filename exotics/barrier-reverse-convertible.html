@@ -61,32 +61,41 @@
 </section>
 
 <section data-slot="replication">
-<p>The note is exactly a bond paying $100 + c$ minus $100/K$ down-and-in puts; by in-out parity, each down-and-in put is a put minus a down-and-out put. The issuer holds the knock-in puts: long volatility on the downside, with the hedging difficulty of a reverse barrier near 70.</p>
+<p>A barrier reverse convertible is a bond minus a <a href="long-down-and-in-put.html">down-and-in put</a>. It is the reverse convertible with a put that only switches on if the underlying touches 70, so the coupon is lower. The replica is exact: in the chart, the note and the bond minus the down-and-in put are one curve.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "bond, puts and down-and-out puts",
-  "instruments": [
-    {
-      "type": "bond",
-      "face": "100 + c",
-      "qty": 1
-    },
-    {
-      "type": "put",
-      "K": "K",
-      "qty": "-100/K"
-    },
-    {
-      "type": "knock-out",
-      "option": "put",
-      "dir": "down",
-      "K": "K",
-      "H": "H",
-      "qty": "100/K"
-    }
-  ]
+  "title": "Barrier reverse convertible",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "barrier reverse convertible"
+  },
+  "replica": {
+    "label": "bond − down-and-in puts",
+    "instruments": [
+      {
+        "type": "bond",
+        "face": "100 + c",
+        "qty": 1
+      },
+      {
+        "type": "knock-in",
+        "option": "put",
+        "dir": "down",
+        "K": "K",
+        "H": "H",
+        "qty": "-100/K"
+      }
+    ]
+  }
 }
 </script>
 

@@ -1,7 +1,7 @@
 // The autocall pages (Athena, Phoenix): the Monte Carlo of assets/js/mc.js, run in a Web
 // Worker (assets/js/mc-worker.js), and what the pages draw from it: the payoff panel
-// (redemption at maturity and value today, simulated paths, outcome bar), the replication
-// pieces, the Greek charts and tiles, and the exposure tags. Greeks at issue only: the
+// (redemption at maturity and value today, simulated paths, outcome bar), the Greek charts
+// and tiles, and the exposure tags. Greeks at issue only: the
 // observation schedule is fixed at issue, so nothing rolls the maturity.
 
 import { toDesk } from './bs.js';
@@ -193,49 +193,6 @@ function drawOutcomes(box, c, st) {
       `<b style="color:${s.dark ? '#fff' : 'var(--ink)'}">${s.p >= 0.06 ? pct(s.p) : ''}</b></span>`).join('')}</div>` +
     `<p class="muted small outcome-list">${segs.map((s) => `<span><i style="background:${s.color}"></i>${s.label} ${pct(s.p)}</span>`).join('')}</p>` +
     `<p class="small outcome-summary">expected life ${st.life.toFixed(2)} years · expected coupons ${st.coupons.toFixed(2)}</p>`;
-}
-
-// ---------------------------------------------------------------------------
-// Replication of the autocall pages: the pieces of the value, from the same simulation, so
-// they add up exactly to the note's value; a legs table and a stacked bar of the pieces
-// (the short put to the left of zero, in --neg). replica.pieces: [{key, label, qty}].
-
-export function autocallReplication(mount, { strategy, replica }) {
-  const legs = el('div', 'table-wrap');
-  const bar = el('figure', 'chart pieces');
-  const caption = el('p', 'muted small replica-caption');
-  mount.append(legs, bar, caption);
-  return (stats) => {
-    const rows = replica.pieces.map((p) => ({ ...p, value: stats.pieces[p.key] }));
-    const total = rows.reduce((s, p) => s + p.value, 0);
-    legs.innerHTML =
-      '<table class="c2 c3 replica-legs"><colgroup><col style="width: 60%"><col style="width: 20%"><col style="width: 20%"></colgroup>' +
-      `<thead><tr><th>Instrument</th><th>Quantity</th><th>Value today</th></tr></thead><tbody>` +
-      rows.map((p) => `<tr><td>${p.label}</td><td>${p.qty < 0 ? '−' : ''}${Math.abs(p.qty)}</td><td>${fmt(p.value, 4)}</td></tr>`).join('') +
-      `<tr class="total"><td>${replica.label || 'pieces'}, total</td><td></td><td>${fmt(total, 4)}</td></tr>` +
-      `<tr class="total"><td>${strategy.name}</td><td></td><td>${fmt(stats.value, 4)}</td></tr></tbody></table>`;
-    // Stacked bar: positive pieces from zero to the right, the put from zero to the left.
-    const W = Math.round(bar.clientWidth) || 800;
-    const H = 64;
-    const neg = rows.filter((p) => p.value < 0).reduce((s, p) => s + p.value, 0);
-    const pos = rows.filter((p) => p.value > 0).reduce((s, p) => s + p.value, 0);
-    const x = d3.scaleLinear().domain([Math.min(neg, 0) * 1.05, pos]).range([60, W - 16]);
-    const blues = ['#0B1F66', '#1E3FA8', '#2F5BEA', '#7490E8'];
-    let at = 0;
-    let k = 0;
-    const segs = rows.map((p) => {
-      if (p.value < 0) return { p, x0: x(p.value), x1: x(0), color: C.neg };
-      const s = { p, x0: x(at), x1: x(at + p.value), color: blues[k++ % blues.length] };
-      at += p.value;
-      return s;
-    });
-    bar.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pieces of the value">` +
-      segs.map((s) => `<rect x="${s.x0}" y="8" width="${Math.max(0, s.x1 - s.x0)}" height="28" fill="${s.color}"><title>${s.p.label} ${fmt(s.p.value, 2)}</title></rect>` +
-        (s.x1 - s.x0 > 48 ? `<text class="piece" x="${(s.x0 + s.x1) / 2}" y="26" text-anchor="middle">${fmt(s.p.value, 2)}</text>` : '')).join('') +
-      `<line class="axisline" x1="${x(0)}" x2="${x(0)}" y1="2" y2="42"/><text class="tick" x="${x(0)}" y="56" text-anchor="middle">0</text>` +
-      `<text class="tick" x="${x(pos)}" y="56" text-anchor="end">${fmt(pos, 2)}</text></svg>`;
-    caption.textContent = `difference ${fmt(Math.abs(total - stats.value) < 5e-5 ? 0 : total - stats.value, 4)}`;
-  };
 }
 
 // ---------------------------------------------------------------------------

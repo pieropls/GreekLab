@@ -48,6 +48,103 @@
 </details>
 </section>
 
+<section data-slot="replication">
+<p>Selling a digital put is selling the put spread of the <a href="long-digital-put.html">Digital Put</a>, squeezed to zero width: $Q/h$ put spreads from $K_2$ down to $K_1 = K_2 - h$, with the strikes pushed together at $K$. The chart shows the digital you owe and the put spread you buy to cover it.</p>
+<p>The catch is the size. A narrower spread is closer to the digital but needs more puts, $Q/h$ on each leg. As $h$ goes to 0 you hold an unlimited number of puts, with a huge gamma right at the strike. So a desk keeps a finite width ($h = 2$ here) and chooses where to put it:</p>
+<ul>
+<li><em>Overhedge</em>, spread just above $K$: never pays less than the digital.</li>
+<li><em>Centred</em> on $K$: the closest in value. Its error shrinks like $h^2$, against $h$ for the two others.</li>
+<li><em>Underhedge</em>, spread just below $K$: never pays more than the digital.</li>
+</ul>
+<p>As the seller, you hold the overhedge: it pays at least what you owe, whatever the spot does. Its extra cost is part of the price you charge.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "of": "long-digital-put",
+  "title": "Digital put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff",
+    "value"
+  ],
+  "x": [
+    80,
+    120
+  ],
+  "product": {
+    "label": "digital put"
+  },
+  "replica": {
+    "label": "put spread",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "K2",
+        "qty": "Q / h"
+      },
+      {
+        "type": "put",
+        "K": "K1",
+        "qty": "-Q / h"
+      }
+    ]
+  },
+  "controls": [
+    {
+      "key": "K1",
+      "label": "K₁",
+      "title": "lower strike of the spread",
+      "min": 80,
+      "max": 120,
+      "step": 0.5,
+      "value": 100
+    },
+    {
+      "key": "K2",
+      "label": "K₂",
+      "title": "upper strike of the spread",
+      "min": 80,
+      "max": 120,
+      "step": 0.5,
+      "value": 102
+    }
+  ],
+  "let": {
+    "h": "K2 - K1"
+  },
+  "readout": "h = {h}, size Q/h = {Q / h} per leg",
+  "presets": [
+    {
+      "label": "Overhedge",
+      "set": {
+        "K1": "K",
+        "K2": "K + h"
+      }
+    },
+    {
+      "label": "Centred",
+      "set": {
+        "K1": "K - h/2",
+        "K2": "K + h/2"
+      }
+    },
+    {
+      "label": "Underhedge",
+      "set": {
+        "K1": "K - h",
+        "K2": "K"
+      }
+    }
+  ],
+  "default": "Overhedge"
+}
+</script>
+
 <script type="application/json" data-slot="exposure">
 [
   {

@@ -22,7 +22,7 @@ import { injectHeader, renderMath, toc, tagsHTML, wrapDerivations, fmt, DAYS_PER
 import { CATALOGUE, exposureSign, signOfTags, barrierLeg, barrierRegime, strategyPrice } from './legs.js';
 import { GREEKS } from './greeks.js';
 import { payoffChart, payoffState, replicationChart, greekTiles, tilesFrom, levelControls } from './charts.js';
-import { autocallPanel, autocallReplication, autocallTags, deskCurve } from './autocall.js';
+import { autocallPanel, autocallTags, deskCurve } from './autocall.js';
 
 // The sections of every page, numbered in the order shown (Replication only on pages with a
 // replication slot).
@@ -177,19 +177,18 @@ function render() {
   renderMath(main);
   toc(nav, sections);
 
-  // Charts, from the strategy object in CATALOGUE (legs and stock). The payoff plot and the
-  // replication chart share their parameters.
+  // Charts, from the strategy object in CATALOGUE (legs and stock). The replication chart
+  // has a fixed market of its own; on a short page it is the long twin's (replica.of).
+  if (replica) replicationChart(replicaMount, { strategy: replica.of ? CATALOGUE.find((e) => e.slug === replica.of).strategy : strategy, replica });
   if (strategy?.autocall) {
     // Autocalls: the payoff panel runs the Monte Carlo; its result fills the price, the
-    // replication pieces, the exposure signs and the five tiles.
+    // exposure signs and the five tiles.
     const greeks = GREEKS.filter((g) => strategy.greeks.includes(g.key));
-    const pieces = replica ? autocallReplication(replicaMount, { strategy, replica }) : null;
     autocallPanel(plotMount, {
       strategy,
       state: { sigma: 20, r: 4 },
       onResult: ({ curves, stats }) => {
         for (const n of document.querySelectorAll('[data-live="mc-price"]')) n.textContent = `${fmt(stats.value, 2)} ± ${fmt(stats.se, 2)}`;
-        pieces?.(stats);
         const table = main.querySelector('[data-exposure]');
         const fresh = exposureTable(exposure, (k) => signOfTags(autocallTags(strategy.autocall, curves, k)));
         fresh.dataset.exposure = '';
@@ -201,27 +200,12 @@ function render() {
   } else if (strategy) {
     const lv = levelControls(strategy);
     const state = payoffState(lv, strategy);
-    const views = [];
     const live = () => {
       const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
       const strat = lv.build(state, p.T);
       for (const n of document.querySelectorAll('[data-live]')) if (LIVE_VALUES[n.dataset.live]) n.textContent = LIVE_VALUES[n.dataset.live](strat, p);
     };
-    const changed = (src) => () => {
-      for (const v of views) if (v !== src.view) {
-        v.sync();
-        v.render();
-      }
-      live();
-    };
-    const a = {};
-    a.view = payoffChart(plotMount, { strategy, state, onChange: changed(a) });
-    views.push(a.view);
-    if (replica) {
-      const b = {};
-      b.view = replicationChart(replicaMount, { strategy, replica, state, onChange: changed(b) });
-      views.push(b.view);
-    }
+    payoffChart(plotMount, { strategy, state, onChange: live });
     live();
     greekTiles(tiles, GREEKS, { strategy, href: (g) => `greek.html?s=${entry.slug}&g=${g.key}` });
   }

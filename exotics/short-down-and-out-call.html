@@ -52,6 +52,59 @@
 </details>
 </section>
 
+<section data-slot="replication">
+<p>Selling a down-and-out call is selling its replica: sell the call struck at $K$ and buy back $K/H$ puts struck at $H^2/K$. The chart is the one of the <a href="long-down-and-out-call.html">Down-and-Out Call</a>: the knock-out you owe, and the call and puts that cover it.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "of": "long-down-and-out-call",
+  "title": "Down-and-out call",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff",
+    "value"
+  ],
+  "product": {
+    "label": "down-and-out call"
+  },
+  "replica": {
+    "label": "call − puts at H²/K",
+    "instruments": [
+      {
+        "type": "call",
+        "K": "K",
+        "qty": 1
+      },
+      {
+        "type": "put",
+        "K": "H^2/K",
+        "qty": "-K/H"
+      }
+    ]
+  },
+  "presets": [
+    {
+      "label": "r = 4%",
+      "set": {
+        "r": "0.04"
+      }
+    },
+    {
+      "label": "r = 0",
+      "set": {
+        "r": "0"
+      }
+    }
+  ],
+  "default": "r = 4%"
+}
+</script>
+
 <script type="application/json" data-slot="exposure">
 [
   {

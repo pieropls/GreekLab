@@ -49,35 +49,98 @@
 </section>
 
 <section data-slot="replication">
-<p>A desk that sells a digital cannot hedge the jump at the strike, so it buys a put spread that pays at least as much: long $Q/h$ puts struck at $K + h$, short $Q/h$ puts struck at $K$. The spread pays $Q$ below $K$ and climbs from 0 to $Q$ between $K + h$ and $K$, where the digital pays nothing: it always pays at least the digital, an <em>overhedge</em>. Its cost exceeds the digital's by the shaded area below. As $h \to 0$ the spread converges to the digital, and its size $Q/h$ grows without bound: desks choose $h$ to trade off the extra cost against the size of the hedge.</p>
+<p>A digital put is a put spread. Buy $Q/h$ put spreads from $K_2$ down to $K_1 = K_2 - h$: above $K_2$ they pay nothing, below $K_1$ they pay $Q$, in between they ramp up. Push the two strikes together at $K$, holding more spreads as they get closer, and the ramp becomes a jump: you get exactly the digital. That is the whole replication.</p>
+<p>The catch is the size. A narrower spread is closer to the digital but needs more puts, $Q/h$ on each leg. As $h$ goes to 0 you hold an unlimited number of puts, with a huge gamma right at the strike. So a desk keeps a finite width ($h = 2$ here) and chooses where to put it:</p>
+<ul>
+<li><em>Overhedge</em>, spread just above $K$: never pays less than the digital.</li>
+<li><em>Centred</em> on $K$: the closest in value. Its error shrinks like $h^2$, against $h$ for the two others.</li>
+<li><em>Underhedge</em>, spread just below $K$: never pays more than the digital.</li>
+</ul>
+<p>Desks take the side that never leaves them short of the payout. A desk that sold the digital buys the overhedge; a desk that bought it sells the underhedge. The extra cost is the price of that safety, and it goes into the price they quote.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "put spread",
-  "instruments": [
-    {
-      "type": "put",
-      "K": "K + h",
-      "qty": "Q / h"
-    },
-    {
-      "type": "put",
-      "K": "K",
-      "qty": "-Q / h"
-    }
+  "title": "Digital put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff",
+    "value"
   ],
+  "x": [
+    80,
+    120
+  ],
+  "product": {
+    "label": "digital put"
+  },
+  "replica": {
+    "label": "put spread",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "K2",
+        "qty": "Q / h"
+      },
+      {
+        "type": "put",
+        "K": "K1",
+        "qty": "-Q / h"
+      }
+    ]
+  },
   "controls": [
     {
-      "key": "h",
-      "label": "h",
-      "title": "spread width",
-      "min": 0.5,
-      "max": 10,
+      "key": "K1",
+      "label": "K₁",
+      "title": "lower strike of the spread",
+      "min": 80,
+      "max": 120,
       "step": 0.5,
-      "value": 2
+      "value": 100
+    },
+    {
+      "key": "K2",
+      "label": "K₂",
+      "title": "upper strike of the spread",
+      "min": 80,
+      "max": 120,
+      "step": 0.5,
+      "value": 102
     }
-  ]
+  ],
+  "let": {
+    "h": "K2 - K1"
+  },
+  "readout": "h = {h}, size Q/h = {Q / h} per leg",
+  "presets": [
+    {
+      "label": "Overhedge",
+      "set": {
+        "K1": "K",
+        "K2": "K + h"
+      }
+    },
+    {
+      "label": "Centred",
+      "set": {
+        "K1": "K - h/2",
+        "K2": "K + h/2"
+      }
+    },
+    {
+      "label": "Underhedge",
+      "set": {
+        "K1": "K - h",
+        "K2": "K"
+      }
+    }
+  ],
+  "default": "Overhedge"
 }
 </script>
 
@@ -195,6 +258,7 @@
 <ul>
 <li><em>Pin risk.</em> As for the digital call, the hedge cannot follow the payout's jump at the strike close to expiry.</li>
 <li><em>Skew.</em> With equity skew, the digital put is worth less than $Qe^{-r\tau}N(-d_2)$: the digital call is worth more, and the two add up to the bond.</li>
+<li><em>Priced as a spread</em>: desks price a digital as its overhedge spread rather than with $N(d_2)$. The spread is priced off the volatility smile, so the quote includes the skew, which the flat-volatility formula misses.</li>
 </ul>
 </section>
 

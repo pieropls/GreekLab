@@ -48,6 +48,48 @@
 </details>
 </section>
 
+<section data-slot="replication">
+<p>Selling an up-and-in call is selling the call and buying back the <a href="up-and-out-call.html">up-and-out call</a>. The chart is the one of the <a href="long-up-and-in-call.html">Up-and-In Call</a>.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "of": "long-up-and-in-call",
+  "title": "Up-and-in call",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "up-and-in call"
+  },
+  "replica": {
+    "label": "call − up-and-out call",
+    "instruments": [
+      {
+        "type": "call",
+        "K": "K",
+        "qty": 1,
+        "label": "call"
+      },
+      {
+        "type": "knock-out",
+        "option": "call",
+        "dir": "up",
+        "K": "K",
+        "H": "H",
+        "qty": -1,
+        "label": "up-and-out call"
+      }
+    ]
+  }
+}
+</script>
+
 <script type="application/json" data-slot="exposure">
 [
   {

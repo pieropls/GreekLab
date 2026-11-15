@@ -48,6 +48,48 @@
 </details>
 </section>
 
+<section data-slot="replication">
+<p>Selling a down-and-in put is selling the put and buying back the <a href="down-and-out-put.html">down-and-out put</a>. The chart is the one of the <a href="long-down-and-in-put.html">Down-and-In Put</a>. Every investor in a barrier note holds this position.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "of": "long-down-and-in-put",
+  "title": "Down-and-in put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "down-and-in put"
+  },
+  "replica": {
+    "label": "put − down-and-out put",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "K",
+        "qty": 1,
+        "label": "put"
+      },
+      {
+        "type": "knock-out",
+        "option": "put",
+        "dir": "down",
+        "K": "K",
+        "H": "H",
+        "qty": -1,
+        "label": "down-and-out put"
+      }
+    ]
+  }
+}
+</script>
+
 <script type="application/json" data-slot="exposure">
 [
   {

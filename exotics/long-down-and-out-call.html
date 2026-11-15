@@ -59,26 +59,55 @@
 </section>
 
 <section data-slot="replication">
-<p>A regular down-and-out call can be hedged statically. Buy the call and sell $K/H$ puts struck at $H^2/K$ (here 81). Above the barrier the put sold is far out of the money, so at expiry the portfolio pays the call. If the spot touches $H$, the call and the puts are worth exactly the same when the rate is zero (put-call symmetry), so the desk unwinds both at no cost, as the knock-out requires. With $r = 0$ the replica is exact; with a positive rate the two legs no longer match at the barrier, and the difference below is the hedge's error. Move $r$ to 0 to see it vanish.</p>
+<p>A down-and-out call is a call, minus a few puts far below the barrier. Buy the call struck at $K$ and sell $K/H$ puts struck at $H^2/K$ (here 1.11 puts at 81). If the spot never touches $H$, the puts expire worthless and you are left with the call: the knock-out's payoff. If it touches $H$, the call and the puts are worth exactly the same at that moment (put-call symmetry), so you close both at zero cost: that is the knock-out.</p>
+<p>The match is exact when the rate is zero, and off by a little otherwise: switch between $r = 4\%$ and $r = 0$ to see it.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "static hedge",
-  "liveSide": true,
-  "note": "exact when r = 0 (put-call symmetry)",
-  "instruments": [
+  "title": "Down-and-out call",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff",
+    "value"
+  ],
+  "product": {
+    "label": "down-and-out call"
+  },
+  "replica": {
+    "label": "call − puts at H²/K",
+    "instruments": [
+      {
+        "type": "call",
+        "K": "K",
+        "qty": 1
+      },
+      {
+        "type": "put",
+        "K": "H^2/K",
+        "qty": "-K/H"
+      }
+    ]
+  },
+  "presets": [
     {
-      "type": "call",
-      "K": "K",
-      "qty": 1
+      "label": "r = 4%",
+      "set": {
+        "r": "0.04"
+      }
     },
     {
-      "type": "put",
-      "K": "H^2/K",
-      "qty": "-K/H"
+      "label": "r = 0",
+      "set": {
+        "r": "0"
+      }
     }
-  ]
+  ],
+  "default": "r = 4%"
 }
 </script>
 

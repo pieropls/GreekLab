@@ -82,7 +82,7 @@ function logPaths(c, Z, N, sigma, r, shift) {
 
 // Discounted payoff of path p from spot S; out (optional) collects its outcome:
 // {date: index called or -1, loss, coupons (undiscounted), pieces}. The pieces add up to
-// the payoff (the replication of the autocall pages): coupons (the Phoenix coupon digitals),
+// the payoff: coupons (the Phoenix coupon digitals),
 // calls (the autocall digitals: 100, plus the Athena coupon), notional (100 at maturity if
 // never called) and put (minus the down-and-in put struck at S0, barrier at maturity:
 // -(100 - 100 S_T / S0) if never called and S_T < capital).

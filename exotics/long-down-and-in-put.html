@@ -49,27 +49,44 @@
 </section>
 
 <section data-slot="replication">
-<p>By in-out parity, the down-and-in put is the put minus the down-and-out put, an exact static replication. In a structured note the investor is short this option: the bank that issued the note holds it, and hedges by selling volatility on the downside, which is one reason equity skew behaves as it does.</p>
+<p>A down-and-in put is a put minus a <a href="down-and-out-put.html">down-and-out put</a>. Exactly one of the two is alive at expiry, so together they pay the put (in-out parity): the chart shows the put, the down-and-out put, and the gap between them, which is the down-and-in put.</p>
+<p>The down-and-out put is a reverse barrier with no simple static hedge (see <a href="barriers.html">How barriers work</a>), so desks hedge the down-and-in put dynamically. It is the option inside every barrier note: the investor sells it, the bank holds it.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "put minus down-and-out put",
-  "instruments": [
-    {
-      "type": "put",
-      "K": "K",
-      "qty": 1
-    },
-    {
-      "type": "knock-out",
-      "option": "put",
-      "dir": "down",
-      "K": "K",
-      "H": "H",
-      "qty": -1
-    }
-  ]
+  "title": "Down-and-in put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "down-and-in put"
+  },
+  "replica": {
+    "label": "put − down-and-out put",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "K",
+        "qty": 1,
+        "label": "put"
+      },
+      {
+        "type": "knock-out",
+        "option": "put",
+        "dir": "down",
+        "K": "K",
+        "H": "H",
+        "qty": -1,
+        "label": "down-and-out put"
+      }
+    ]
+  }
 }
 </script>
 

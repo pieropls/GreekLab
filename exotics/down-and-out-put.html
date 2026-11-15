@@ -59,32 +59,43 @@
 </section>
 
 <section data-slot="replication">
-<p>There is no static hedge with vanillas. The chart compares the down-and-out put with its live-side payoff $f$, priced as a European option without the barrier: the shaded difference is the reflection term, the value the barrier removes. It is largest just above $H$, where $f$ still holds the put spread's full value. Desks hedge dynamically and price with the barrier shifted toward the spot, keeping the difference as a reserve.</p>
+<p>A down-and-out put is a put minus a <a href="long-down-and-in-put.html">down-and-in put</a> (in-out parity). Neither has a static hedge with vanillas: just above $H$ the option is worth up to $K - H$, and at $H$ it is worth nothing, a cliff no fixed portfolio of vanillas follows. Desks hedge it dynamically and price it with the barrier moved a little toward the spot, keeping the difference as a reserve.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "live-side payoff f, no barrier",
-  "liveSide": true,
-  "instruments": [
-    {
-      "type": "put",
-      "K": "K",
-      "qty": 1
-    },
-    {
-      "type": "put",
-      "K": "H",
-      "qty": -1
-    },
-    {
-      "type": "digital",
-      "option": "put",
-      "K": "H",
-      "Q": "K - H",
-      "qty": -1
-    }
-  ]
+  "title": "Down-and-out put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "down-and-out put"
+  },
+  "replica": {
+    "label": "put − down-and-in put",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "K",
+        "qty": 1,
+        "label": "put"
+      },
+      {
+        "type": "knock-in",
+        "option": "put",
+        "dir": "down",
+        "K": "K",
+        "H": "H",
+        "qty": -1,
+        "label": "down-and-in put"
+      }
+    ]
+  }
 }
 </script>
 

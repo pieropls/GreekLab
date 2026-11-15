@@ -63,12 +63,12 @@ assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales
 assets/js/legs.js          CATALOGUE and LIVE strategy objects (legs, stock, bonds, notes, autocalls); price, Greeks, payoff, markers, exposure classifier
-assets/js/replica.js       replicating portfolios of the exotic pages (expressions, instruments)
+assets/js/replica.js       replicating portfolios of the exotic pages (expressions, instruments, chart state)
 assets/js/mc.js            autocall Monte Carlo (seeded, common random numbers); mc-worker.js runs it off the main thread
-assets/js/autocall.js      autocall pages: payoff panel, replication pieces, Greek charts
+assets/js/autocall.js      autocall pages: payoff panel, Greek charts
 assets/js/strategy.js      renders every page, vanilla or exotic, from its content slots, in one layout
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
-assets/js/charts.js        D3 charts: payoff and P&L, Greek tiles, Greek chart, sparkline; strike controls
+assets/js/charts.js        D3 charts: payoff and P&L, replication, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)

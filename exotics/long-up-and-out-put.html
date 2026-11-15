@@ -58,26 +58,55 @@
 </section>
 
 <section data-slot="replication">
-<p>A regular up-and-out put can be hedged statically. Buy the put and sell $K/H$ calls struck at $H^2/K$ (here about 121). Below the barrier the call sold is far out of the money, so at expiry the portfolio pays the put. If the spot touches $H$, the put and the calls are worth exactly the same when the rate is zero (put-call symmetry), so the desk unwinds both at no cost, as the knock-out requires. With $r = 0$ the replica is exact; with a positive rate the two legs no longer match at the barrier, and the difference below is the hedge's error. Move $r$ to 0 to see it vanish.</p>
+<p>An up-and-out put is a put, minus a few calls far above the barrier. Buy the put struck at $K$ and sell $K/H$ calls struck at $H^2/K$ (here 0.91 calls at 121). If the spot never touches $H$, the calls expire worthless and you are left with the put: the knock-out's payoff. If it touches $H$, the put and the calls are worth exactly the same at that moment (put-call symmetry), so you close both at zero cost: that is the knock-out.</p>
+<p>The match is exact when the rate is zero, and off by a little otherwise: switch between $r = 4\%$ and $r = 0$ to see it.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "static hedge",
-  "liveSide": true,
-  "note": "exact when r = 0 (put-call symmetry)",
-  "instruments": [
+  "title": "Up-and-out put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff",
+    "value"
+  ],
+  "product": {
+    "label": "up-and-out put"
+  },
+  "replica": {
+    "label": "put − calls at H²/K",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "K",
+        "qty": 1
+      },
+      {
+        "type": "call",
+        "K": "H^2/K",
+        "qty": "-K/H"
+      }
+    ]
+  },
+  "presets": [
     {
-      "type": "put",
-      "K": "K",
-      "qty": 1
+      "label": "r = 4%",
+      "set": {
+        "r": "0.04"
+      }
     },
     {
-      "type": "call",
-      "K": "H^2/K",
-      "qty": "-K/H"
+      "label": "r = 0",
+      "set": {
+        "r": "0"
+      }
     }
-  ]
+  ],
+  "default": "r = 4%"
 }
 </script>
 

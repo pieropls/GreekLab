@@ -60,32 +60,43 @@
 </section>
 
 <section data-slot="replication">
-<p>There is no static hedge with vanillas. The chart compares the up-and-out call with its live-side payoff $f$, priced as a European option without the barrier: the shaded difference is the reflection term, the value the barrier removes. It is largest just below $H$, where $f$ still holds the call spread's full value. Desks hedge dynamically and price with the barrier shifted toward the spot, keeping the difference as a reserve.</p>
+<p>An up-and-out call is a call minus an <a href="long-up-and-in-call.html">up-and-in call</a> (in-out parity). Neither has a static hedge with vanillas: just below $H$ the option is worth up to $H - K$, and at $H$ it is worth nothing, a cliff no fixed portfolio of vanillas follows. Desks hedge it dynamically and price it with the barrier moved a little toward the spot, keeping the difference as a reserve.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "live-side payoff f, no barrier",
-  "liveSide": true,
-  "instruments": [
-    {
-      "type": "call",
-      "K": "K",
-      "qty": 1
-    },
-    {
-      "type": "call",
-      "K": "H",
-      "qty": -1
-    },
-    {
-      "type": "digital",
-      "option": "call",
-      "K": "H",
-      "Q": "H - K",
-      "qty": -1
-    }
-  ]
+  "title": "Up-and-out call",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "up-and-out call"
+  },
+  "replica": {
+    "label": "call − up-and-in call",
+    "instruments": [
+      {
+        "type": "call",
+        "K": "K",
+        "qty": 1,
+        "label": "call"
+      },
+      {
+        "type": "knock-in",
+        "option": "call",
+        "dir": "up",
+        "K": "K",
+        "H": "H",
+        "qty": -1,
+        "label": "up-and-in call"
+      }
+    ]
+  }
 }
 </script>
 

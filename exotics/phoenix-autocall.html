@@ -60,34 +60,56 @@
 </section>
 
 <section data-slot="replication">
-<p>As for the Athena, the value splits into pieces priced on the same paths: a strip of coupon digitals at 70 (with memory, each depends on the earlier dates), a strip of autocall digitals at 100 paying the notional back, the notional repaid at maturity on paths never called, and a short down-and-in put at 60 observed at maturity. The coupon barrier adds digital risk at 70 to the issuer's book.</p>
+<p>Strip away the early call, and a Phoenix is a bond minus a put, plus coupons.</p>
+<ul>
+<li>The bond repays your 100.</li>
+<li>The capital at risk is a put you have sold: if the note is never called and the underlying ends below 60, you lose $100 - S_T$. That is exactly a <a href="../vanillas/long-put.html">put</a> struck at 60 plus a <a href="long-digital-put.html">digital put</a> at 60 paying 40; the chart shows the two on top of each other.</li>
+<li>The coupons are digitals: each quarter, if the underlying is at or above 70, you receive 1.25, plus any coupon missed before (the memory).</li>
+</ul>
+<p>The early call is what no static replica can do: the first time the underlying is at or above 100 on an observation date, everything stops and you are repaid. That is why the exact value comes from the Monte Carlo above. Selling the put is what pays for the coupons; the issuer, who holds it, is long downside volatility.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "the pieces",
-  "pieces": [
-    {
-      "key": "coupons",
-      "label": "coupon digitals at 70, with memory",
-      "qty": 1
-    },
-    {
-      "key": "calls",
-      "label": "autocall digitals at 100, paying the notional back",
-      "qty": 1
-    },
-    {
-      "key": "notional",
-      "label": "notional at maturity, on paths never called",
-      "qty": 1
-    },
-    {
-      "key": "put",
-      "label": "down-and-in put, strike 100, barrier 60 at maturity, on paths never called",
-      "qty": -1
-    }
-  ]
+  "caption": "Capital repaid at maturity if the note is never called.",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff"
+  ],
+  "x": [
+    30,
+    150
+  ],
+  "product": {
+    "label": "capital repaid",
+    "payoff": "100 * (S >= 60) + S * (S < 60)"
+  },
+  "replica": {
+    "label": "100 − put − digital put",
+    "instruments": [
+      {
+        "type": "bond",
+        "face": "100",
+        "qty": 1
+      },
+      {
+        "type": "put",
+        "K": "60",
+        "qty": -1
+      },
+      {
+        "type": "digital",
+        "option": "put",
+        "K": "60",
+        "Q": "40",
+        "qty": -1
+      }
+    ]
+  }
 }
 </script>
 

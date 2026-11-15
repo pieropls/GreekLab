@@ -49,45 +49,48 @@
 </section>
 
 <section data-slot="replication">
-<p>By in-out parity, the down-and-in call is the call minus the down-and-out call: long the call, short the knock-out, an exact static replication. With a zero rate there is an even simpler one: hold $K/H$ puts struck at $H^2/K$; if the spot touches $H$, they are worth exactly the call, which the desk buys with them (put-call symmetry); if not, they expire worthless, as does the knock-in.</p>
+<p>A down-and-in call is $K/H$ puts struck at $H^2/K$ (here 1.11 puts at 81). If the spot touches $H$, the puts are worth exactly the call at that moment (put-call symmetry), so you swap them for it; if not, they expire worthless, like the knock-in. Exact when the rate is zero: switch between $r = 4\%$ and $r = 0$. Those puts are far out of the money, which is why the down-and-in call is worth so little.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "alternatives": [
+  "title": "Down-and-in call",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "down-and-in call"
+  },
+  "replica": {
+    "label": "puts at H²/K",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "H^2/K",
+        "qty": "K/H"
+      }
+    ]
+  },
+  "presets": [
     {
-      "name": "in-out parity",
-      "label": "call minus down-and-out call",
-      "instruments": [
-        {
-          "type": "call",
-          "K": "K",
-          "qty": 1
-        },
-        {
-          "type": "knock-out",
-          "option": "call",
-          "dir": "down",
-          "K": "K",
-          "H": "H",
-          "qty": -1
-        }
-      ]
+      "label": "r = 4%",
+      "set": {
+        "r": "0.04"
+      }
     },
     {
-      "name": "puts at H²/K",
-      "label": "puts at H²/K",
-      "liveSide": true,
-      "note": "exact when r = 0 (put-call symmetry)",
-      "instruments": [
-        {
-          "type": "put",
-          "K": "H^2/K",
-          "qty": "K/H"
-        }
-      ]
+      "label": "r = 0",
+      "set": {
+        "r": "0"
+      }
     }
-  ]
+  ],
+  "default": "r = 4%"
 }
 </script>
 

@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 import { normCdf, normPdf, d1d2, price, greeks, toDesk, digitalPrice, digitalGreeks, barrierPrice, barrierGreeks, asianPrice, asianGreeks } from '../assets/js/bs.js';
-import { evaluate, instruments, replicaValue, priceWithYield, replicaScope } from '../assets/js/replica.js';
+import { evaluate, instruments, replicaValue, priceWithYield, replicaSetup, productPayoff } from '../assets/js/replica.js';
 import { autocallStats, autocallGreeksAt, autocallCurves, samplePaths, maturityValue, normals } from '../assets/js/mc.js';
 import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries, vanillaCards } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
@@ -1527,12 +1527,14 @@ section('content contract: GREEKS definitions, Basics rows, one article per Gree
   }
 });
 
-// 10b. Exotic pages (batch 05, B2 and C): the term sheet rows, and each replica against its
-// product at the reference point (S = 100, sigma 20%, r 4%, at inception). Exact
-// replications agree to 1e-8; those exact at r = 0 (put-call symmetry) agree there; the
-// others are reported by the page's chart and must at least evaluate.
-const EXACT = { 'long-asian-call': [0], 'down-and-in-call': [0], 'long-up-and-in-call': [0], 'long-down-and-in-put': [0], 'up-and-in-put': [0], 'reverse-convertible': [0], 'barrier-reverse-convertible': [0] };
-const EXACT_AT_ZERO = { 'long-down-and-out-call': [0], 'long-up-and-out-put': [0], 'down-and-in-call': [1], 'up-and-in-put': [1] };
+// 10b. Exotic pages: the term sheet rows, and each replication chart (batch 07, section 6)
+// against its product (the page's strategy, or its long twin's on a short page), at the
+// chart's market and default state, today at S0 = 100: in-out parity and the notes are exact
+// (1e-8) at both rates; the put-call symmetry hedges are exact at r = 0 only; the digitals'
+// default spread (the overhedge) costs more than the digital; the autocalls' capital
+// redemption equals its replica at expiry.
+const EXACT = ['long-up-and-in-call', 'short-up-and-in-call', 'long-down-and-in-put', 'short-down-and-in-put', 'up-and-out-call', 'down-and-out-put', 'reverse-convertible', 'barrier-reverse-convertible'];
+const EXACT_AT_ZERO = ['long-down-and-out-call', 'short-down-and-out-call', 'long-up-and-out-put', 'short-up-and-out-put', 'down-and-in-call', 'up-and-in-put'];
 section('exotic pages: term sheets, replicas against their products', () => {
   const root = new URL('../', import.meta.url);
   for (const e of CATALOGUE.filter((x) => x.live && x.section === 'exotics')) {
@@ -1544,26 +1546,25 @@ section('exotic pages: term sheets, replicas against their products', () => {
     const ts = slot('termsheet');
     if (ts) check(`${e.slug}: term sheet rows`, Array.isArray(ts) && ts.length >= 4 && ts.every((r) => r.length === 2 && r.every((x) => typeof x === 'string' && x.length)));
     const replica = slot('replica');
-    if (!replica || replica.pieces) continue;
-    const st = e.strategy;
-    const T = Math.min(...st.legs.map((L) => L.T));
-    const ks = strikesOf(st);
-    const levels = { ...(ks.length === 1 ? { K: ks[0] } : Object.fromEntries(ks.map((k, i) => [`K${i + 1}`, k]))), ...(st.legs.some((L) => L.H != null) ? { H: st.legs.find((L) => L.H != null).H } : {}) };
-    const own = Object.fromEntries((replica.controls || []).map((c) => [c.key, c.value]));
-    (replica.alternatives || [replica]).forEach((alt, i) => {
+    if (!replica) continue;
+    const product = replica.of ? CATALOGUE.find((x) => x.slug === replica.of).strategy : e.strategy;
+    const st = replicaSetup(replica, product);
+    const insts = () => instruments(replica.replica.instruments, st.scope());
+    if (replica.views.includes('value')) {
       for (const rr of [0.04, 0]) {
-        const insts = instruments(alt.instruments, replicaScope(st, levels, own, { sigma: 0.2, r: rr, T }));
-        const got = replicaValue(insts, 100, T, 0.2, rr);
-        const want = strategyPrice(st, 100, 0.2, rr);
-        const exact = (EXACT[e.slug] || []).includes(i) || (rr === 0 && (EXACT_AT_ZERO[e.slug] || []).includes(i));
-        if (exact) near(`${e.slug} replica ${i} r=${rr}: exact`, got, want, 1e-8);
-        else check(`${e.slug} replica ${i} r=${rr}: evaluates`, Number.isFinite(got));
+        st.mkt.r = rr;
+        const got = replicaValue(insts(), 100, st.T, 0.2, rr);
+        const want = strategyPrice(product, 100, 0.2, rr);
+        if (EXACT.includes(e.slug) || (rr === 0 && EXACT_AT_ZERO.includes(e.slug))) near(`${e.slug} replica r=${rr}: exact`, got, want, 1e-8);
+        else check(`${e.slug} replica r=${rr}: evaluates`, Number.isFinite(got));
       }
-    });
+      st.mkt.r = 0.04;
+    }
     // The digitals' spreads overhedge: they cost more than the digital.
-    if (e.group === 'Digitals') {
-      const insts = instruments(replica.instruments, replicaScope(st, levels, own, { sigma: 0.2, r: 0.04, T }));
-      check(`${e.slug}: the spread costs more than the digital`, replicaValue(insts, 100, T, 0.2, 0.04) > strategyPrice(st, 100, 0.2, 0.04));
+    if (e.group === 'Digitals') check(`${e.slug}: the spread costs more than the digital`, replicaValue(insts(), 100, st.T, 0.2, 0.04) > strategyPrice(product, 100, 0.2, 0.04));
+    // The autocalls: capital repaid = 100 - put(60) - 40 digital puts(60), at expiry.
+    if (product.autocall) {
+      for (let S = 1; S <= 200; S += 0.5) near(`${e.slug} capital repaid at S_T = ${S}`, replicaValue(insts(), S, 0, 0.2, 0.04), productPayoff(replica, product, st.scope(), S), 1e-12);
     }
   }
 });

@@ -52,6 +52,59 @@
 </details>
 </section>
 
+<section data-slot="replication">
+<p>Selling an up-and-out put is selling its replica: sell the put struck at $K$ and buy back $K/H$ calls struck at $H^2/K$. The chart is the one of the <a href="long-up-and-out-put.html">Up-and-Out Put</a>: the knock-out you owe, and the put and calls that cover it.</p>
+</section>
+
+<script type="application/json" data-slot="replica">
+{
+  "of": "long-up-and-out-put",
+  "title": "Up-and-out put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff",
+    "value"
+  ],
+  "product": {
+    "label": "up-and-out put"
+  },
+  "replica": {
+    "label": "put − calls at H²/K",
+    "instruments": [
+      {
+        "type": "put",
+        "K": "K",
+        "qty": 1
+      },
+      {
+        "type": "call",
+        "K": "H^2/K",
+        "qty": "-K/H"
+      }
+    ]
+  },
+  "presets": [
+    {
+      "label": "r = 4%",
+      "set": {
+        "r": "0.04"
+      }
+    },
+    {
+      "label": "r = 0",
+      "set": {
+        "r": "0"
+      }
+    }
+  ],
+  "default": "r = 4%"
+}
+</script>
+
 <script type="application/json" data-slot="exposure">
 [
   {

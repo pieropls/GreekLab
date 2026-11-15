@@ -49,45 +49,48 @@
 </section>
 
 <section data-slot="replication">
-<p>By in-out parity, the up-and-in put is the put minus the up-and-out put: long the put, short the knock-out, an exact static replication. With a zero rate there is an even simpler one: hold $K/H$ calls struck at $H^2/K$; if the spot touches $H$, they are worth exactly the put, which the desk buys with them (put-call symmetry); if not, they expire worthless, as does the knock-in.</p>
+<p>An up-and-in put is $K/H$ calls struck at $H^2/K$ (here 0.91 calls at 121). If the spot touches $H$, the calls are worth exactly the put at that moment (put-call symmetry), so you swap them for it; if not, they expire worthless, like the knock-in. Exact when the rate is zero: switch between $r = 4\%$ and $r = 0$. Those calls are far out of the money, which is why the up-and-in put is worth so little.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "alternatives": [
+  "title": "Up-and-in put",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "up-and-in put"
+  },
+  "replica": {
+    "label": "calls at H²/K",
+    "instruments": [
+      {
+        "type": "call",
+        "K": "H^2/K",
+        "qty": "K/H"
+      }
+    ]
+  },
+  "presets": [
     {
-      "name": "in-out parity",
-      "label": "put minus up-and-out put",
-      "instruments": [
-        {
-          "type": "put",
-          "K": "K",
-          "qty": 1
-        },
-        {
-          "type": "knock-out",
-          "option": "put",
-          "dir": "up",
-          "K": "K",
-          "H": "H",
-          "qty": -1
-        }
-      ]
+      "label": "r = 4%",
+      "set": {
+        "r": "0.04"
+      }
     },
     {
-      "name": "calls at H²/K",
-      "label": "calls at H²/K",
-      "liveSide": true,
-      "note": "exact when r = 0 (put-call symmetry)",
-      "instruments": [
-        {
-          "type": "call",
-          "K": "H^2/K",
-          "qty": "K/H"
-        }
-      ]
+      "label": "r = 0",
+      "set": {
+        "r": "0"
+      }
     }
-  ]
+  ],
+  "default": "r = 4%"
 }
 </script>
 

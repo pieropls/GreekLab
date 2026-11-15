@@ -94,9 +94,37 @@ Both catalogues (Vanillas and Exotics) show one card per structure, from `sectio
 
 ## 4. Exotic pages
 
-Exotic pages use the layout of section 3, like the vanilla pages. Most have a `replication` slot and its `replica` JSON; the structured notes also have a `termsheet`.
+Exotic pages use the layout of section 3, like the vanilla pages. The digital, barrier and note pages have a `replication` slot and its `replica` JSON (the Asians have none: their closed form is a pricing shortcut, in the price derivation); the structured notes also have a `termsheet`.
 
-**Replica JSON** (`assets/js/replica.js`): `{label, instruments, controls?, liveSide?, note?}` or `{alternatives: [{name, label, instruments, liveSide?, note?}, ...], controls?}` (chips switch between them). Instruments: `{type: 'bond', face}`, `{type: 'share'}`, `{type: 'call' | 'put', K, sigma?, q?}` (own volatility and dividend yield), `{type: 'digital', option, K, Q}`, `{type: 'knock-out', option, dir, K, H}`, each with `qty`. Every parameter is a number or arithmetic in `K` (or `K1`…), `H`, `Q`, `c`, `sigma`, `r`, `T` and the replica's own controls (`{key, label, title, min, max, step, value}`), with `+ - * / ^`, parentheses and `sqrt`. The chart shares the payoff plot's controls (kept in sync) and adds the replica's own; `liveSide` restricts its grid to the barrier's live side; the caption gives the largest difference on the grid, `note` a muted line under it. Exact replications agree to 1e-8 (tests). The autocalls' replica is `{label, pieces: [{key, label, qty}]}`, the pieces of the value from the same simulation (`coupons`, `calls`, `notional`, `put`), shown as a legs table and a stacked bar.
+**Replica JSON** (`assets/js/replica.js`, drawn by `replicationChart` in `assets/js/charts.js`). Replication is said in words in the slot (what the product is, why the replica is not perfect, what desks do); the chart under it shows the product and its replica on top of each other, on a fixed market of its own (no σ, r, S or T sliders: those stay in the Plot of section 01):
+
+```json
+{
+  "title": "Digital call",
+  "of": "long-digital-call",
+  "market": { "S0": 100, "sigma": 0.2, "r": 0.04 },
+  "views": ["payoff", "value"],
+  "x": [80, 120],
+  "product": { "label": "digital call", "payoff": "..." },
+  "replica": { "label": "call spread", "instruments": [{ "type": "call", "K": "K1", "qty": "Q / h" }, { "type": "call", "K": "K2", "qty": "-Q / h" }] },
+  "controls": [{ "key": "K1", "label": "K₁", "title": "lower strike of the spread", "min": 80, "max": 120, "step": 0.5, "value": 98 }, { "key": "K2", "...": "..." }],
+  "let": { "h": "K2 - K1" },
+  "readout": "h = {h}, size Q/h = {Q / h} per leg",
+  "presets": [{ "label": "Overhedge", "set": { "K1": "K - h", "K2": "K" } }, { "label": "r = 0", "set": { "r": "0" } }],
+  "default": "Overhedge",
+  "caption": "..."
+}
+```
+
+- `market`: the fixed market (`S0`, `sigma`, `r`); `T` is the product's own maturity. A caption line above the chart lists them with the product's terms (`<title> fixed: K = 100, pays Q = 10, 3 months, σ = 20%, r = 4%.`); `caption` replaces that line.
+- `of` (optional): the product is that page's strategy instead of the page's own (a short page shows its long twin's chart).
+- `views`: `payoff` (at the product's expiry, against S_T) and/or `value` (today, against S, from the engine); with both, a `Payoff | Value` switch, the first one shown. On a barrier product both are drawn on the live side of the barrier, up to the barrier. `x` (optional) is the spot range, by default the payoff plot's.
+- `product`: its `label` (legend chip), and optionally `payoff`, an expression in `S` that replaces the engine's payoff (the autocalls' capital redemption).
+- `replica`: its `label` and `instruments`: `{type: 'bond', face}`, `{type: 'share'}`, `{type: 'call' | 'put', K, sigma?, q?}` (own volatility and dividend yield), `{type: 'digital', option, K, Q}`, `{type: 'knock-out' | 'knock-in', option, dir, K, H}`, each with `qty`. An instrument with a `label` is also drawn on its own, in `#C9C9C4` (the pieces of a parity identity), at its size `|qty|`.
+- `controls` (optional): the replica's own sliders, kept in increasing order at least one step apart; `let` defines names from them; `readout` is a line under the controls, `{expression}` replaced by its value.
+- `presets` (optional): chips that set controls or market values (`set`, expressions evaluated before any change, so `h` is kept); a chip is on when the state already is its preset. `default` names the preset applied on load.
+- Every parameter is a number or arithmetic in `K` (or `K1`…), `H`, `Q`, `c`, `sigma`, `r`, `T`, the controls and the `let` names, with `+ - * / ^`, parentheses, `sqrt` and the comparisons `< <= > >=` (1 or 0).
+- Drawing: the product in `--ink` 2px, the replica in `--accent` 2px, the gap between them green (`--pos`, 0.28) where the replica pays or is worth more, red (`--neg`, 0.28) where less. Legend chips as everywhere. With a value view, a line under the controls gives today's values at `S0` (product, replica, difference in its sign colour).
 
 **Computed text:** an element `<span data-live="<name>">` shows a value computed from the current controls: `regime` (`regular` or `reverse`), `fair-coupon` (a note's coupon that makes it worth 100 at issue, `fair coupon 10.33%`), `mc-price` (an autocall's Monte Carlo value with one standard error).
 
@@ -187,7 +215,7 @@ Add an entry to the current batch's table (`B2`, `B3`, …; each entry runs thro
 - **Exposure tags:** the expected tags for all ten Greeks, and the Sign cells where zones split.
 - **Formulas:** any new formula in `bs.js` with reference values and finite differences.
 - **Content contract** (automatic): every live strategy file has exactly one `<article>` per Greek, in `GREEKS` order (the autocalls: their five).
-- **Exotic pages** (automatic): term sheet rows, and each replica against its product (exact ones to 1e-8, the put-call symmetry hedges at r = 0).
+- **Exotic pages** (automatic): term sheet rows, and each replication chart's replica against its product at its market (in-out parity and the notes exact to 1e-8, the put-call symmetry hedges at r = 0, the digitals' overhedge above the digital, the autocalls' capital redemption at expiry).
 
 ## 8. Check
 

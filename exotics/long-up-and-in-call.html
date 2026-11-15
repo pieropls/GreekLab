@@ -49,27 +49,44 @@
 </section>
 
 <section data-slot="replication">
-<p>By in-out parity, the up-and-in call is the call minus the up-and-out call, an exact static replication. All the hedging difficulty of the reverse knock-out is inside it, with the opposite sign.</p>
+<p>An up-and-in call is a call minus an <a href="up-and-out-call.html">up-and-out call</a>. Exactly one of the two is alive at expiry, so together they pay the call (in-out parity): the chart shows the call, the up-and-out call, and the gap between them, which is the up-and-in call.</p>
+<p>The up-and-out call is a reverse barrier with no simple static hedge (see <a href="barriers.html">How barriers work</a>), so desks hedge the up-and-in call dynamically.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "call minus up-and-out call",
-  "instruments": [
-    {
-      "type": "call",
-      "K": "K",
-      "qty": 1
-    },
-    {
-      "type": "knock-out",
-      "option": "call",
-      "dir": "up",
-      "K": "K",
-      "H": "H",
-      "qty": -1
-    }
-  ]
+  "title": "Up-and-in call",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "value"
+  ],
+  "product": {
+    "label": "up-and-in call"
+  },
+  "replica": {
+    "label": "call − up-and-out call",
+    "instruments": [
+      {
+        "type": "call",
+        "K": "K",
+        "qty": 1,
+        "label": "call"
+      },
+      {
+        "type": "knock-out",
+        "option": "call",
+        "dir": "up",
+        "K": "K",
+        "H": "H",
+        "qty": -1,
+        "label": "up-and-out call"
+      }
+    ]
+  }
 }
 </script>
 

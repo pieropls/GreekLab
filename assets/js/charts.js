@@ -1,11 +1,12 @@
-// D3 chart components: payoff and P&L chart, Greek tiles, Greek chart, catalogue sparkline.
+// D3 chart components: payoff and P&L chart, replication chart, Greek tiles, Greek chart,
+// catalogue sparkline.
 // Everything here is strategy-agnostic: it works from a strategy object ({legs, stock?},
 // at the reference strikes and maturity) only.
 // D3 v7 is loaded as a classic script (vendor/d3/d3.min.js) before this module.
 
 import { toDesk } from './bs.js';
 import { sectionCards, strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
-import { instruments, replicaValue, replicaScope } from './replica.js';
+import { evaluate, instruments, replicaValue, replicaSetup, productPayoff } from './replica.js';
 import { maturityValue } from './mc.js';
 import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
 
@@ -99,7 +100,8 @@ const barrierMarker = (L, H, label) => ({ id: 'H', axis: 'x', value: H, label, p
 // fixed height in px, or omitted for 320px. opts.clearLabels keeps the labels of vertical
 // markers (top and bottom of the plot) clear of the curves and horizontal markers.
 // data.band = {a, b, color?, opacity?} shades the area between two series (same x grid),
-// by default in --neg at 15%;
+// by default in --neg at 15%; with {up, down} instead of color, in up where a is above b and
+// in down where it is below;
 // a series with tipOnly is not drawn, only listed in the readout; one with noTip is drawn
 // but not listed; endLabel: false drops its end label. data.base (default 0) is the level
 // of the reference line, of the gain and loss fills and always inside the y-domain (100,
@@ -132,6 +134,7 @@ export class Plot {
     this.fillPos = fill.append('path').attr('clip-path', `url(#${id}p)`).attr('fill', C.pos).attr('fill-opacity', 0.08);
     this.fillNeg = fill.append('path').attr('clip-path', `url(#${id}n)`).attr('fill', C.neg).attr('fill-opacity', 0.08);
     this.band = fill.append('path').attr('fill', C.neg).attr('fill-opacity', 0.15);
+    this.bandDown = fill.append('path');
     this.gMarkers = g.append('g');
     // Marker labels in their own layer, above every marker line: a line never crosses a label.
     this.gMarkerLabels = g.append('g');
@@ -234,11 +237,19 @@ export class Plot {
     }
     const ba = d.band && d.series.find((s) => s.id === d.band.a);
     const bb = d.band && d.series.find((s) => s.id === d.band.b);
+    const between = (pick) => d3.area().x((p) => x(p[0])).y0((p, i) => y(bb.points[i][1])).y1((p, i) => y(pick(p[1], bb.points[i][1])));
     if (ba && bb) {
-      const between = d3.area().x((p) => x(p[0])).y0((p, i) => y(bb.points[i][1])).y1((p) => y(p[1]));
-      this.band.attr('fill', d.band.color || C.neg).attr('fill-opacity', d.band.opacity ?? 0.15);
-      tr(this.band.style('display', null)).attr('d', between(ba.points));
-    } else this.band.style('display', 'none');
+      const two = d.band.up != null;
+      this.band.attr('fill', two ? d.band.up : d.band.color || C.neg).attr('fill-opacity', d.band.opacity ?? 0.15);
+      tr(this.band.style('display', null)).attr('d', between(two ? Math.max : (a) => a)(ba.points));
+      if (two) {
+        this.bandDown.attr('fill', d.band.down).attr('fill-opacity', d.band.opacity ?? 0.15);
+        tr(this.bandDown.style('display', null)).attr('d', between(Math.min)(ba.points));
+      } else this.bandDown.style('display', 'none');
+    } else {
+      this.band.style('display', 'none');
+      this.bandDown.style('display', 'none');
+    }
 
     // Series.
     const paths = this.gSeries.selectAll('path.series').data(d.series.filter((s) => !s.tipOnly), (s) => s.id);
@@ -473,9 +484,8 @@ export const setOn = (b, on) => {
 // ---------------------------------------------------------------------------
 // Payoff and P&L plot, controls above the chart, centred on the strikes. Strikes,
 // breakevens, max loss and max gain are computed from the legs and shown as markers only.
-// The parameters (S0, levels, sigma, r, T, days) may be shared with other charts of the
-// page: pass state, and onChange(key) runs after each edit. Returns {render, sync}; sync()
-// puts the control row back in line with state after another chart changed it.
+// The parameters (S0, levels, sigma, r, T, days) live in state, which the page may read
+// too (its live values); onChange(key) runs after each edit.
 
 // Default parameters of the payoff plot, and its control specs.
 export const payoffState = (lv, strategy) => ({ S0: 100, ...lv.defaults, sigma: 20, r: 4, T: Math.round(Math.min(...strategy.legs.map((L) => L.T)) * DAYS_PER_YEAR), days: 0 });
@@ -487,23 +497,6 @@ const payoffSpecs = (lv) => [
   { key: 'T', label: 'T', title: 'days to expiry at purchase', min: 1, max: 730, step: 1, unit: 'd' },
   { key: 'days', label: 'days passed', title: 'days since purchase', min: 0, max: 91, step: 1, unit: 'd' },
 ];
-// A control row on the payoff parameters (plus extra specs): days passed never exceeds T,
-// levels keep their order. Returns the row and its sync().
-function payoffControls(controls, lv, state, extra, changed) {
-  const specs = [...payoffSpecs(lv), ...extra];
-  const ctl = controlRow(controls, specs, state, (key) => {
-    if (key === 'T') ctl.set('days', { max: state.T, value: Math.min(state.days, state.T) });
-    keepOrder(ctl, state, lv.order, key);
-    changed(key);
-  });
-  ctl.set('days', { max: state.T });
-  const sync = () => {
-    ctl.set('days', { max: state.T });
-    for (const sp of specs) ctl.set(sp.key, { value: state[sp.key] });
-  };
-  return { ctl, sync };
-}
-
 export function payoffChart(mount, { strategy, state: shared, onChange }) {
   const fig = el('figure', 'chart');
   mount.appendChild(fig);
@@ -517,10 +510,14 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
   const asian = hasAsianLeg(strategy); // the expiry P&L is drawn against the average G_T
   const state = shared || payoffState(lv, strategy);
   let theo = true;
-  const { sync } = payoffControls(controls, lv, state, [], (key) => {
+  // One control row: days passed never exceeds T, levels keep their order.
+  const ctl = controlRow(controls, payoffSpecs(lv), state, (key) => {
+    if (key === 'T') ctl.set('days', { max: state.T, value: Math.min(state.days, state.T) });
+    keepOrder(ctl, state, lv.order, key);
     render();
     onChange?.(key);
   });
+  ctl.set('days', { max: state.T });
   const tog = chip(strategy.notional != null ? 'value today' : 'theoretical P&amp;L', true, () => {
     theo = !theo;
     setOn(tog, theo);
@@ -649,131 +646,154 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
   }
 
   render(false);
-  return { render, sync };
 }
 
 // ---------------------------------------------------------------------------
-// Replication (exotic pages): the product against its replicating portfolio, from the
-// page's replica JSON (assets/js/replica.js). Under the page's text: a legs table
-// (Instrument · Quantity · Value today, the portfolio's total, then the product's own
-// value), the payoff plot's controls with the replica's own, and a chart of both values
-// over the plot's spot grid, the difference shaded; a muted caption gives the largest
-// difference on the grid. replica = {label, instruments, controls?, liveSide?, note?}, or
-// {alternatives: [{name, label, instruments, note?}, ...], controls?, liveSide?}: chips
-// switch between the alternatives. liveSide (on the replica or an alternative) restricts the
-// grid to the barrier's live side.
+// Replication (exotic pages): the product and its replica on top of each other, on a fixed
+// market (S0, sigma, r from the page's replica JSON, the product's own maturity): no market
+// sliders, those belong to the Plot of section 01. Schema in docs/strategy-template.md.
+// A caption line above the chart gives the market and the product's terms. The product is
+// drawn in --ink, the replica in --accent, the replica's labelled instruments (components)
+// in #C9C9C4; the gap between replica and product is green where the replica pays or is
+// worth more, red where less. Payoff view: at expiry against S_T; value view: today against
+// S. On a barrier product both are drawn on the live side of the barrier. Optional: a
+// Payoff | Value switch (when both views are listed), the replica's own sliders (kept in
+// increasing order, one step apart) with a readout line, and presets that set sliders or
+// the market. Today's values at S0 are shown under the controls when there is a value view.
+const REPLICA_STYLE = {
+  product: { color: C.ink, width: 2 },
+  replica: { color: C.accent, width: 2 },
+  component: { color: '#C9C9C4', width: 1.5 },
+};
+const pctOf = (v) => `${+(100 * v).toFixed(2)}%`;
+const numOf = (v) => (v < 0 ? '−' : '') + String(+Math.abs(v).toFixed(2));
+const maturityText = (T) => {
+  const m = Math.round(12 * T);
+  return m % 12 === 0 ? `${m / 12} year${m === 12 ? '' : 's'}` : `${m} month${m === 1 ? '' : 's'}`;
+};
 
-export function replicationChart(mount, { strategy, replica, state, onChange }) {
-  const lv = levelControls(strategy);
-  const alts = replica.alternatives || [replica];
-  let alt = 0;
-  for (const c of replica.controls || []) if (state[c.key] == null) state[c.key] = c.value;
-  const show = { product: true, replica: true, difference: true };
+export function replicationChart(mount, { strategy, replica }) {
+  const b = barrierLeg(strategy);
+  const { T, mkt, own, levels, scope, apply, isOn } = replicaSetup(replica, strategy);
+  const views = replica.views || ['value'];
+  let view = views[0];
+  const specs = replica.controls || [];
+  const presets = replica.presets || [];
 
-  const legs = el('div', 'table-wrap');
-  mount.appendChild(legs);
   const fig = el('figure', 'chart');
   mount.appendChild(fig);
+  const caption = el('p', 'muted small replica-caption');
   const controls = el('div', 'controls');
   const chips = el('div', 'ctl-chips');
   controls.appendChild(chips);
-  fig.appendChild(controls);
-  const STYLE = {
-    product: { color: C.ink, width: 2 },
-    replica: { color: C.accent, width: 2, dash: '6 4' },
-    difference: { color: 'rgba(194, 54, 47, 0.3)', width: 6 },
-  };
-  if (alts.length > 1) {
-    const altChips = alts.map((a, i) => chip(a.name, i === alt, () => {
-      alt = i;
-      altChips.forEach((b, j) => setOn(b, j === alt));
-      render();
-    }));
-    chips.append(...altChips);
-  }
-  for (const k of Object.keys(show)) {
-    const b = chip(k, true, () => {
-      show[k] = !show[k];
-      setOn(b, show[k]);
-      render();
-    }, STYLE[k]);
-    chips.appendChild(b);
-  }
-  const extra = (replica.controls || []).map(({ key, label, title, min, max, step, unit }) => ({ key, label, title, min, max, step, unit }));
-  const { sync } = payoffControls(controls, lv, state, extra, (key) => {
+  const readout = el('p', 'small replica-readout');
+  fig.append(caption, controls, readout);
+  const plot = new Plot(fig, { clearLabels: true, ariaLabel: 'Replication chart' });
+
+  // Chips: the view switch, the presets, then the legend (product, replica, components).
+  const group = (c) => c.classList.add('group');
+  const viewChips = views.length > 1 ? views.map((v) => chip(v[0].toUpperCase() + v.slice(1), v === view, () => {
+    view = v;
     render();
-    onChange?.(key);
-  });
-  const plot = new Plot(fig, { ariaLabel: 'Replication chart' });
-  const caption = el('p', 'muted small replica-caption');
-  const noteLine = el('p', 'muted small replica-caption');
-  mount.append(caption, noteLine);
+  })) : [];
+  const presetChips = presets.map((p) => chip(p.label, false, () => {
+    apply(p);
+    for (const c of specs) ctl.set(c.key, { value: own[c.key] });
+    render();
+  }));
+  const productLabel = replica.product?.label || strategy.name;
+  const legend = [
+    { id: 'product', label: productLabel, ...REPLICA_STYLE.product },
+    { id: 'replica', label: replica.replica.label, ...REPLICA_STYLE.replica },
+    ...replica.replica.instruments.filter((it) => it.label).map((it, i) => ({ id: `c${i}`, label: it.label, ...REPLICA_STYLE.component })),
+  ];
+  const shown = Object.fromEntries(legend.map((s) => [s.id, true]));
+  const legendChips = legend.map((s) => chip(s.label, true, () => {
+    shown[s.id] = !shown[s.id];
+    render();
+  }, s));
+  if (viewChips.length && presetChips.length) group(presetChips[0]);
+  if (viewChips.length + presetChips.length) group(legendChips[0]);
+  chips.append(...viewChips, ...presetChips, ...legendChips);
+
+  // The replica's own sliders, kept in increasing order at least one step apart.
+  const ctl = specs.length ? controlRow(controls, specs, own, (key) => {
+    const i = specs.findIndex((c) => c.key === key);
+    const gap = specs[i].step;
+    own[key] = Math.min(specs[i].max - gap * (specs.length - 1 - i), Math.max(specs[i].min + gap * i, own[key]));
+    for (let j = i + 1; j < specs.length; j++) own[specs[j].key] = Math.max(own[specs[j].key], own[specs[j - 1].key] + gap);
+    for (let j = i - 1; j >= 0; j--) own[specs[j].key] = Math.min(own[specs[j].key], own[specs[j + 1].key] - gap);
+    for (const c of specs) ctl.set(c.key, { value: own[c.key] });
+    render();
+  }) : null;
 
   function render(animate = true) {
-    const a = alts[alt];
-    const p = { S0: state.S0, sigma: state.sigma / 100, r: state.r / 100, T: state.T / DAYS_PER_YEAR };
-    const t = Math.min(state.days, state.T) / DAYS_PER_YEAR;
-    const tau = p.T - t;
-    const strat = lv.build(state, p.T);
-    const scope = replicaScope(strat, Object.fromEntries(lv.params.map((k) => [k, state[k]])), Object.fromEntries((replica.controls || []).map((c) => [c.key, state[c.key]])), p);
-    const insts = instruments(a.instruments, scope);
-    const product = (S) => strategyPrice(strat, S, p.sigma, p.r, t);
-    const rep = (S) => replicaValue(insts, S, tau, p.sigma, p.r);
+    viewChips.forEach((c, i) => setOn(c, views[i] === view));
+    presetChips.forEach((c, i) => setOn(c, isOn(presets[i])));
+    legendChips.forEach((c, i) => setOn(c, shown[legend[i].id]));
+    const s = scope();
+    const insts = instruments(replica.replica.instruments, s);
+    const pay = view === 'payoff';
+    const tau = pay ? 0 : T;
+    const product = pay ? (S) => productPayoff(replica, strategy, s, S) : (S) => strategyPrice(strategy, S, mkt.sigma, mkt.r, 0);
+    const rep = (S) => replicaValue(insts, S, tau, mkt.sigma, mkt.r);
 
-    // Spot grid of the payoff plot (and its strikes), on the live side when asked.
-    const m = centreOf(strat);
-    const grid = spotGrid(m, 0.5 * m);
-    let xs = [...new Set([...grid, ...strikesOf(strat).filter((k) => k > grid[0] && k < grid.at(-1))])].sort((u, v) => u - v);
-    const b = barrierLeg(strat);
-    if ((a.liveSide ?? replica.liveSide) && b) {
-      const down = barrierDir(b) === 'down';
-      xs = [...new Set([...xs.filter((S) => (down ? S > b.H : S < b.H)), b.H])].sort((u, v) => u - v);
-    }
+    // Grid: the payoff plot's (or replica.x), with every level and the points just beside
+    // it, where a digital jumps; on a barrier product, the live side and the barrier.
+    const m = replica.x ? (replica.x[0] + replica.x[1]) / 2 : centreOf(strategy);
+    const grid = replica.x ? linspace(replica.x[0], replica.x[1], 361) : spotGrid(m, 0.5 * m);
+    const marks = [...strikesOf(strategy), ...(b ? [b.H] : []), ...replica.replica.instruments.filter((it) => it.K != null).map((it) => evaluate(it.K, s))];
+    let xs = [...new Set([...grid, ...marks.flatMap((k) => [k * (1 - 1e-9), k, k * (1 + 1e-9)]).filter((k) => k > grid[0] && k < grid.at(-1))])].sort((u, v) => u - v);
+    if (b) xs = xs.filter((S) => (barrierDir(b) === 'down' ? S >= b.H : S <= b.H));
     const prod = xs.map((S) => [S, product(S)]);
     const repl = xs.map((S) => [S, rep(S)]);
-    const diff = xs.map((S, i) => [S, prod[i][1] - repl[i][1]]);
-    let worst = diff[0];
-    for (const q of diff) if (Math.abs(q[1]) > Math.abs(worst[1])) worst = q;
-    const big = Math.abs(worst[1]);
-    const exact = big < 5e-5;
+    const parts = insts.map((it, i) => ({ it, i })).filter(({ it }) => it.label).map(({ it }, j) => ({
+      ...legend[2 + j], points: xs.map((S) => [S, Math.abs(it.qty) * it.value(S, tau, mkt.sigma, mkt.r)]),
+    }));
+    const series = [
+      ...parts.filter((p) => shown[p.id]),
+      ...(shown.product ? [{ ...legend[0], points: prod }] : []),
+      ...(shown.replica ? [{ ...legend[1], points: repl }] : []),
+      { id: 'difference', label: 'difference', color: 'transparent', points: xs.map((S, i) => [S, repl[i][1] - prod[i][1]]), tipOnly: true },
+    ];
+    const ys = series.filter((x) => !x.tipOnly).flatMap((x) => x.points.map((q) => q[1]));
 
-    // Legs table at the spot S0, valued today.
-    const rows = insts.map((it) => `<tr><td>${it.desc}</td><td>${num(it.qty)}</td><td>${fmt(it.qty * it.value(p.S0, tau, p.sigma, p.r), 4)}</td></tr>`);
-    legs.innerHTML =
-      '<table class="c2 c3 replica-legs"><colgroup><col style="width: 60%"><col style="width: 20%"><col style="width: 20%"></colgroup>' +
-      `<thead><tr><th>Instrument</th><th>Quantity</th><th>Value today</th></tr></thead><tbody>${rows.join('')}` +
-      `<tr class="total"><td>${a.label || replica.label || 'replica'}, total</td><td></td><td>${fmt(rep(p.S0), 4)}</td></tr>` +
-      `<tr class="total"><td>${strategy.name}</td><td></td><td>${fmt(product(p.S0), 4)}</td></tr></tbody></table>`;
+    caption.textContent = replica.caption || `${replica.title} fixed: ${[
+      ...Object.entries(levels).map(([k, v]) => `${k.replace(/\d/, (d) => SUBS[d])} = ${numOf(v)}`),
+      ...(s.Q != null ? [`pays Q = ${numOf(s.Q)}`] : []),
+      ...(s.c != null ? [`coupon c = ${numOf(s.c)}`] : []),
+    ].join(', ')}, ${maturityText(T)}, σ = ${pctOf(mkt.sigma)}, r = ${pctOf(mkt.r)}.`;
+    const lines = [];
+    if (replica.readout) lines.push(replica.readout.replace(/\{([^}]+)\}/g, (_, e) => numOf(evaluate(e, s))));
+    if (views.includes('value')) {
+      const v = strategyPrice(strategy, mkt.S0, mkt.sigma, mkt.r, 0);
+      const w = replicaValue(insts, mkt.S0, T, mkt.sigma, mkt.r);
+      const d = Math.abs(w - v) < 5e-5 ? 0 : w - v;
+      lines.push(`Today at S = ${numOf(mkt.S0)}: ${productLabel} ${fmt(v, 4)}, ${replica.replica.label} ${fmt(w, 4)}, difference <span class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${fmtSigned(d, 4)}</span>`);
+    }
+    readout.innerHTML = lines.join('<br>');
+    readout.hidden = !lines.length;
 
-    const ys = [...prod, ...repl].map((q) => q[1]);
     plot.render(
       {
-        x: { domain: [xs[0], xs.at(-1)], tex: 'S' },
-        y: { domain: [d3.min(ys), d3.max(ys)], label: strategy.notional != null ? 'value (% of notional)' : 'value' },
+        x: { domain: [xs[0], xs.at(-1)], tex: pay ? 'S_T' : 'S' },
+        y: { domain: [d3.min(ys), d3.max(ys)], label: pay ? 'payoff' : 'value' },
         base: strategy.notional ?? 0,
-        tip: { head: (v) => `value · S = ${v.toFixed(2)}`, val: fmtValue, order: ['product', 'replica', 'difference'] },
-        series: [
-          ...(show.product ? [{ id: 'product', label: 'product', ...STYLE.product, points: prod }] : []),
-          ...(show.replica ? [{ id: 'replica', label: 'replica', ...STYLE.replica, points: repl }] : []),
-          ...(show.difference ? [{ id: 'difference', label: 'difference', ...STYLE.difference, points: diff, tipOnly: true }] : []),
+        tip: { head: (v) => (pay ? `payoff · S<sub>T</sub> = ${v.toFixed(2)}` : `value · S = ${v.toFixed(2)}`), val: fmtValue, order: ['product', 'replica', ...parts.map((p) => p.id), 'difference'] },
+        series,
+        band: shown.product && shown.replica ? { a: 'replica', b: 'product', up: C.pos, down: C.neg, opacity: 0.28 } : null,
+        markers: [
+          ...strikesOf(strategy).map((k, i, all) => ({ id: `K${i}`, axis: 'x', value: k, label: `${strikeLabel(i, all.length)} ${+k.toFixed(2)}`, pos: 'bottom', anchor: 'end' })),
+          // A barrier at the edge of the grid (live side only) keeps its label inside the plot.
+          ...(b ? [{ ...barrierMarker(b, b.H, `barrier ${+b.H.toFixed(2)}`), ...(b.H <= xs[0] ? { anchor: 'start' } : b.H >= xs.at(-1) ? { anchor: 'end' } : {}) }] : []),
         ],
-        band: show.difference && !exact ? { a: 'product', b: 'replica' } : null,
-        // A barrier at the edge of the grid (live side only) keeps its label inside the plot.
-        markers: b ? [{ ...barrierMarker(b, b.H, `barrier ${+b.H.toFixed(2)}`), ...(b.H <= xs[0] ? { anchor: 'start' } : b.H >= xs.at(-1) ? { anchor: 'end' } : {}) }] : [],
       },
       animate,
     );
-    caption.textContent = exact ? 'largest difference 0.0000' : `largest difference ${fmt(big, big < 0.005 ? 4 : 2)} at S = ${+worst[0].toFixed(0)}`;
-    noteLine.textContent = a.note || replica.note || '';
-    noteLine.hidden = !noteLine.textContent;
   }
 
   render(false);
-  return { render, sync };
 }
-
-// Quantities: at most 4 decimals, trailing zeros dropped, true minus.
-const num = (v) => (v < 0 ? '−' : '') + String(+Math.abs(v).toFixed(4));
 
 // ---------------------------------------------------------------------------
 // Greek tiles (strategy page): one link per Greek with its name, its definition as a

@@ -60,24 +60,39 @@
 </section>
 
 <section data-slot="replication">
-<p>The note is exactly a bond paying $100 + c$ at maturity minus $100/K$ puts struck at $K$: a static replication with no residual. The issuer buys the put from the investor and is long volatility.</p>
+<p>A reverse convertible is a bond minus a put. You lend 100 to the issuer, who pays you back $100 + c$ at maturity, and you sell it $100/K$ puts struck at $K$ (one put, with $K = 100$). The coupon $c$ is the bond's interest plus the put's premium. The replica is exact: in the chart, the note and the bond minus the put are one curve.</p>
 </section>
 
 <script type="application/json" data-slot="replica">
 {
-  "label": "bond and puts",
-  "instruments": [
-    {
-      "type": "bond",
-      "face": "100 + c",
-      "qty": 1
-    },
-    {
-      "type": "put",
-      "K": "K",
-      "qty": "-100/K"
-    }
-  ]
+  "title": "Reverse convertible",
+  "market": {
+    "S0": 100,
+    "sigma": 0.2,
+    "r": 0.04
+  },
+  "views": [
+    "payoff",
+    "value"
+  ],
+  "product": {
+    "label": "reverse convertible"
+  },
+  "replica": {
+    "label": "bond − puts",
+    "instruments": [
+      {
+        "type": "bond",
+        "face": "100 + c",
+        "qty": 1
+      },
+      {
+        "type": "put",
+        "K": "K",
+        "qty": "-100/K"
+      }
+    ]
+  }
 }
 </script>
 
