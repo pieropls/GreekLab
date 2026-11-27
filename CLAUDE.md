@@ -87,8 +87,26 @@
 - Tags: direction filled (bullish green, bearish red, neutral gray), vol outlined; exposure filled (long green, short red); catalogue labels filled (Long green, Short red, Open gray).
 - Tables: fixed layout, shared widths per kind; math-only columns centered.
 
+## Trade page
+- trade/index.html, rendered by assets/js/trade.js; engine assets/js/backtest.js (pure, no DOM).
+  Sections: 01 Build · 02 Performance · 03 P&L by Greek · 04 When it pays · 05 Delta hedging ·
+  06 Data and method (collapsed). Each section answers its question in its first sentence.
+- Data: one implied-vol surface per day (scripts/trade/build_surface.py) in _gen/trade/; raw
+  OPRA quotes stay in ../greeklab-data, never in the repo; the key lives in .env (ignored).
+  Nothing names SPX in code: underlyings are data (scripts/trade/config.py and
+  assets/js/trade-underlyings.js); American exercise is refused.
+- A strategy is data: legs (side, call/put/index, tenor in days, strike % of spot or delta,
+  size or financed), roll (at expiry, every N trading days, N days before expiry), daily
+  delta hedge, period. Presets: the 40 vanilla structures from LIVE, no per-strategy code.
+- Per 100 of notional, P&L additive; costs = vega x half-spread on every open and close;
+  premiums in cash at r; index leg price return only; hedge financed net of the implied
+  dividend. P&L by Greek: delta, gamma, vega, theta (with interest and carry), costs,
+  residual, adding up exactly.
+- Formats: P&L in % with one decimal and a sign (daily averages two), dates 12 Mar 2026,
+  missing values n/a with the reason on hover, numeric columns right-aligned (rN classes).
+
 ## Tests
-- node tests/bs.test.mjs passes. Every formula in code is covered (finite differences,
+- node tests/bs.test.mjs, tests/barrier-mc.mjs and tests/backtest.test.mjs pass. Every formula in code is covered (finite differences,
   parity, reference values, PDE, bounds). Each live strategy has its exposure tags for all
   ten Greeks, its breakevens, and one <article> per Greek in GREEKS order.
 

@@ -23,6 +23,7 @@ import { CATALOGUE, exposureSign, signOfTags, barrierLeg, barrierRegime, strateg
 import { GREEKS } from './greeks.js';
 import { payoffChart, payoffState, replicationChart, greekTiles, tilesFrom, levelControls } from './charts.js';
 import { autocallPanel, autocallTags, deskCurve } from './autocall.js';
+import { UNDERLYINGS } from './trade-underlyings.js';
 
 // The sections of every page, numbered in the order shown (Replication only on pages with a
 // replication slot).
@@ -138,7 +139,9 @@ function render() {
   // Header: breadcrumb, name and tags.
   const strategy = entry.strategy;
   const head = el('header', 'strat-head');
-  head.appendChild(el('nav', 'crumbs', `<a href="./">${SECTION_NAMES[entry.section]}</a> / <a href="${entry.slug}.html" aria-current="page">${entry.name}</a>`));
+  // A vanilla page links to its backtest on the Trade page, at the right end of the row.
+  const backtest = entry.section === 'vanillas' && entry.live ? `<a class="crumb-side" href="../trade/index.html?s=${entry.slug}">Backtest on ${UNDERLYINGS.find((u) => u.live).label} →</a>` : '';
+  head.appendChild(el('nav', 'crumbs', `${backtest}<a href="./">${SECTION_NAMES[entry.section]}</a> / <a href="${entry.slug}.html" aria-current="page">${entry.name}</a>`));
   head.append(el('h1', null, entry.name), el('div', 'tags', tagsHTML(entry)));
   // A barrier's regime tag follows the controls.
   for (const t of head.querySelectorAll('.tag.kind')) if (t.textContent === 'regular' || t.textContent === 'reverse') t.dataset.live = 'regime';

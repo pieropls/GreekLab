@@ -12,7 +12,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | 01 | Vanillas | Calls and puts, and the strategies built from them. Forty pages, ten Greeks each. | 40 pages, all live |
 | 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 24 pages and an explainer, all live |
 | 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
-| 04 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | in progress |
+| 04 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | live: SPX, the last 12 months of option data |
 | 05 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
 
 Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), under the supervision of Prof. Dmitry Livdan.
@@ -47,6 +47,21 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 `node tests/barrier-mc.mjs` (not in the suite, about a second) checks the 16 barrier cases against a Brownian-bridge Monte Carlo, 300,000 paths, seed 7.
 
+`node tests/backtest.test.mjs` checks the Trade engine on synthetic surfaces (a call held to expiry, the synthetic forward, financed legs, the P&L by Greek adding up, the three roll rules, a delta-hedged straddle at the surface's vol, delta strikes) and the JavaScript interpolation against the Python one on `_gen/trade/spx-fixture.json`.
+
+## Trade data
+
+The Trade page prices every option from a daily implied-volatility surface fitted to Databento OPRA quotes (one snapshot a day at 15:45 ET). Raw quotes never enter the repo: they live in `../greeklab-data/` (outside it), and only the derived files in `_gen/trade/` are committed. To rebuild (the API key goes in `.env` as `DATABENTO_API_KEY=…`, ignored by git):
+
+```sh
+python3 -m venv ../greeklab-data/.venv
+../greeklab-data/.venv/bin/pip install databento pandas numpy scipy pyarrow
+../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx pull
+../greeklab-data/.venv/bin/python scripts/trade/build_surface.py --underlying spx
+```
+
+The period is `PERIOD_MONTHS` in `scripts/trade/config.py` (`None` for the whole history, from 2013). Another underlying is one entry of `UNDERLYINGS` there and in `assets/js/trade-underlyings.js`, with `live` set, and the same two commands.
+
 ## Structure
 
 ```
@@ -58,7 +73,8 @@ vanillas/_template.html    empty strategy page: copy it to add a strategy
 vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>
 exotics/                   the same for the exotic products (index, pages, _template.html, greek.html)
 exotics/barriers.html      How barriers work: the eight barriers, the pricing rule, regular and reverse
-price/ trade/ volatility/  placeholders with the chapter plan
+trade/index.html           Trade: builder and backtest of vanilla positions on SPX options (trade.js)
+price/ volatility/         placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales
@@ -70,10 +86,16 @@ assets/js/strategy.js      renders every page, vanilla or exotic, from its conte
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
 assets/js/charts.js        D3 charts: payoff and P&L, replication, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
+assets/js/backtest.js      Trade engine: the surface, Black on the forward, the run, statistics (pure functions)
+assets/js/trade.js         the Trade page: builder, charts, tables
+assets/js/trade-underlyings.js  the underlyings of the Trade page (data only, mirrors scripts/trade/config.py)
+scripts/trade/             Databento pull, surface build (Python, run by hand; config.py holds every setting)
+_gen/trade/                the built surfaces: <key>-meta.json, -surface.bin, -validation.json, -fixture.json
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
 tests/barrier-mc.mjs       barrier Monte Carlo check (run by hand)
+tests/backtest.test.mjs    Trade engine tests
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
 docs/screenshots/<batch>/  visual checks per batch, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents

@@ -635,6 +635,99 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .greek-nav .back { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--muted); }
 .greek-nav .back:hover { color: var(--accent); }
 
+/* Trade page (trade.js): the builder reads as sentences (label column, then plain
+   controls); three key numbers above the equity curve; numeric table columns right-aligned
+   on the decimal point (rN); a missing value is a muted n/a with its reason on hover. */
+
+.trade [hidden] { display: none !important; }
+.trade-loading { margin: 24px 0 0; }
+.brow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.brow .blabel { flex: none; width: 120px; font-size: 12px; color: var(--muted); }
+.brow .bctl { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 6px; }
+.brow .bctl > .muted { font-size: 12px; margin: 0 4px; }
+.brow.add { gap: 12px; margin: -6px 0 22px; }
+.builder .table-wrap { margin: 6px 0 12px; }
+.chip.off, .chip:disabled { opacity: 0.45; cursor: default; }
+.chip.off:hover, .chip:disabled:hover { border-color: var(--line); color: var(--muted); }
+.chip .soon { font-size: 11px; }
+label.chip.roll { cursor: pointer; }
+label.chip.roll input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
+label.chip.roll input.num { font-size: 12px; }
+
+/* Plain controls: a select or a number on an underline, like the control row's numbers. */
+.sel { position: relative; display: inline-flex; align-items: center; }
+.sel select {
+  -webkit-appearance: none;
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0 16px 0 0;
+  cursor: pointer;
+}
+.sel::after { content: '▾'; position: absolute; right: 2px; font-size: 11px; color: var(--muted); pointer-events: none; }
+input.num {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+input.num.date { width: 12ch; text-align: left; }
+.sel select:hover, input.num:hover { border-bottom-color: var(--muted); }
+.sel select:focus, input.num:focus { outline: none; border-bottom-color: var(--accent); }
+
+table.legs td { padding: 7px 12px; white-space: nowrap; }
+table.legs .sel + input.num, table.legs input.num + .sel { margin-left: 10px; }
+table.legs .unit { font-size: 12px; color: var(--muted); margin: 0 14px 0 6px; }
+table.legs .cuts { display: inline-flex; gap: 9px; font-size: 12px; }
+table.legs .cuts a { color: var(--muted); }
+table.legs .cuts a:hover { color: var(--ink); text-decoration: none; }
+table.legs .cuts a.current { color: var(--accent); }
+table.legs td.rm { text-align: center; }
+button.remove { font: inherit; font-size: 15px; line-height: 1; color: var(--muted); background: none; border: 0; padding: 0 4px; cursor: pointer; }
+button.remove:hover { color: var(--neg); }
+.na { color: var(--muted); cursor: help; }
+.builder-error { color: var(--neg); margin: -4px 0 14px; }
+.builder-error:empty { display: none; }
+.runtime { margin: 0; text-align: right; }
+.runtime:empty { display: none; }
+
+.kpis { display: flex; gap: 72px; margin: 8px 0 28px; }
+.kpi { display: flex; flex-direction: column; gap: 6px; }
+.kpi .v { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 12px; color: var(--muted); }
+.trade .up { color: var(--pos); }
+.trade .down { color: var(--neg); }
+.chart.equity .plot + .plot { margin-top: -8px; }
+.plot .brush { fill: var(--accent); fill-opacity: 0.08; }
+.plot .tickmark { stroke: var(--ink); stroke-width: 2.5; }
+.plot .tickmark.up { stroke: var(--pos); }
+.plot .tickmark.down { stroke: var(--neg); }
+
+table.r2 :is(td, th):nth-child(2), table.r3 :is(td, th):nth-child(3), table.r4 :is(td, th):nth-child(4),
+table.r5 :is(td, th):nth-child(5), table.r6 :is(td, th):nth-child(6) { text-align: right; font-variant-numeric: tabular-nums; }
+table td .muted { margin-right: 10px; }
+
+/* Data and method: collapsed in one frame, the toggle as the frame's first line. */
+.method-box { border: 1px solid var(--line); border-radius: 2px; }
+.method-box .method-toggle { position: static; display: block; width: 100%; padding: 10px 16px; text-align: left; font-size: 14px; }
+.method-body { border-top: 1px solid var(--line); padding: 4px 20px 20px; }
+.method-body h3:first-child { margin-top: 20px; }
+.method-body > :last-child { margin-bottom: 0; }
+
+/* Strategy pages: the link to the backtest at the right end of the breadcrumb row. */
+.crumbs .crumb-side { float: right; }
+
 /* Narrower desktop windows: grids drop columns. GreekLab is desktop-only (1280px and above). */
 
 @media (max-width: 900px) {

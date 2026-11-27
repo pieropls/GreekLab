@@ -138,6 +138,11 @@ const barrierCurves = (strat, L, xs, shift) => {
 // vertical bands over the whole height (the far side of a barrier), or with axis: 'y'
 // horizontal bands over the whole width (to may be infinite). A marker with fixed:
 // true keeps its anchor (a region's label, at the edge of the plot).
+// Dates and zoom (the Trade page): data.x.ticks and data.x.format set the x tick values
+// and labels; data.ticks = [{id, x, y}] draws a short vertical mark on a curve;
+// data.tip.extra(x) adds rows to the readout; data.x.snap(x) snaps the readout to a data
+// point; opts.onZoom([x0, x1] | null) makes a drag
+// across the plot zoom (a double click resets).
 
 export class Plot {
   constructor(mount, opts = {}) {
@@ -174,6 +179,8 @@ export class Plot {
     this.gSeries = g.append('g').attr('clip-path', `url(#${id}c)`);
     this.gLabels = g.append('g');
     this.gDots = g.append('g');
+    this.gTicks = g.append('g');
+    this.brush = g.append('rect').attr('class', 'brush').style('display', 'none');
 
     this.gHover = g.append('g').style('display', 'none').attr('pointer-events', 'none');
     this.cross = this.gHover.append('line').attr('class', 'crosshair');
@@ -185,6 +192,27 @@ export class Plot {
     this.overlay
       .on('pointermove pointerdown', (e) => this.hover(e))
       .on('pointerleave', () => this.unhover());
+    if (opts.onZoom) {
+      this.overlay.style('cursor', 'crosshair')
+        .on('pointerdown.zoom', (e) => {
+          this.drag = d3.pointer(e, this.g.node())[0];
+          this.overlay.node().setPointerCapture?.(e.pointerId);
+        })
+        .on('pointermove.zoom', (e) => {
+          if (this.drag == null) return;
+          const px = Math.max(0, Math.min(this.iw, d3.pointer(e, this.g.node())[0]));
+          this.brush.style('display', null).attr('x', Math.min(px, this.drag)).attr('y', 0).attr('width', Math.abs(px - this.drag)).attr('height', this.height - this.m.top - this.m.bottom);
+        })
+        .on('pointerup.zoom', (e) => {
+          const a = this.drag;
+          this.drag = null;
+          this.brush.style('display', 'none');
+          if (a == null) return;
+          const b = Math.max(0, Math.min(this.iw, d3.pointer(e, this.g.node())[0]));
+          if (Math.abs(b - a) > 8) opts.onZoom([this.x.invert(Math.min(a, b)), this.x.invert(Math.max(a, b))]);
+        })
+        .on('dblclick.zoom', () => opts.onZoom(null));
+    }
     new ResizeObserver(() => this.resize()).observe(this.box);
   }
 
@@ -240,6 +268,8 @@ export class Plot {
     tr(this.gY).call(yAxis);
     this.gY.select('.domain').remove();
     const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(W < 800 ? 5 : 7);
+    if (d.x.ticks) xAxis.tickValues(d.x.ticks.filter((v) => v >= x.domain()[0] && v <= x.domain()[1]));
+    if (d.x.format) xAxis.tickFormat(d.x.format);
     this.gX.attr('transform', `translate(0,${ih})`);
     tr(this.gX).call(xAxis);
     tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(B)).attr('y2', y(B));
@@ -358,6 +388,13 @@ export class Plot {
     dAll.attr('fill', (p) => p.color);
     tr(dAll).attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y));
 
+    // Short vertical marks on a curve (the Trade page's largest moves).
+    const [tx0, tx1] = x.domain();
+    const marks = this.gTicks.selectAll('line').data((d.ticks || []).filter((q) => q.x >= tx0 && q.x <= tx1), (q) => q.id);
+    marks.exit().remove();
+    marks.enter().append('line').merge(marks).attr('class', (q) => `tickmark${q.cls ? ` ${q.cls}` : ''}`)
+      .attr('x1', (q) => x(q.x)).attr('x2', (q) => x(q.x)).attr('y1', (q) => y(q.y) - 9).attr('y2', (q) => y(q.y) + 9);
+
     this.cross.attr('y1', 0).attr('y2', ih);
     if (this.px != null) this.showAt(this.px, this.py);
   }
@@ -387,7 +424,12 @@ export class Plot {
     this.px = px;
     this.py = py;
     const d = this.data;
-    const xv = this.x.invert(px);
+    let xv = this.x.invert(px);
+    // Daily data: the readout snaps to the nearest day.
+    if (d.x.snap) {
+      xv = d.x.snap(xv);
+      px = this.x(xv);
+    }
     const rows = d.series.filter((s) => !s.noTip).map((s) => ({ s, v: this.valueAt(s, xv) }));
     const drawn = rows.filter((r) => !r.s.tipOnly);
     if (this.o.highlight && drawn.length > 1) {
@@ -409,7 +451,8 @@ export class Plot {
     const order = d.tip.order ? d.tip.order.map((id) => rows.find((r) => r.s.id === id)).filter(Boolean) : rows;
     this.tip.html(
       `<div class="head">${d.tip.head(xv)}</div>` +
-        order.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span class="sw">${swatch(r.s)}</span><span class="lab">${r.s.label}</span><span class="val">${fmtY(r.v)}</span></div>`).join(''),
+        order.map((r) => `<div class="row${r.s.id === this.hi ? ' hi' : ''}"><span class="sw">${swatch(r.s)}</span><span class="lab">${r.s.label}</span><span class="val">${fmtY(r.v)}</span></div>`).join('') +
+        (d.tip.extra ? d.tip.extra(xv) : ''),
     );
     // Fits its content, at most 40% of the plot; 12px right of the cursor, flipped to its
     // left in the right half of the plot, kept inside the plot; 8px below the top of the
