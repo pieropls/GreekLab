@@ -184,28 +184,36 @@ section('6. hedged long straddle on paths at the surface vol: mean P&L over cash
   check('mean within 2 standard errors', Math.abs(m) <= 2 * se, `mean ${m.toFixed(4)}, se ${se.toFixed(4)}`);
 });
 
-section('7. interpolation: JavaScript vol and price equal Python on spx-fixture.json (1e-6)', () => {
+section('7. interpolation: JavaScript vol and price equal Python on each <key>-fixture.json (1e-6)', () => {
   const root = new URL('../_gen/trade/', import.meta.url);
-  const meta = JSON.parse(readFileSync(new URL('spx-meta.json', root), 'utf8'));
-  const buf = readFileSync(new URL('spx-surface.bin', root));
-  const data = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
-  check('surface size matches the meta', buf.byteLength === meta.bytes && data.length === meta.dates.length * meta.record);
-  const s = surfaceFrom(meta, data);
-  const { points } = JSON.parse(readFileSync(new URL('spx-fixture.json', root), 'utf8'));
-  check('1,000 points', points.length === 1000);
-  let nan = 0;
-  for (const p of points) {
-    const v = vol(s, p.day, p.tau, p.m);
-    if (p.vol == null) {
-      nan++;
-      check(`point ${p.day} ${p.tau} ${p.m}: NaN in both`, Number.isNaN(v), String(v));
-      continue;
+  for (const key of ['spx', 'ndx', 'rut']) {
+    let meta;
+    try {
+      meta = JSON.parse(readFileSync(new URL(`${key}-meta.json`, root), 'utf8'));
+    } catch {
+      continue; // not built
     }
-    near(`vol day ${p.day} tau ${p.tau.toFixed(4)} m ${p.m.toFixed(4)}`, v, p.vol, 1e-6);
-    const px = discount(s, p.day, p.tau) * black(p.type, forward(s, p.day, p.tau), p.K, p.tau, v);
-    near(`price day ${p.day} tau ${p.tau.toFixed(4)} m ${p.m.toFixed(4)}`, px, p.price, 1e-6);
+    const buf = readFileSync(new URL(`${key}-surface.bin`, root));
+    const data = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    check(`${key}: surface size matches the meta`, buf.byteLength === meta.bytes && data.length === meta.dates.length * meta.record);
+    const s = surfaceFrom(meta, data);
+    const { points } = JSON.parse(readFileSync(new URL(`${key}-fixture.json`, root), 'utf8'));
+    check(`${key}: 1,000 points`, points.length === 1000);
+    let nan = 0;
+    for (const p of points) {
+      const v = vol(s, p.day, p.tau, p.m);
+      if (p.vol == null) {
+        nan++;
+        check(`${key} point ${p.day} ${p.tau} ${p.m}: NaN in both`, Number.isNaN(v), String(v));
+        continue;
+      }
+      near(`${key} vol day ${p.day} tau ${p.tau.toFixed(4)} m ${p.m.toFixed(4)}`, v, p.vol, 1e-6);
+      const px = discount(s, p.day, p.tau) * black(p.type, forward(s, p.day, p.tau), p.K, p.tau, v);
+      near(`${key} price day ${p.day} tau ${p.tau.toFixed(4)} m ${p.m.toFixed(4)}`, px, p.price, 1e-6);
+    }
+    check(`${key}: the fixture has points inside and outside the surface`, nan > 0 && nan < 1000, String(nan));
+    check(`${key}: q in the meta, one per day`, Array.isArray(meta.q) && meta.q.length === meta.dates.length && meta.q.every(Number.isFinite));
   }
-  check('the fixture has points inside and outside the surface', nan > 0 && nan < 1000, String(nan));
 });
 
 section('8. delta strikes: the solved strike has the target delta within the 5-point rounding', () => {

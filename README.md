@@ -47,7 +47,7 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 `node tests/barrier-mc.mjs` (not in the suite, about a second) checks the 16 barrier cases against a Brownian-bridge Monte Carlo, 300,000 paths, seed 7.
 
-`node tests/backtest.test.mjs` checks the Trade engine on synthetic surfaces and calendars: a call held to expiry, the synthetic forward, lines that pay for the others, the P&L by Greek adding up, the roll rules, a delta-hedged straddle at the surface's vol, delta strikes; cash alone against the T-bill index, the index alone against the total-return index, listed expiries and roll calendars around holidays, the next roll date, ladders, compounding, the five metrics against hand computations; and the JavaScript interpolation against the Python one on `_gen/trade/spx-fixture.json`.
+`node tests/backtest.test.mjs` checks the Trade engine on synthetic surfaces and calendars: a call held to expiry, the synthetic forward, lines that pay for the others, the P&L by Greek adding up, the roll rules, a delta-hedged straddle at the surface's vol, delta strikes; cash alone against the T-bill index, the index alone against the total-return index, listed expiries and roll calendars around holidays, the next roll date, ladders, compounding, the five metrics against hand computations; and the JavaScript interpolation against the Python one on each underlying's `_gen/trade/<key>-fixture.json`.
 
 ## Trade data
 
