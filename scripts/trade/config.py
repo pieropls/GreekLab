@@ -64,15 +64,17 @@ SEED = 7
 PROBE_DAYS = 20
 OI_COST_LIMIT = 2.0                  # dollars, for the open-interest coverage check
 
+# Market episodes shown when inside the data (the same for the three indices)
+EVENTS = [('Aug 2015', '2015-08-17', '2015-09-04'), ('Feb 2018', '2018-01-29', '2018-02-16'),
+          ('Mar 2020', '2020-02-19', '2020-04-09'), ('2022', '2022-01-03', '2022-12-30')]
+
 UNDERLYINGS = {
     'spx': dict(name='S&P 500', label='SPX', parents=['SPX.OPT', 'SPXW.OPT'],
                 prefer_root='SPXW',               # when two roots share an expiry
                 settle={'SPX': 'open', 'SPXW': 'close'},
-                strike_step=5, exercise='european', live=True,
-                events=[('Aug 2015', '2015-08-17', '2015-09-04'), ('Feb 2018', '2018-01-29', '2018-02-16'),
-                        ('Mar 2020', '2020-02-19', '2020-04-09'), ('2022', '2022-01-03', '2022-12-30')]),
+                strike_step=5, exercise='european', live=True, events=EVENTS),
     'ndx': dict(name='Nasdaq-100', label='NDX', parents=['NDX.OPT', 'NDXP.OPT'], prefer_root='NDXP',
                 settle={'NDX': 'open', 'NDXP': 'close'}, strike_step=10, exercise='european', live=False, events=[]),
     'rut': dict(name='Russell 2000', label='RUT', parents=['RUT.OPT', 'RUTW.OPT'], prefer_root='RUTW',
-                settle={'RUT': 'open', 'RUTW': 'close'}, strike_step=5, exercise='european', live=False, events=[]),
+                settle={'RUT': 'open', 'RUTW': 'close'}, strike_step=5, exercise='european', live=True, events=EVENTS),
 }
