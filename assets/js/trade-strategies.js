@@ -194,7 +194,7 @@ export function rulebook(st, u, run = null) {
   opts.forEach((L) => {
     const e = L.expiry;
     const exp = e.days != null ? `${e.days} calendar days after entry (an expiry on a non-trading day settles on the next trading day)`
-      : e.listed === 'nextRoll' ? 'on the next roll date, so it expires when the next one is opened'
+      : e.listed === 'nextRoll' ? 'on the next roll date, when the next one is opened'
       : `on the first ${e.listed === 'monthly' ? 'third Friday of a month' : 'Friday'} at least ${plural(e.minDays ?? 0, 'day')} after entry (the trading day before when that Friday is a holiday)`;
     const k = L.strike.delta != null ? `the strike whose delta is ${num(L.strike.delta)}% that day, solved on the surface` : `${num(L.strike.pct)}% of the index level at entry`;
     rules.push(`${cap(name(L))} (${L.side > 0 ? 'bought' : 'sold'}): it expires ${exp}; its strike is ${k}, rounded to the nearest ${u.strikeStep} points.`);

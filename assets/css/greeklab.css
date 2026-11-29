@@ -698,7 +698,8 @@ button.remove { font: inherit; font-size: 15px; line-height: 1; color: var(--mut
 button.remove:hover { color: var(--neg); }
 .na { color: var(--muted); cursor: help; }
 .builder-error { color: var(--neg); margin: -4px 0 14px; }
-.builder-error:empty { display: none; }
+.builder-error:empty, .builder-info:empty { display: none; }
+.builder-info { margin: -4px 0 14px; }
 .runtime { margin: 0; text-align: right; }
 .runtime:empty { display: none; }
 
@@ -715,7 +716,8 @@ button.remove:hover { color: var(--neg); }
 .plot .tickmark.down { stroke: var(--neg); }
 
 table.r2 :is(td, th):nth-child(2), table.r3 :is(td, th):nth-child(3), table.r4 :is(td, th):nth-child(4),
-table.r5 :is(td, th):nth-child(5), table.r6 :is(td, th):nth-child(6) { text-align: right; font-variant-numeric: tabular-nums; }
+table.r5 :is(td, th):nth-child(5), table.r6 :is(td, th):nth-child(6), table.r7 :is(td, th):nth-child(7),
+table.r8 :is(td, th):nth-child(8), table.r9 :is(td, th):nth-child(9) { text-align: right; font-variant-numeric: tabular-nums; }
 table td .muted { margin-right: 10px; }
 
 /* Data and method: collapsed in one frame, the toggle as the frame's first line. */
@@ -764,6 +766,12 @@ table td .muted { margin-right: 10px; }
 .builder .choice > .bctl { display: inline-flex; gap: 6px; align-items: center; margin-left: 12px; }
 .builder .choice > .bctl .muted { font-size: 12px; }
 .builder .choice p.def { margin: 6px 0 0; }
+.builder .rules-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 24px; }
+.builder .rules-row.off { opacity: 0.45; }
+.builder .rules-row .chip { padding: 5px 9px; }
+.builder .rules-row input.num, .builder .rules-row .sel select { font-size: 12px; }
+.builder .choice:has(.rules-row) p.def { margin-left: 24px; }
+.builder .choice + .choice { margin-top: 14px; }
 .builder .loaded-note:empty { display: none; }
 .builder .loaded-note { margin: 0 0 6px; }
 .views { border-top: 1px solid var(--line); padding-top: 22px; }
@@ -802,7 +810,7 @@ table.months td.none { background: transparent; }
 .map-read { min-height: 1.7em; }
 .fold { margin: 24px 0 0; }
 .fold .method-body { padding-top: 12px; }
-table.log td, table.best td { font-size: 12px; }
+table.log td, table.best td, table.best th { font-size: 12px; }
 table.best td:last-child { text-align: center; padding: 4px; }
 .chip.load { font-size: 11px; padding: 4px 7px; }
 table.smap { table-layout: fixed; font-size: 12px; max-width: 640px; }

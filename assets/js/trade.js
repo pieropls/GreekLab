@@ -31,7 +31,7 @@ const num = (v, dp = 2, why = 'not defined for this run') => (Number.isFinite(v)
 const signCls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 const monthText = (ym) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 const shortDate = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
-const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+const plural = (n, w, ws = `${w}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? w : ws}`;
 const pts = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–');
 const level = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
@@ -69,12 +69,18 @@ function dateTicks([a, b]) {
 const xsOf = (dates) => dates.map(dayNumber);
 const snapper = (xs) => (v) => xs[Math.max(0, Math.min(xs.length - 1, d3.bisector((x) => x).center(xs, v)))];
 const yRange = (series, [a, b]) => d3.extent(series.flatMap((s) => s.points.filter((p) => p[0] >= a && p[0] <= b).map((p) => p[1])));
-// Log-scale ticks: 1, 2, 5 times powers of ten inside the range, at most about six.
+// Log-scale ticks: the sparsest of three ladders (1-2-5, then finer) that puts at least
+// four ticks inside the range.
 function logTicks([lo, hi]) {
-  const out = [];
-  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const k of [1, 2, 5]) out.push(k * 10 ** e);
-  const inside = out.filter((v) => v >= lo && v <= hi);
-  return inside.length > 6 ? inside.filter((v) => String(v)[0] !== '5') : inside;
+  const LADDERS = [[1, 2, 5], [1, 1.5, 2, 3, 5, 7], [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]];
+  let out = [];
+  for (const steps of LADDERS) {
+    out = [];
+    for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const k of steps) out.push(+(k * 10 ** e).toPrecision(6));
+    out = out.filter((v) => v >= lo && v <= hi);
+    if (out.length >= 4) break;
+  }
+  return out;
 }
 const table = (cols, head, rows, cls = '') => el('div', 'table-wrap', `<table class="${cls}"><colgroup>${cols.map((w) => `<col style="width: ${w}%">`).join('')}</colgroup>` +
   `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
@@ -154,7 +160,7 @@ const state = {
   u: LIVE[0].key, period: 'all', from: null, to: null,
   st: clone(SHELF[0].strategy), src: { kind: 'shelf', id: SHELF[0].id }, family: SHELF[0].family,
   nums: { before: 5, every: 21, ladder: 1, fridays: [2, 'last'] },
-  rank: 'sharpe', filter: 'all', log: false, variant: null,
+  rank: 'sharpe', filter: 'all', log: null, variant: null, // log: null = automatic (on beyond five years)
 };
 const data = { tbill: null, surf: {}, meta: {}, val: {}, search: {} };
 let surf = null;
@@ -405,6 +411,18 @@ const ROLLS = [
   { id: 'fridays', label: 'on chosen Fridays', title: 'Close and reopen on the chosen Fridays of each month (the next trading day when one is a holiday)' },
   { id: 'every', label: 'every N trading days', title: 'Close and reopen every N trading days' },
 ];
+// The 'nextRoll' expiry needs a Friday roll: leaving one, those options become monthly,
+// and a muted line says so until the next change.
+function dropNextRoll() {
+  let n = 0;
+  state.st.legs.forEach((L) => {
+    if (L.expiry && L.expiry.listed === 'nextRoll') {
+      L.expiry = { listed: 'monthly', minDays: 20 };
+      n++;
+    }
+  });
+  if (n) BL.info.textContent = `"Next roll date" needs one position rolled on Fridays, so ${n === 1 ? 'that option now expires' : 'those options now expire'} monthly, on the third Friday at least 20 days away.`;
+}
 const rollId = (r) => (r.atExpiry ? 'atExpiry' : r.before != null ? 'before' : r.weekday ? 'weekday' : r.fridays ? 'fridays' : 'every');
 const BL = {};
 
@@ -428,6 +446,7 @@ function builderMount(mount) {
   wrap.appendChild(BL.table);
   BL.error = el('p', 'builder-error');
   BL.error.setAttribute('role', 'alert');
+  BL.info = el('p', 'muted small builder-info');
   BL.add = chip('+ line', false, () => {
     const opts = state.st.legs.filter((L) => L.type !== 'index');
     const lastLeg = opts.at(-1);
@@ -437,7 +456,7 @@ function builderMount(mount) {
   BL.add.title = 'Add a line: a copy of the last option line, to change';
   const add = el('div', 'brow add');
   add.append(BL.add, el('span', 'muted small', 'at most 4 options and the index'));
-  b1.append(BL.note, wrap, BL.error, add);
+  b1.append(BL.note, wrap, BL.error, BL.info, add);
 
   // 2. When you trade
   const b2 = block('When you trade', null);
@@ -449,13 +468,14 @@ function builderMount(mount) {
     lab.title = def;
     radio.addEventListener('change', () => {
       state.st.schedule = id === 'ladder' ? { mode: 'ladder', every: state.nums.ladder } : { mode: 'single', roll: { atExpiry: true } };
-      if (id === 'ladder') state.st.legs.forEach((L) => { if (L.expiry && L.expiry.listed === 'nextRoll') L.expiry = { listed: 'monthly', minDays: 20 }; });
-      edited();
+      dropNextRoll();
+      edited(true, true);
     });
     const ctl = el('span', 'bctl');
-    r.append(lab, ctl, el('p', 'def', def));
+    const rules = el('div', 'rules-row');
+    r.append(lab, ctl, ...(id === 'single' ? [rules] : []), el('p', 'def', def));
     b2.appendChild(r);
-    return { lab, radio, ctl };
+    return { lab, radio, ctl, rules };
   };
   BL.single = choice('single', 'One position, re-struck', DEF.single);
   BL.ladder = choice('ladder', 'A ladder of slices', DEF.ladder);
@@ -507,38 +527,45 @@ function syncBuilder() {
   BL.ladder.radio.checked = ladder;
   BL.single.lab.classList.toggle('on', !ladder);
   BL.ladder.lab.classList.toggle('on', ladder);
-  // Roll rule of the single position.
+  // Roll rules of the single position: five chips, numbers inline.
   const r = ladder ? null : sc.roll;
-  BL.single.ctl.replaceChildren();
-  if (!ladder) {
-    const id = rollId(r);
-    const setRoll = (roll) => {
-      state.st.schedule = { mode: 'single', roll };
-      edited();
-    };
-    const kind = select(ROLLS.map((x) => ({ value: x.id, label: x.label })), id, 'When the position is closed and a new one opened', (v) => {
-      const roll = v === 'atExpiry' ? { atExpiry: true } : v === 'before' ? { before: state.nums.before } : v === 'weekday' ? { weekday: 'fri' } : v === 'fridays' ? { fridays: [...state.nums.fridays] } : { every: state.nums.every };
-      if (v !== 'weekday' && v !== 'fridays') state.st.legs.forEach((L) => { if (L.expiry && L.expiry.listed === 'nextRoll') L.expiry = { listed: 'monthly', minDays: 20 }; });
-      setRoll(roll);
-    }, 21);
-    if (id === 'before') BL.single.ctl.append(numberInput(r.before, 'Calendar days left on the first option when the position is rolled', (v) => { state.nums.before = v; state.st.schedule.roll = { before: v }; edited(false); }, { width: 2, min: 1, max: 365 }), kind);
-    else if (id === 'every') BL.single.ctl.append(el('span', 'muted', 'every'), numberInput(r.every, 'Trading days between two rolls', (v) => { state.nums.every = v; state.st.schedule.roll = { every: v }; edited(false); }, { width: 3, min: 1, max: 500 }), el('span', 'muted', 'trading days'), kind);
-    else if (id === 'fridays') {
+  const id = ladder ? null : rollId(r);
+  const setRoll = (roll) => {
+    state.st.schedule = { mode: 'single', roll };
+    if (!roll.fridays && !roll.weekday) dropNextRoll();
+    edited(true, true);
+  };
+  const ruleOf = (k) => (k === 'atExpiry' ? { atExpiry: true } : k === 'before' ? { before: state.nums.before } : k === 'weekday' ? { weekday: 'fri' } : k === 'fridays' ? { fridays: [...state.nums.fridays] } : { every: state.nums.every });
+  BL.single.rules.replaceChildren(...ROLLS.map((x) => {
+    const lab = el('label', `chip roll${x.id === id ? ' on' : ''}`);
+    lab.title = x.title;
+    const radio = Object.assign(el('input'), { type: 'radio', name: 'rule', value: x.id, checked: x.id === id });
+    radio.addEventListener('change', () => setRoll(ruleOf(x.id)));
+    lab.appendChild(radio);
+    const num = (v, title, key, max) => numberInput(v, title, (n) => {
+      state.nums[key] = n;
+      if (state.st.schedule.mode === 'single' && rollId(state.st.schedule.roll) === key) {
+        state.st.schedule.roll = { [key]: n };
+        edited(false);
+      }
+    }, { width: 2, min: 1, max });
+    if (x.id === 'before') lab.append(num(state.nums.before, 'Calendar days left on the first option when the position is rolled', 'before', 365), document.createTextNode(' days before expiry'));
+    else if (x.id === 'every') lab.append(document.createTextNode('every '), num(state.nums.every, 'Trading days between two rolls', 'every', 500), document.createTextNode(' trading days'));
+    else if (x.id === 'fridays') {
       const ORD = [{ value: '1', label: '1st' }, { value: '2', label: '2nd' }, { value: '3', label: '3rd' }, { value: '4', label: '4th' }, { value: 'last', label: 'last' }];
-      const f = r.fridays;
-      const val = (x) => (x === 'last' ? 'last' : String(x));
-      const read = (x) => (x === 'last' ? 'last' : +x);
-      const pick = (k) => select(k ? [{ value: '', label: '—' }, ...ORD] : ORD, f[k] != null ? val(f[k]) : '', k ? 'A second Friday of the month, or none' : 'A Friday of the month', (v) => {
+      const f = state.nums.fridays;
+      const pick = (k) => select(k ? [{ value: '', label: '—' }, ...ORD] : ORD, f[k] != null ? String(f[k]) : '', k ? 'A second Friday of the month, or none' : 'A Friday of the month', (v) => {
         const nf = [...f];
         if (v === '') nf.splice(k, 1);
-        else nf[k] = read(v);
-        const uniq = [...new Set(nf.filter((x) => x != null))];
-        state.nums.fridays = uniq;
-        setRoll({ fridays: uniq.length ? uniq : [2] });
-      }, 5.5);
-      BL.single.ctl.append(kind, el('span', 'muted', 'the'), pick(0), el('span', 'muted', 'and'), pick(1), el('span', 'muted', 'Friday'));
-    } else BL.single.ctl.append(kind);
-  }
+        else nf[k] = v === 'last' ? 'last' : +v;
+        state.nums.fridays = [...new Set(nf.filter((z) => z != null))];
+        setRoll({ fridays: state.nums.fridays.length ? [...state.nums.fridays] : [2] });
+      }, 6.5);
+      lab.append(document.createTextNode('on the '), pick(0), document.createTextNode(' and '), pick(1), document.createTextNode(' Friday'));
+    } else lab.append(document.createTextNode(x.label));
+    return lab;
+  }));
+  BL.single.rules.classList.toggle('off', ladder);
   BL.ladder.ctl.replaceChildren();
   if (ladder) BL.ladder.ctl.append(el('span', 'muted', 'a new slice every'), numberInput(sc.every, 'Trading days between two slices', (v) => { state.nums.ladder = v; state.st.schedule.every = v; edited(false); }, { width: 2, min: 1, max: 250 }), el('span', 'muted', 'trading days'));
   BL.notional.value = st.notional;
@@ -562,7 +589,7 @@ function legsTable() {
     const types = [{ value: 'call', label: 'call' }, { value: 'put', label: 'put' }, { value: 'index', label: 'the index' }]
       .filter((t) => t.value === L.type || (t.value === 'index' ? !hasIndex : L.type !== 'index' || opts < 4));
     td().appendChild(select(types, L.type, 'A call, a put, or the index itself (for buy-writes and collars)', (v) => {
-      if (v === 'index') legs[i] = { side: L.side, type: 'index', qty: L.qty === 'pays' ? 1 : L.qty };
+      if (v === 'index') legs[i] = { side: 1, type: 'index', qty: L.qty === 'pays' ? 1 : L.qty };
       else if (L.type === 'index') legs[i] = { side: L.side, type: v, expiry: { listed: 'monthly', minDays: 20 }, strike: { pct: 100 }, qty: L.qty };
       else L.type = v;
       edited();
@@ -579,7 +606,7 @@ function legsTable() {
       const ks = select(kinds, kind, 'Days after entry; a listed expiry (monthly: the third Friday; Friday: the weekly); or the next roll date of a Friday roll', (v) => {
         L.expiry = v === 'days' ? { days: 30 } : v === 'nextRoll' ? { listed: 'nextRoll' } : { listed: v, minDays: v === 'monthly' ? 20 : 5 };
         edited();
-      }, kind === 'nextRoll' ? 15 : 9.5);
+      }, kind === 'nextRoll' ? 17 : 9.5);
       if (kind === 'days') cell.append(numberInput(e.days, 'Calendar days from entry to expiry, 7 to 730', (v) => { L.expiry.days = v; edited(false); }, { width: 3, min: 7, max: 730 }), ks);
       else if (kind === 'nextRoll') cell.append(ks);
       else cell.append(ks, el('span', 'muted', ', ≥'), numberInput(e.minDays ?? 0, `The first ${kind === 'monthly' ? 'third Friday' : 'Friday'} at least this many days after entry`, (v) => { L.expiry.minDays = v; edited(false); }, { width: 2, min: 0, max: 365 }), el('span', 'unit', 'days'));
@@ -602,7 +629,7 @@ function legsTable() {
       L.qty = k === 'pays' ? 'pays' : 1;
       edited();
     }, pays ? 21 : 8.5));
-    if (!pays) qc.appendChild(numberInput(L.qty, L.type === 'index' ? 'Units of the index per unit of notional' : 'Options per unit of index notional: 1 is one option for each unit of the index the notional covers', (x) => { L.qty = x; edited(false); }, { width: 3, min: 0.01, max: 100, integer: false }));
+    if (!pays) qc.appendChild(numberInput(L.qty, L.type === 'index' ? 'Units of the index per unit of notional' : 'Options per unit of index notional: 1 is one option for each unit of the index the notional covers', (x) => { L.qty = x; edited(false); }, { width: 3, min: 0.01, max: 10, integer: false }));
     const rc = td();
     rc.className = 'rm';
     if (legs.length > 1) {
@@ -636,7 +663,8 @@ function renderViews(bt) {
   BL.rules.innerHTML = rulebook(st, underlying(), bt ? bt.main : null).map((r) => `<li>${r}</li>`).join('');
   const res = bt.main;
   const nRef = res.refused.length;
-  BL.refused.innerHTML = nRef ? `${plural(nRef, 'entry')} of ${(res.entries.length + nRef).toLocaleString('en-US')} could not be made (first on ${fmtDate(res.refused[0].date)}: ${res.refused[0].error.replace(/^The /, 'the ').replace(/\.$/, '')}); the strategy kept that share in cash.` : '';
+  const why = nRef ? res.refused[0].error.replace(/ on \d{1,2} [A-Z][a-z]{2} \d{4}/, '').replace(/\.$/, '').replace(/^The /, 'the ') : '';
+  BL.refused.innerHTML = nRef ? `${plural(nRef, 'entry', 'entries')} of ${(res.entries.length + nRef).toLocaleString('en-US')} could not be made, ${nRef === 1 ? 'on' : 'the first on'} ${fmtDate(res.refused[0].date)} (${why}). ${res.ladder ? `${nRef === 1 ? 'That slice' : 'Those slices'} stayed in cash.` : `On ${nRef === 1 ? 'that day' : 'those days'} the strategy stayed in cash until the next entry.`}` : '';
   timeline(res);
 }
 
@@ -732,9 +760,8 @@ function factsheetMount(mount) {
   mount.appendChild(F.kpis);
   F.shown = { strategy: true, index: true, cash: true };
   const ctl = legend(Object.values(VALUE).map((v) => ({ ...v, title: v.id === 'strategy' ? 'The strategy\'s value, 100 at the start' : v.id === 'index' ? 'The index with its dividends reinvested, 100 at the start' : 'Cash in 3-month T-bills, 100 at the start' })), F.shown, () => drawValue());
-  F.log = chip('log scale', state.log, () => {
-    state.log = !state.log;
-    setOn(F.log, state.log);
+  F.log = chip('log scale', false, () => {
+    state.log = !logOn();
     drawValue();
   });
   F.log.title = 'Equal distances for equal percentage changes: compare growth over a long period';
@@ -762,6 +789,9 @@ function factsheetMount(mount) {
   mount.appendChild(foldBox('Trade log', F.logBody, () => renderLog()));
   F.zoom = null;
 }
+// The value chart's scale: the user's choice, or log beyond five years (growth over a long
+// period reads better on equal percentage steps).
+const logOn = () => state.log ?? (last && last.sheet.years > 5);
 function zoom(z) {
   F.zoom = z;
   F.reset.hidden = !z;
@@ -781,7 +811,8 @@ function drawValue() {
   const t = dateTicks(dom);
   let range = series.length ? yRange(series, dom) : [99, 101];
   if (range[0] == null) range = [99, 101];
-  const log = state.log;
+  const log = logOn();
+  setOn(F.log, log);
   const y = log
     ? { domain: [Math.min(range[0], 100) / 1.03, Math.max(range[1], 100) * 1.03], log: true, ticks: logTicks([Math.min(range[0], 100) / 1.03, Math.max(range[1], 100) * 1.03]), format: (v) => String(v), label: 'value (100 = start, log scale)' }
     : { domain: range, label: 'value (100 = start)' };
@@ -878,7 +909,7 @@ function renderLog() {
       pct(Math.abs(t.notional)), pts(t.price), t.type === 'index' ? na('The index trades at no cost here') : t.what === 'settle' ? '0.00' : pts(t.cost)];
   });
   F.logBody.replaceChildren(el('p', 'muted small', `Every trade of ${logYear}: ${res.ladder ? 'slice' : 'position'} number, notional in % of the strategy's value that day, price and half-spread cost per option in index points.`), chips,
-    table([12, 7, 10, 16, 9, 13, 10, 11, 12], ['Date', res.ladder ? 'Slice' : 'Position', 'Trade', 'Option', 'Strike', 'Expiry', 'Notional', 'Price', 'Cost'], rows, 'log r2 r5 r7 r8 r9'));
+    table([12, 10, 9, 15, 8, 13, 10, 11, 12], ['Date', res.ladder ? 'Slice' : 'Position', 'Trade', 'Option', 'Strike', 'Expiry', 'Notional', 'Price', 'Cost'], rows, 'log r2 r5 r7 r8 r9'));
 }
 
 // ---------------------------------------------------------------------------
@@ -946,8 +977,8 @@ function renderWhy() {
   const sh = last.sheet;
   const parts = PARTS.map((p) => ({ ...p, v: sh.parts[p.id] }));
   const main = parts.filter((p) => ['delta', 'gamma', 'vega', 'theta'].includes(p.id)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
-  const did = (p) => `${p.label} ${p.v >= 0 ? 'made' : 'lost'} ${pct(Math.abs(p.v))} of the value`;
-  q1('[data-live="why"]').innerHTML = `The two largest parts: ${did(main[0])}, ${did(main[1])}.`;
+  const did = (p) => `${p.label} ${p.v >= 0 ? 'made' : 'lost'} ${pct(Math.abs(p.v / sh.years))}`;
+  q1('[data-live="why"]').innerHTML = `The two largest parts, a year: ${did(main[0])} of the value, ${did(main[1])}.`;
   drawGreeks();
   const total = parts.reduce((v, p) => v + p.v, 0);
   W4.table.replaceChildren(table([16, 14, 14, 56], ['Part', 'Summed', 'A year', 'What it is'], [
@@ -957,9 +988,10 @@ function renderWhy() {
   const ir = (last.ivrv = impliedRealised(surf, last.main.i0, last.main.i1));
   const gap = 100 * (ir.iv0 - ir.rv0);
   W4.ivText.innerHTML = !ir.days ? 'The period is too short to compare: the 30 days after it are not in the data.'
-    : (gap >= 0
-      ? `On average, 30-day options were priced at ${pct(100 * ir.iv0)} volatility and the index then moved at ${pct(100 * ir.rv0)}: option sellers were paid ${num(gap, 1)} points for the risk, and buyers paid it.`
-      : `On average, 30-day options were priced at ${pct(100 * ir.iv0)} volatility and the index then moved at ${pct(100 * ir.rv0)}: in this period buyers were paid ${num(-gap, 1)} points, and sellers paid it.`) +
+    : `On average, 30-day options were priced at ${pct(100 * ir.iv0)} volatility and the index then moved at ${pct(100 * ir.rv0)}: ` +
+      (Math.abs(gap) < 0.1 ? 'in this period options were priced at almost exactly the moves that followed, so neither side was paid for the risk.'
+        : gap > 0 ? `option sellers were paid ${num(gap, 1)} points for the risk, and buyers paid it.`
+        : `in this period the index moved more than priced: buyers gained ${num(-gap, 1)} points, and sellers paid them.`) +
       ' Options usually cost more than the moves they insure, which is why selling them tends to earn and buying them tends to lose, until a crash makes the index move more than anyone priced.';
   drawIV();
 }
@@ -1145,12 +1177,12 @@ function renderBest() {
   const rankName = RANKS.find((r) => r.id === state.rank).label;
   const w = rows[0];
   head.innerHTML = `From ${monthText(S.months[ks[0]])} to ${monthText(S.months[ks.at(-1)])}, the best of ${total.toLocaleString('en-US')} strategies by ${rankName} is <em>${w.x.name}</em>: ${pctS(100 * w.m.annual)} a year, Sharpe ratio ${num(w.m.sharpe)}, max drawdown ${pctS(100 * w.m.maxDrawdown)}.` +
-    (excluded ? ` ${plural(excluded, 'strategy')} could not run on every month of the period (a strike outside the data on some entry) and ${excluded === 1 ? 'is' : 'are'} left out.` : '') +
+    (excluded ? ` ${plural(excluded, 'strategy', 'strategies')} could not run on every month of the period (a strike outside the data on some entry) and ${excluded === 1 ? 'is' : 'are'} left out.` : '') +
     ' The ranking uses month-end values, so its numbers differ a little from the factsheet\'s daily ones.';
   const top = rows.slice(0, 10);
   const loadBtn = (x) => `<button type="button" class="chip load" data-id="${x.id}" title="Load it into 02 and rerun everything">Load</button>`;
   const cur = (x) => same(x.strategy, state.st);
-  const tbl = table([4, 27, 9, 10, 8, 9, 7, 9, 9, 8], ['', 'Strategy', 'Annual return', 'Volatility', 'Sharpe', 'Max drawdown', 'Beta', '<span title="Annual return over the 12 months after the period">After: return</span>', '<span title="Sharpe ratio over the 12 months after the period">After: Sharpe</span>', ''],
+  const tbl = table([5, 25, 9, 11, 8, 9, 7, 9, 9, 8], ['', 'Strategy', 'Annual return', 'Volatility', 'Sharpe', 'Max drawdown', 'Beta', '<span title="Annual return over the 12 months after the period">After: return</span>', '<span title="Sharpe ratio over the 12 months after the period">After: Sharpe</span>', ''],
     top.map((r, i) => [String(i + 1), `${r.x.name}${cur(r.x) ? ' <span class="tag live">loaded</span>' : ''}`, pctS(100 * r.m.annual), pct(100 * r.m.vol), num(r.m.sharpe), pctS(100 * r.m.maxDrawdown), num(r.m.beta),
       r.after ? pctS(100 * r.after.annual) : na('the data ends before the twelve months after the period'), r.after ? num(r.after.sharpe) : na('the data ends before the twelve months after the period'), loadBtn(r.x)]), 'best r3 r4 r5 r6 r7 r8 r9');
   B7.table.replaceChildren(tbl);
@@ -1229,12 +1261,22 @@ function renderMethod() {
       : '<li><em>Cash</em>: the T-bill file could not be loaded, so cash earns the short rate implied by put-call parity on the surface.</li>') +
     '<li><em>Dividends</em>: implied from the option forwards and discount factors of each day; no dividend data is used.</li>';
   q1('[data-live="grid"]').textContent = `${meta.tenors.length} tenors from ${meta.tenors[0]} to ${meta.tenors.at(-1)} days, ${meta.moneyness.length} strikes from ${pct(100 * meta.moneyness[0], 0)} to ${pct(100 * meta.moneyness.at(-1), 0)} of the forward, every day; the forward and discount curves on the same tenors`;
+  valKey = state.u;
   validationTable();
 }
-let valMetric = 0;
-function validationTable() {
+let valMetric = 0, valKey = null;
+// The validation table of each live underlying (chips), by expiry and moneyness bucket.
+async function validationTable() {
   const mount = q1('[data-mount="validation"]');
-  const val = data.val[state.u];
+  if (!LIVE.some((x) => x.key === valKey)) valKey = state.u;
+  if (!data.val[valKey]) data.val[valKey] = await fetch(`${GEN}${valKey}-validation.json`).then((r) => r.json());
+  const val = data.val[valKey];
+  const uChips = el('div', 'ctl-chips');
+  if (LIVE.length > 1) for (const x of LIVE) {
+    const b = chip(x.label, x.key === valKey, () => { valKey = x.key; validationTable(); });
+    b.title = `The validation of the ${x.label} surface`;
+    uChips.appendChild(b);
+  }
   const METRIC = [
     ['vol_err', 'error in vol points', 'Median |surface vol - quote implied vol|, in vol points, out-of-the-money quotes', (c) => num(c.vol_err, 2, 'no out-of-the-money quote in this bucket')],
     ['px_err', 'error in % of mid', 'Median |model price - mid| / mid, in %', (c) => pct(c.px_err, 1, 'no quote in this bucket')],
@@ -1251,7 +1293,7 @@ function validationTable() {
     const c = val.cells.find((x) => x.tenor === t && x.moneyness === m);
     return c && c.quotes ? f(c) : na('no quote in this bucket');
   })]);
-  mount.replaceChildren(el('p', 'muted small', `${underlying().label}: ${val.days.length} days, ${val.all.quotes.toLocaleString('en-US')} quotes.`), chips,
+  mount.replaceChildren(uChips, el('p', 'muted small', `${UNDERLYINGS.find((x) => x.key === valKey).label}: ${val.days.length} random days, ${val.all.quotes.toLocaleString('en-US')} quotes; near the money (80% to 120%, 7 days to 1 year) the median error is ${num(val.core.vol_err)} vol points.`), chips,
     table([20, 16, 16, 16, 16, 16], ['Expiry', ...val.moneyness_buckets.map((m) => `K/F ${m}`)], rows, 'validation r2 r3 r4 r5 r6'));
 }
 
@@ -1261,7 +1303,8 @@ function validationTable() {
 let timer = null;
 // A change of structure (rebuild the controls) or of a number (keep them, so the field
 // being typed in keeps its focus).
-function edited(structure = true) {
+function edited(structure = true, keepInfo = false) {
+  if (!keepInfo) BL.info.textContent = '';
   if (structure) syncBuilder();
   else {
     markShelf();
@@ -1343,7 +1386,7 @@ async function load() {
       whenMount(q1('[data-mount="when"]'));
       hedgingMount(q1('[data-mount="hedging"]'));
       bestMount(q1('[data-mount="best"]'));
-      const toggle = q1('.method-toggle');
+      const toggle = q1('#method .method-toggle');
       const body = q1('#method-body');
       toggle.addEventListener('click', () => {
         body.hidden = !body.hidden;
