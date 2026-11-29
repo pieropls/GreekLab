@@ -1,23 +1,37 @@
 // Backtest engine of the Trade page: pure functions, no DOM.
 //
 // The surface (scripts/trade/build_surface.py): one record per trading day, S, r, ln(F/S)
-// and ln D on the tenor grid, implied vol and half-spread (in vol) on tenor x K/F. Every
-// option is priced from it with Black's formula on the forward.
+// and ln D on the tenor grid, implied vol and half-spread (in vol) on tenor x K/F; the meta
+// carries q, the implied dividend yield. Every option is priced from it with Black's formula
+// on the forward. Cash earns the 3-month T-bill (_gen/trade/tbill.json, attached by withCash).
 //
-// A strategy is data: {legs: [{side, type, tenor, strike, qty}], roll, hedge, start, end}.
-//   side +1 buys, -1 sells; type 'call' | 'put' | 'index'; tenor in calendar days;
-//   strike {pct} (% of spot) or {delta} (1 to 99: call delta, or absolute put delta);
-//   qty a number (qty 1 holds 100/S units: positions are per 100 of notional) or 'finance'
-//   (sized on each entry so that the net premium at mid is zero);
-//   roll {atExpiry: true} | {every: N} (trading days) | {before: N} (calendar days left);
-//   hedge: daily delta hedge with the index.
-// Equity is 100 plus the cumulative P&L (additive, on a fixed notional of 100).
+// A strategy is data (the shelf and the search grid are in trade-strategies.js):
+//   { underlying, legs, schedule, notional, hedge, start, end }
+//   leg: { side: +1 buys | -1 sells, type: 'call' | 'put' | 'index', expiry, strike, qty }
+//     expiry { days: N } (N calendar days after entry) | { listed: 'monthly', minDays } (the
+//       first third Friday at least minDays away) | { listed: 'weekly', minDays } (the first
+//       Friday) | { listed: 'nextRoll' } (the next date of the roll calendar); a listed Friday
+//       that is a holiday becomes the trading day before
+//     strike { pct } (% of spot) | { delta } (1 to 99), rounded to the strike step
+//     qty: options per unit of index notional, or 'pays' (sized at each entry so that the
+//       option premiums net to zero at mid)
+//   schedule { mode: 'single', roll } (one position, re-struck by the roll rule:
+//       { atExpiry } | { before: N } calendar days | { every: N } trading days |
+//       { fridays: [1..4 | 'last'] } | { weekday: 'fri' }; a holiday moves to the next day)
+//     | { mode: 'ladder', every: N } (a new slice every N trading days, held to expiry)
+//   notional: % of the strategy's value exposed to the index (100: fully collateralised)
+//   hedge: daily delta hedge with the index
+// Accounting like an index: NAV starts at 100; positions are sized on notional % x NAV at
+// entry (returns compound); premiums, costs and the index go through cash, which earns the
+// T-bill; the index (leg and hedge) earns its implied dividend, reinvested.
 
 import { normCdf, normPdf } from './bs.js';
 
 export const DAYS_PER_YEAR = 365;
+const YEAR_DAYS = 365.25; // calendar years, for annual returns
 const TRADING_DAYS = 252;
 const DAY_MS = 86400000;
+export const PARTS = ['delta', 'gamma', 'vega', 'theta', 'costs', 'residual'];
 
 // ---------------------------------------------------------------------------
 // The surface
@@ -44,11 +58,28 @@ export function surfaceFrom(meta, data) {
   return makeSurface({ meta, S: take('S'), r: take('r'), lnFS: take('lnFS'), lnD: take('lnD'), iv: take('iv'), hs: take('hs') });
 }
 
-export function makeSurface({ meta, S, r, lnFS, lnD, iv, hs }) {
+// y: the cash yield of each day (the parity rate r until withCash attaches the T-bill);
+// q: the implied dividend yield (meta.q, or 0).
+export function makeSurface({ meta, S, r, lnFS, lnD, iv, hs, y = null, q = null }) {
   const T = Float64Array.from(meta.tenors, (d) => d / DAYS_PER_YEAR);
   const K = Float64Array.from(meta.moneyness, Math.log);
-  const day = meta.dates.map((d) => Math.round(Date.parse(`${d}T00:00:00Z`) / DAY_MS));
-  return { meta, dates: meta.dates, n: meta.dates.length, T, K, NT: T.length, NM: K.length, day, S, r, lnFS, lnD, iv, hs };
+  const day = meta.dates.map(dayNumber);
+  const n = meta.dates.length;
+  const qq = q || (meta.q && meta.q.length === n ? Float64Array.from(meta.q) : new Float64Array(n));
+  return { meta, dates: meta.dates, n, T, K, NT: T.length, NM: K.length, day, S, r, lnFS, lnD, iv, hs, y: y || Float64Array.from(r), q: qq, cash: y ? 'given' : 'parity' };
+}
+
+// The T-bill yield of each trading day (the last FRED date on or before it); without the
+// file, the parity rate of the surface stays, and s.cash says so.
+export function withCash(s, tbill) {
+  if (!tbill || !tbill.dates || !tbill.dates.length) return Object.assign(s, { y: Float64Array.from(s.r), cash: 'parity' });
+  const y = new Float64Array(s.n);
+  let k = 0;
+  for (let i = 0; i < s.n; i++) {
+    while (k + 1 < tbill.dates.length && tbill.dates[k + 1] <= s.dates[i]) k++;
+    y[i] = tbill.yield[k];
+  }
+  return Object.assign(s, { y, cash: 'tbill' });
 }
 
 export async function loadSurface(base, key) {
@@ -194,16 +225,85 @@ export function option(s, i, type, K, tau, sigma = markVol(s, i, tau, K / forwar
 }
 
 // ---------------------------------------------------------------------------
-// Strikes, labels, dates
+// Dates and the calendar. Day numbers count days since 1970-01-01 (a Thursday).
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function fmtDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
-const isoOf = (dayNumber) => new Date(dayNumber * DAY_MS).toISOString().slice(0, 10);
+export const dayNumber = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
+export const isoOf = (d) => new Date(d * DAY_MS).toISOString().slice(0, 10);
+const weekdayOf = (d) => (d + 3) % 7; // Monday 0 ... Friday 4
+const FRIDAY = 4;
+
+// Trading days: the surface's dates inside its range; beyond it, every weekday. No trade
+// opens on the last day of a run (its options would only pay the spread).
+export function calendar(s) {
+  const set = new Set(s.day);
+  const first = s.day[0], last = s.day[s.n - 1];
+  return (d) => (d >= first && d <= last ? set.has(d) : weekdayOf(d) < 5);
+}
+const back = (isT, d) => { while (!isT(d)) d--; return d; };
+const ahead = (isT, d) => { while (!isT(d)) d++; return d; };
+
+// The Fridays of the month of day d, as day numbers.
+function fridaysOf(y, m) {
+  const first = dayNumber(`${y}-${String(m).padStart(2, '0')}-01`);
+  const out = [];
+  for (let f = first + ((FRIDAY - weekdayOf(first) + 7) % 7); isoOf(f).slice(5, 7) === String(m).padStart(2, '0'); f += 7) out.push(f);
+  return out;
+}
+const ymOf = (d) => isoOf(d).slice(0, 7).split('-').map(Number);
+
+// The expiry of a listed contract entered on day e: the first third Friday (monthly) or
+// Friday (weekly) at least minDays later; a Friday holiday becomes the trading day before.
+export function listedExpiry(isT, e, kind, minDays = 0) {
+  if (kind === 'monthly') {
+    let [y, m] = ymOf(e);
+    for (let k = 0; k < 60; k++) {
+      const x = back(isT, fridaysOf(y, m)[2]);
+      if (x > e && x - e >= minDays) return x;
+      if (++m > 12) [y, m] = [y + 1, 1];
+    }
+  }
+  for (let f = e + ((FRIDAY - weekdayOf(e) + 7) % 7); ; f += 7) {
+    const x = back(isT, f);
+    if (x > e && x - e >= minDays) return x;
+  }
+}
+
+// The roll calendar of a single position, as sorted trading days from day a to day b:
+// { fridays: [1..4 | 'last'] } or { weekday: 'fri' }; a holiday moves to the next trading day.
+export function rollDates(isT, a, b, roll) {
+  const out = new Set();
+  let [y, m] = ymOf(a);
+  for (;;) {
+    const fr = fridaysOf(y, m);
+    if (fr[0] > b) break;
+    const picks = roll.weekday ? fr : roll.fridays.map((n) => (n === 'last' ? fr.at(-1) : fr[n - 1])).filter((x) => x != null);
+    for (const f of picks) {
+      const x = ahead(isT, f);
+      if (x >= a && x <= b) out.add(x);
+    }
+    if (++m > 12) [y, m] = [y + 1, 1];
+  }
+  return [...out].sort((p, q) => p - q);
+}
+
+const calendarRoll = (roll) => !!roll && (Array.isArray(roll.fridays) || roll.weekday === 'fri');
+
+// ---------------------------------------------------------------------------
+// Strikes and labels
+
 const pctText = (x) => `${+(100 * x).toFixed(0)}%`;
-export const legName = (L) => (L.type === 'index' ? 'index' : `${L.tenor}-day ${L.type}`);
+export function expiryName(e) {
+  if (e.days != null) return `${e.days}-day`;
+  if (e.listed === 'monthly') return 'monthly';
+  if (e.listed === 'weekly') return 'Friday';
+  return 'next-roll';
+}
+export const legName = (L) => (L.type === 'index' ? 'index' : `${expiryName(L.expiry)} ${L.type}`);
 export const strikeText = (L) => (L.strike.delta != null ? `delta ${L.strike.delta}` : `${+L.strike.pct.toFixed(2)}% of spot`);
 
 // The finite range of moneyness of the surface at tau on day i, as [lo, hi] in K/F.
@@ -219,21 +319,21 @@ function finiteRange(s, i, tau) {
   return lo == null ? null : [lo, hi];
 }
 
-// The strike of a leg entered on day i, rounded to the strike step; or {error}.
-export function strikeOf(s, i, L, step) {
-  const tau = L.tenor / DAYS_PER_YEAR;
+// The strike of a leg entered on day i with time to expiry tau, rounded to the strike
+// step; or {error}, one plain sentence.
+export function strikeOf(s, i, L, tau, step) {
   const S = s.S[i];
   const F = forward(s, i, tau);
   const round = (K) => Math.max(step, Math.round(K / step) * step);
   const date = fmtDate(s.dates[i]);
   const range = finiteRange(s, i, tau);
   const what = `The ${legName(L)} at ${strikeText(L)}`;
-  if (!range) return { error: `${what} has no quotes at its tenor on ${date}: the surface is empty there.` };
+  if (!range) return { error: `${what} has no quotes at its expiry on ${date}: the surface is empty there.` };
   if (L.strike.pct != null) {
     const K = round((L.strike.pct / 100) * S);
     if (Number.isFinite(vol(s, i, tau, K / F))) return { K };
     const side = K / F < range[0] ? `below ${pctText((range[0] * F) / S)}` : `above ${pctText((range[1] * F) / S)}`;
-    return { error: `${what} is outside the data on ${date}: the surface has no strike ${side} of spot at that tenor.` };
+    return { error: `${what} is outside the data on ${date}: the surface has no strike ${side} of spot at that expiry.` };
   }
   // Delta: bisection in log-moneyness inside the surface's range (delta is monotone in K).
   const target = L.strike.delta / 100;
@@ -244,7 +344,7 @@ export function strikeOf(s, i, L, step) {
   // A call's delta falls with the strike, a put's rises.
   if (call ? target > da : target < da) return { error: `${what} needs a strike below ${pctText((range[0] * F) / S)} of spot on ${date}, outside the data.` };
   if (call ? target < db : target > db) return { error: `${what} needs a strike above ${pctText((range[1] * F) / S)} of spot on ${date}, outside the data.` };
-  for (let it = 0; it < 80; it++) {
+  for (let it = 0; it < 50; it++) {
     const c = 0.5 * (a + b);
     const above = deltaAt(Math.exp(c)) > target;
     if (above === call) a = c;
@@ -256,29 +356,45 @@ export function strikeOf(s, i, L, step) {
 }
 
 // ---------------------------------------------------------------------------
-// The run
+// Validation: one plain sentence, or null
+
+const minDaysOf = (L) => (L.expiry.days != null ? L.expiry.days : L.expiry.minDays ?? 0);
 
 export function validate(strategy) {
   const legs = strategy.legs || [];
   const options = legs.filter((L) => L.type !== 'index');
-  if (!legs.length) return 'Add a leg to start.';
-  if (options.length > 4) return 'At most 4 option legs.';
-  if (legs.length - options.length > 1) return 'At most 1 index leg.';
+  const sched = strategy.schedule || { mode: 'single', roll: { atExpiry: true } };
+  const ladder = sched.mode === 'ladder';
+  const roll = ladder ? null : sched.roll || { atExpiry: true };
+  if (options.length > 4) return 'At most 4 option lines.';
+  if (legs.length - options.length > 1) return 'At most 1 index line.';
   for (const L of options) {
-    if (!(L.tenor >= 7 && L.tenor <= 730)) return `A tenor is between 7 and 730 days (the ${L.type} has ${L.tenor}).`;
-    if (L.strike.pct != null && !(L.strike.pct > 0)) return 'A strike in % of spot is above 0.';
+    const e = L.expiry || {};
+    if (e.days != null && !(e.days >= 7 && e.days <= 730)) return `An expiry in days is between 7 and 730 (the ${L.type} has ${e.days}).`;
+    if (e.listed && !['monthly', 'weekly', 'nextRoll'].includes(e.listed)) return 'An expiry is in days, monthly, Friday or the next roll date.';
+    if (e.days == null && !e.listed) return 'Each option line needs an expiry.';
+    if (e.minDays != null && !(e.minDays >= 0 && e.minDays <= 365)) return 'The days to the listed expiry are between 0 and 365.';
+    if (e.listed === 'nextRoll' && (ladder || !calendarRoll(roll)))
+      return '"Next roll date" needs one position rolled on Fridays (every Friday, or chosen Fridays of the month).';
+    if (L.strike.pct != null && !(L.strike.pct > 0 && L.strike.pct <= 300)) return 'A strike in % of spot is between 1 and 300.';
     if (L.strike.delta != null && !(L.strike.delta >= 1 && L.strike.delta <= 99)) return 'A delta strike is between 1 and 99.';
-    if (L.qty !== 'finance' && !(L.qty > 0)) return 'A size is above 0, or "financed".';
+    if (L.qty !== 'pays' && !(L.qty > 0)) return 'A quantity is above 0, or "pays for the others".';
   }
-  for (const L of legs) if (L.type === 'index' && !(L.qty > 0)) return 'The index leg has a size above 0.';
-  if (options.some((L) => L.qty === 'finance') && !legs.some((L) => L.qty !== 'finance' && L.type !== 'index'))
-    return 'Financed legs pay for the others: give at least one option leg a size.';
-  const roll = strategy.roll || {};
-  if (roll.every != null && !(roll.every >= 1)) return 'Roll every 1 trading day or more.';
-  if (roll.before != null) {
-    if (!(roll.before >= 1)) return 'Roll 1 day before expiry or more.';
-    const shortest = Math.min(...options.map((L) => L.tenor));
-    if (options.length && roll.before >= shortest) return `Roll before expiry needs fewer days than the shortest tenor (${shortest} days).`;
+  for (const L of legs) if (L.type === 'index' && !(L.qty > 0)) return 'The index line has a quantity above 0.';
+  if (options.some((L) => L.qty === 'pays') && !options.some((L) => L.qty !== 'pays'))
+    return '"Pays for the others" needs another option line with a number as its quantity.';
+  if (!((strategy.notional ?? 100) > 0 && (strategy.notional ?? 100) <= 500)) return 'The notional is between 1% and 500% of the strategy\'s value.';
+  if (ladder) {
+    if (!(sched.every >= 1 && Number.isInteger(sched.every))) return 'A ladder opens a slice every 1 trading day or more (whole days).';
+    if (!options.length) return 'A ladder needs at least one option line: its slices are held to the options\' expiry.';
+  } else {
+    if (roll.every != null && !(roll.every >= 1 && Number.isInteger(roll.every))) return 'Roll every 1 trading day or more (whole days).';
+    if (roll.before != null) {
+      if (!(roll.before >= 1)) return 'Roll 1 day before expiry or more.';
+      const shortest = Math.min(...options.map(minDaysOf));
+      if (options.length && roll.before >= shortest) return `Rolling ${roll.before} days before expiry needs options with more days than that (the shortest has ${shortest}).`;
+    }
+    if (roll.fridays != null && !(roll.fridays.length && roll.fridays.every((n) => [1, 2, 3, 4, 'last'].includes(n)))) return 'Choose at least one Friday of the month (1st to 4th, or last).';
   }
   return null;
 }
@@ -291,209 +407,397 @@ export function periodOf(s, strategy) {
   return [i0, i1];
 }
 
+// ---------------------------------------------------------------------------
+// The run
+
 // One run, with or without the daily delta hedge. Returns {error} or the daily series:
-// equity (100 + cumulative P&L), the benchmark (SPX rebased to 100), the P&L and its parts
-// (delta, gamma, vega, theta, costs, residual; theta includes the interest on cash and the
-// hedge's carry), the entries and the costs.
-export function run(s, strategy, { hedge = !!strategy.hedge, step = 5 } = {}) {
+// nav (starts at 100 before the first trade), the benchmarks (index with dividends, T-bills,
+// both 100 on the first day), the daily P&L in NAV points and its parts in % of the day's
+// starting NAV (delta, gamma, vega, theta with the interest and the dividends, costs,
+// residual; they add up exactly), the trade log, the entries, the refused entries and the
+// legs opened in the first 60 trading days (the timeline). Options: step (the strike step),
+// log (keep the trade log, default true).
+export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = true } = {}) {
   const bad = validate(strategy);
   if (bad) return { error: bad };
   const [i0, i1] = periodOf(s, strategy);
   if (i1 - i0 < 1) return { error: 'The period needs at least two trading days.' };
-  const roll = strategy.roll || { atExpiry: true };
-  const optLegs = strategy.legs.filter((L) => L.type !== 'index');
-  const idxLeg = strategy.legs.find((L) => L.type === 'index');
-  const N = i1 - i0 + 1;
-  const out = {
-    dates: s.dates.slice(i0, i1 + 1), i0, i1, hedged: hedge,
-    equity: new Float64Array(N), bench: new Float64Array(N), pnl: new Float64Array(N),
-    parts: Object.fromEntries(['delta', 'gamma', 'vega', 'theta', 'costs', 'residual'].map((k) => [k, new Float64Array(N)])),
-    interest: new Float64Array(N), entries: [], costs: 0,
+  const sched = strategy.schedule || { mode: 'single', roll: { atExpiry: true } };
+  const ladder = sched.mode === 'ladder';
+  const roll = ladder ? null : sched.roll || { atExpiry: true };
+  const notional = strategy.notional ?? 100;
+  const isT = calendar(s);
+  const rolls = calendarRoll(roll) ? rollDates(isT, s.day[i0], s.day[i1] + 120, roll) : null;
+  const rollSet = rolls ? new Set(rolls) : null;
+  const nextRoll = (d) => {
+    let lo = 0, hi = rolls.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (rolls[m] > d) hi = m; else lo = m + 1; }
+    return rolls[lo];
   };
-  let held = []; // [{type, K, expiry (day number), units, tenor}]
-  let index = 0; // units of the index leg
-  let cash = 0;
-  let last = i0; // day of the last re-strike
-  let expiredAt = null; // atExpiry: the day the shortest leg of the set expired
-  const tauOf = (leg, i) => (leg.expiry - s.day[i]) / DAYS_PER_YEAR;
-  // A held leg on day i; on a day the surface has nothing near it, the last vol it had.
-  const at = (leg, i) => {
-    const tau = tauOf(leg, i);
-    let sigma = tau > 0 ? markVol(s, i, tau, leg.K / forward(s, i, tau)) : NaN;
-    if (tau > 0 && !Number.isFinite(sigma)) sigma = leg.sigma;
-    else if (tau > 0) leg.sigma = sigma;
-    return option(s, i, leg.type, leg.K, tau, sigma);
-  };
-  const costOf = (leg, i) => {
-    const tau = tauOf(leg, i);
-    if (!(tau > 0)) return 0;
-    return Math.abs(leg.units) * at(leg, i).vega * halfSpread(s, i, tau, leg.K / forward(s, i, tau));
+  const legs = strategy.legs.map((L, n) => ({ ...L, n }));
+  const optLegs = legs.filter((L) => L.type !== 'index');
+  const idxLeg = legs.find((L) => L.type === 'index');
+  const expiryOf = (L, i) => {
+    const e = s.day[i];
+    if (L.expiry.days != null) return e + L.expiry.days;
+    if (L.expiry.listed === 'nextRoll') return nextRoll(e);
+    return listedExpiry(isT, e, L.expiry.listed, L.expiry.minDays ?? 0);
   };
 
-  // Close everything (expired legs settle at no cost) and open the new set on day i.
-  function restrike(i) {
-    let cost = 0;
-    for (const leg of held) {
-      cost += costOf(leg, i);
-      cash += leg.units * at(leg, i).value;
+  const N = i1 - i0 + 1;
+  const out = {
+    dates: s.dates.slice(i0, i1 + 1), i0, i1, hedged: hedge, ladder,
+    nav: new Float64Array(N), index: new Float64Array(N), cash: new Float64Array(N), pnl: new Float64Array(N),
+    parts: Object.fromEntries(PARTS.map((k) => [k, new Float64Array(N)])), cost: new Float64Array(N),
+    exposure: new Float64Array(N), trades: [], entries: [], refused: [], slices: 0, L: 1,
+  };
+
+  // Ladder: L slices alive in steady state, from the first slice's holding in trading days.
+  if (ladder) {
+    const last = ahead(isT, Math.max(...optLegs.map((L) => expiryOf(L, i0)))); // settlement day
+    let held = 0;
+    for (let d = s.day[i0] + 1; d <= last; d++) if (isT(d)) held++;
+    out.L = Math.max(1, Math.round(held / sched.every));
+  }
+
+  let slices = []; // [{id, entry, legs: [{n, type, side, K, expiry, units, o}], index}]
+  let cash = 100;
+  let h = 0; // hedge, in index units
+  let lastEntry = i0;
+  let opened = 0;
+  const tau = (leg, i) => (leg.expiry - s.day[i]) / DAYS_PER_YEAR;
+  // A held leg on day i; on a day the surface has nothing near it, the last vol it had.
+  const at = (leg, i) => {
+    const t = tau(leg, i);
+    let sigma = t > 0 ? markVol(s, i, t, leg.K / forward(s, i, t)) : NaN;
+    if (t > 0 && !Number.isFinite(sigma)) sigma = leg.o ? leg.o.sigma : NaN;
+    return option(s, i, leg.type, leg.K, t, sigma);
+  };
+  const costOf = (leg, i, o) => {
+    const t = tau(leg, i);
+    return t > 0 ? Math.abs(leg.units) * o.vega * halfSpread(s, i, t, leg.K / forward(s, i, t)) : 0;
+  };
+  const navNow = (i) => {
+    let v = cash + h * s.S[i];
+    for (const sl of slices) {
+      v += sl.index * s.S[i];
+      for (const leg of sl.legs) v += leg.units * leg.o.value;
     }
-    held = [];
+    return v;
+  };
+  const trade = (i, sl, leg, what, price, cost, nav) => {
+    if (!log) return;
+    out.trades.push({
+      k: i - i0, date: s.dates[i], slice: sl.id, leg: leg.n, what, type: leg.type, side: leg.side,
+      K: leg.K ?? null, expiry: leg.expiry != null ? isoOf(leg.expiry) : null,
+      notional: (100 * leg.units * s.S[i]) / nav, price, cost: leg.units ? cost / Math.abs(leg.units) : 0,
+    });
+  };
+
+  // Close a slice at day i (its options at mid minus the half-spread; the index at no cost).
+  function close(sl, i) {
+    let cost = 0;
+    const nav = navNow(i);
+    for (const leg of sl.legs) {
+      const c = costOf(leg, i, leg.o);
+      cash += leg.units * leg.o.value - c;
+      cost += c;
+      trade(i, sl, leg, 'close', leg.o.value, c, nav);
+    }
+    if (sl.index) {
+      trade(i, sl, { n: idxLeg.n, type: 'index', side: idxLeg.side, units: sl.index }, 'close', s.S[i], 0, nav);
+      cash += sl.index * s.S[i];
+    }
+    sl.legs = [];
+    sl.index = 0;
+    return cost;
+  }
+
+  // Open a slice at day i sized on `share` of the notional: {cost} or {error}.
+  function open(i, share) {
     const S = s.S[i];
     const fresh = [];
     for (const L of optLegs) {
-      const k = strikeOf(s, i, L, step);
+      const expiry = expiryOf(L, i);
+      const t = (expiry - s.day[i]) / DAYS_PER_YEAR;
+      const k = strikeOf(s, i, L, t, step);
       if (k.error) return { error: k.error };
-      const leg = { type: L.type, K: k.K, expiry: s.day[i] + L.tenor, tenor: L.tenor, side: L.side, qty: L.qty };
-      leg.unit = at(leg, i).value * (100 / S);
-      if (!Number.isFinite(leg.unit)) return { error: `The ${legName(L)} at ${strikeText(L)} cannot be priced on ${fmtDate(s.dates[i])}.` };
+      const leg = { n: L.n, type: L.type, side: L.side, qty: L.qty, K: k.K, expiry, units: 0 };
+      leg.o = at(leg, i);
+      if (!Number.isFinite(leg.o.value)) return { error: `The ${legName(L)} at ${strikeText(L)} cannot be priced on ${fmtDate(s.dates[i])}.` };
       fresh.push(leg);
     }
-    // Financed legs: one common size, so that the net premium at mid is zero.
-    const fixed = fresh.filter((l) => l.qty !== 'finance').reduce((v, l) => v + l.side * l.qty * l.unit, 0);
-    const fin = fresh.filter((l) => l.qty === 'finance').reduce((v, l) => v + l.side * l.unit, 0);
+    // 'pays': one common quantity, so that the option premiums net to zero at mid.
+    const fixed = fresh.filter((l) => l.qty !== 'pays').reduce((v, l) => v + l.side * l.qty * l.o.value, 0);
+    const pay = fresh.filter((l) => l.qty === 'pays').reduce((v, l) => v + l.side * l.o.value, 0);
     let x = 0;
-    if (fresh.some((l) => l.qty === 'finance')) {
-      x = -fixed / fin;
+    if (fresh.some((l) => l.qty === 'pays')) {
+      x = -fixed / pay;
       if (!(x > 0) || !Number.isFinite(x))
-        return { error: `On ${fmtDate(s.dates[i])} the financed legs cannot pay for the others: they ${fixed > 0 ? 'cost' : 'bring in'} premium too. Put a financed leg on the other side.` };
+        return { error: `On ${fmtDate(s.dates[i])} the line that pays for the others cannot: it ${fixed > 0 ? 'costs' : 'brings in'} premium too. Put it on the other side.` };
     }
-    let premium = 0;
+    const nav = navNow(i);
+    const base = ((notional / 100) * share * nav) / S;
+    const sl = { id: ++opened, entry: i, legs: fresh, index: 0 };
+    let cost = 0, premium = 0;
     for (const l of fresh) {
-      l.units = l.side * (l.qty === 'finance' ? x : l.qty) * (100 / S);
-      premium += l.units * at(l, i).value;
-      cost += costOf(l, i);
+      l.qty = l.qty === 'pays' ? x : l.qty;
+      l.units = l.side * l.qty * base;
+      const c = costOf(l, i, l.o);
+      premium += l.units * l.o.value;
+      cash -= l.units * l.o.value + c;
+      cost += c;
+      trade(i, sl, l, 'open', l.o.value, c, nav);
     }
-    cash -= premium;
-    held = fresh;
-    index = idxLeg ? idxLeg.side * idxLeg.qty * (100 / S) : 0;
-    last = i;
-    expiredAt = null;
-    out.entries.push({ i, date: s.dates[i], premium, legs: fresh.map((l) => ({ type: l.type, K: l.K, expiry: isoOf(l.expiry), tenor: l.tenor, units: l.units, qty: l.qty === 'finance' ? x : l.qty, side: l.side })), index });
+    if (idxLeg) {
+      sl.index = idxLeg.side * idxLeg.qty * base;
+      cash -= sl.index * S;
+      trade(i, sl, { n: idxLeg.n, type: 'index', side: idxLeg.side, units: sl.index }, 'open', S, 0, nav);
+    }
+    slices.push(sl);
+    lastEntry = i;
+    out.entries.push({ i, date: s.dates[i], slice: sl.id, nav, premium, units: fresh.map((l) => l.units), qty: fresh.map((l) => l.qty), index: sl.index, legs: fresh.map((l) => ({ n: l.n, type: l.type, K: l.K, expiry: isoOf(l.expiry) })) });
     return { cost };
   }
+  const tryOpen = (i, share) => {
+    if (!optLegs.length && !idxLeg) return 0;
+    const r = open(i, share);
+    if (r.error) {
+      out.refused.push({ date: s.dates[i], error: r.error });
+      return 0;
+    }
+    return r.cost;
+  };
+  const rehedge = (i) => {
+    if (!hedge) return;
+    let delta = 0;
+    for (const sl of slices) {
+      delta += sl.index;
+      for (const leg of sl.legs) delta += leg.units * leg.o.delta;
+    }
+    cash -= (-delta - h) * s.S[i];
+    h = -delta;
+  };
+  const exposureOf = (i, nav) => {
+    let e = 0;
+    for (const sl of slices) for (const leg of sl.legs) e += Math.abs(leg.units);
+    return (100 * e * s.S[i]) / nav;
+  };
 
-  const r0 = restrike(i0);
-  if (r0.error) return { ...r0, date: s.dates[i0] };
-  cash -= r0.cost;
-  out.costs += r0.cost;
-  out.equity[0] = 100 - r0.cost;
-  out.pnl[0] = -r0.cost;
-  out.parts.costs[0] = -r0.cost;
-  out.bench[0] = 100;
-  let equity = out.equity[0];
+  // Day i0: the first entry.
+  let cost0 = tryOpen(i0, ladder ? 1 / out.L : 1);
+  rehedge(i0);
+  out.nav[0] = navNow(i0);
+  out.pnl[0] = -cost0;
+  out.cost[0] = cost0;
+  out.parts.costs[0] = -cost0; // in % of the starting NAV of 100
+  out.index[0] = 100;
+  out.cash[0] = 100;
+  out.exposure[0] = exposureOf(i0, out.nav[0]);
 
   for (let j = i0; j < i1; j++) {
     const d = j + 1;
     const k = d - i0;
     const S0 = s.S[j], S1 = s.S[d];
     const dS = S1 - S0;
-    const dt = (s.day[d] - s.day[j]) / DAYS_PER_YEAR;
-    // Start-of-day Greeks of what is held over the day.
-    let delta = index, gamma = 0, theta = 0, vega = 0, mtm = 0;
-    for (const leg of held) {
-      const tau0 = tauOf(leg, j);
-      const o0 = at(leg, j);
-      const o1 = at(leg, d);
-      delta += leg.units * o0.delta;
-      gamma += leg.units * o0.gamma;
-      theta += leg.units * o0.theta;
-      if (tau0 > 0 && Number.isFinite(o1.sigma)) vega += leg.units * o0.vega * (o1.sigma - o0.sigma);
-      mtm += leg.units * (o1.value - o0.value);
+    const days = s.day[d] - s.day[j];
+    const dt = days / DAYS_PER_YEAR;
+    const grow = Math.exp(s.q[j] * dt);
+    const nav0 = out.nav[k - 1];
+    // Marks, from the start-of-day Greeks of what is held over the day.
+    let delta = h, gamma = 0, theta = 0, vega = 0, mtm = 0, units = h;
+    for (const sl of slices) {
+      delta += sl.index;
+      units += sl.index;
+      for (const leg of sl.legs) {
+        const o0 = leg.o, o1 = at(leg, d);
+        delta += leg.units * o0.delta;
+        gamma += leg.units * o0.gamma;
+        theta += leg.units * o0.theta;
+        if (Number.isFinite(o0.sigma) && Number.isFinite(o1.sigma)) vega += leg.units * o0.vega * (o1.sigma - o0.sigma);
+        mtm += leg.units * (o1.value - o0.value);
+        leg.o = o1;
+      }
     }
-    const h = hedge ? -delta : 0;
-    const carry = curveAt(s, j, s.lnFS, 30 / DAYS_PER_YEAR) / (30 / DAYS_PER_YEAR);
-    const hedgePnl = h * dS - h * S0 * carry * dt;
-    const interest = cash * (Math.exp(s.r[j] * dt) - 1);
+    const interest = cash * s.y[j] * days / DAYS_PER_YEAR;
+    const dividends = units * S1 * (grow - 1);
     cash += interest;
-    let pnl = mtm + index * dS + hedgePnl + interest;
+    h *= grow;
+    for (const sl of slices) sl.index *= grow;
+    const pnl = mtm + units * dS + dividends + interest;
 
-    // Trades at the close of day d: the roll, or the settlement of expired legs.
-    const daysLeft = held.length ? Math.min(...held.map((l) => l.expiry - s.day[d])) : Infinity;
-    const due = roll.atExpiry ? expiredAt != null : roll.every != null ? d - last >= roll.every : daysLeft <= roll.before;
+    // Trades at the snapshot of day d: settlements, then the roll or the new slice.
     let cost = 0;
-    if (due) {
-      const r1 = restrike(d);
-      if (r1.error) return { ...r1, date: s.dates[d] };
-      cost = r1.cost;
-    } else {
-      // Expired legs settle at their intrinsic value, at no cost; at expiry, the whole
-      // position is re-struck on the next trading day after its shortest leg expires.
-      const shortest = held.length ? Math.min(...held.map((l) => l.expiry)) : null;
-      for (const leg of held) if (tauOf(leg, d) <= 0) cash += leg.units * at(leg, d).value;
-      held = held.filter((l) => tauOf(l, d) > 0);
-      if (roll.atExpiry && shortest != null && s.day[d] >= shortest) expiredAt = d;
+    const navD = navNow(d);
+    for (const sl of slices) {
+      const keep = [];
+      for (const leg of sl.legs) {
+        if (tau(leg, d) > 0) keep.push(leg);
+        else {
+          cash += leg.units * leg.o.value;
+          trade(d, sl, leg, 'settle', leg.o.value, 0, navD);
+        }
+      }
+      sl.expired = keep.length < sl.legs.length;
+      sl.legs = keep;
     }
-    cash -= cost;
-    out.costs += cost;
-    pnl -= cost;
-    equity += pnl;
-    out.equity[k] = equity;
-    out.pnl[k] = pnl;
-    out.interest[k] = interest;
-    out.bench[k] = (100 * S1) / s.S[i0];
-    const P = out.parts;
-    P.delta[k] = (delta + h) * dS;
-    P.gamma[k] = 0.5 * gamma * dS * dS;
-    P.vega[k] = vega;
-    P.theta[k] = theta * dt + interest - h * S0 * carry * dt;
-    P.costs[k] = -cost;
-    P.residual[k] = pnl - P.delta[k] - P.gamma[k] - P.vega[k] - P.theta[k] - P.costs[k];
+    if (ladder) {
+      for (const sl of slices) if (!sl.legs.length && sl.index) cost += close(sl, d);
+      slices = slices.filter((sl) => sl.legs.length);
+      if ((d - i0) % sched.every === 0 && d < i1) cost += tryOpen(d, 1 / out.L);
+    } else {
+      const sl = slices[0];
+      const empty = !sl || (!sl.legs.length && optLegs.length > 0);
+      const left = sl && sl.legs.length ? Math.min(...sl.legs.map((l) => l.expiry - s.day[d])) : Infinity;
+      const due = rollSet ? rollSet.has(s.day[d])
+        : roll.every != null ? d - lastEntry >= roll.every
+        : roll.before != null ? (empty && optLegs.length > 0) || left <= roll.before
+        : (sl && sl.expired) || (empty && optLegs.length > 0);
+      if (due && d < i1) {
+        for (const x of slices) cost += close(x, d);
+        slices = [];
+        cost += tryOpen(d, 1);
+      }
+    }
+    for (const sl of slices) sl.expired = false;
+    rehedge(d);
+    const nav = navNow(d);
+    out.nav[k] = nav;
+    out.pnl[k] = pnl - cost;
+    out.cost[k] = cost;
+    out.exposure[k] = exposureOf(d, nav);
+    out.index[k] = out.index[k - 1] * (S1 / S0) * grow;
+    out.cash[k] = out.cash[k - 1] * (1 + s.y[j] * days / DAYS_PER_YEAR);
+    const P = out.parts, f = 100 / nav0;
+    P.delta[k] = delta * dS * f;
+    P.gamma[k] = 0.5 * gamma * dS * dS * f;
+    P.vega[k] = vega * f;
+    P.theta[k] = (theta * dt + interest + dividends) * f;
+    P.costs[k] = -cost * f;
+    P.residual[k] = (pnl - cost) * f - P.delta[k] - P.gamma[k] - P.vega[k] - P.theta[k] - P.costs[k];
   }
+  out.slices = opened;
+  out.timeline = timeline(out, Math.min(60, N));
   return out;
 }
 
+// The legs opened in the first `days` trading days of a run: one bar per leg and slice,
+// from its entry to its close or settlement (null while it is still held at the end).
+function timeline(res, days) {
+  const bars = new Map();
+  for (const t of res.trades) {
+    if (t.type === 'index') continue;
+    const id = `${t.slice}:${t.leg}`;
+    if (t.what === 'open' && t.k < days) bars.set(id, { slice: t.slice, leg: t.leg, type: t.type, side: t.side, K: t.K, expiry: t.expiry, from: t.k, to: null, end: null, price: t.price });
+    else if (t.what !== 'open' && bars.has(id)) Object.assign(bars.get(id), { to: t.k, end: t.what });
+  }
+  return [...bars.values()];
+}
+
 // ---------------------------------------------------------------------------
-// Statistics
+// Metrics: five, the same for the strategy, the index and cash
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const std = (a) => {
   const m = mean(a);
   return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1));
 };
-// The 30-day at-the-money vol of day i.
-export const atmVol = (s, i) => vol(s, i, 30 / DAYS_PER_YEAR, 1);
+export const returnsOf = (v) => Array.from({ length: v.length - 1 }, (_, k) => v[k + 1] / v[k] - 1);
 
-// Stats of one run (all in % of the notional of 100): P&L total and per year, annualised
-// volatility of the daily P&L, their ratio, max drawdown, worst day, worst month, share of
-// positive months (months with at least 10 trading days in the period), costs per year.
-export function stats(s, res) {
-  const N = res.equity.length;
-  const years = (s.day[res.i1] - s.day[res.i0]) / DAYS_PER_YEAR;
-  const daily = Array.from(res.pnl).slice(1);
-  const total = res.equity[N - 1] - 100;
-  let peak = -Infinity, mdd = 0;
-  const drawdown = new Float64Array(N);
-  for (let k = 0; k < N; k++) {
-    peak = Math.max(peak, res.equity[k]);
-    drawdown[k] = res.equity[k] - peak;
-    mdd = Math.min(mdd, drawdown[k]);
+// nav, cash and index are value series on the same days (cash and index start at 100);
+// start is the value before the first trade (100). Returns, as decimals: annual (compounded
+// growth per calendar year), vol (daily returns x sqrt 252), sharpe (mean daily excess over
+// cash x 252 / (its std x sqrt 252)), maxDrawdown (largest fall from a peak, negative),
+// beta (daily returns regressed on the index's).
+export function metrics(nav, cash, index, days, { start = nav[0], periods = TRADING_DAYS } = {}) {
+  const n = nav.length;
+  const years = (days[n - 1] - days[0]) / YEAR_DAYS;
+  const r = returnsOf(nav), rc = returnsOf(cash), ri = returnsOf(index);
+  const ex = r.map((x, k) => x - rc[k]);
+  const sx = std(ex);
+  let peak = start, mdd = 0;
+  for (let k = 0; k < n; k++) {
+    peak = Math.max(peak, nav[k]);
+    mdd = Math.min(mdd, nav[k] / peak - 1);
   }
-  const months = new Map();
-  for (let k = 1; k < N; k++) {
-    const m = res.dates[k].slice(0, 7);
-    const v = months.get(m) || { pnl: 0, days: 0 };
-    v.pnl += res.pnl[k];
-    v.days++;
-    months.set(m, v);
+  const mi = mean(ri), mr = mean(r);
+  let cov = 0, vi = 0;
+  for (let k = 0; k < r.length; k++) {
+    cov += (r[k] - mr) * (ri[k] - mi);
+    vi += (ri[k] - mi) ** 2;
   }
-  const full = [...months.entries()].filter(([, v]) => v.days >= 10);
-  const volYear = std(daily) * Math.sqrt(TRADING_DAYS);
-  let worstDay = 1;
-  for (let k = 2; k < N; k++) if (res.pnl[k] < res.pnl[worstDay]) worstDay = k;
-  const worstMonth = full.length ? full.reduce((a, b) => (b[1].pnl < a[1].pnl ? b : a)) : null;
   return {
-    years, total, perYear: total / years, volYear, ratio: volYear > 0 ? total / years / volYear : NaN,
-    maxDrawdown: mdd, drawdown, worstDay: { date: res.dates[worstDay], pnl: res.pnl[worstDay] },
-    worstMonth: worstMonth ? { month: worstMonth[0], pnl: worstMonth[1].pnl } : null,
-    positiveMonths: full.length ? full.filter(([, v]) => v.pnl > 0).length / full.length : NaN, months: full.length,
-    costsPerYear: res.costs / years,
-    parts: Object.fromEntries(Object.entries(res.parts).map(([k, a]) => [k, a.reduce((x, y) => x + y, 0)])),
+    annual: (nav[n - 1] / start) ** (1 / years) - 1,
+    vol: std(r) * Math.sqrt(periods),
+    sharpe: sx > 1e-12 ? (mean(ex) * periods) / (sx * Math.sqrt(periods)) : NaN,
+    maxDrawdown: mdd,
+    beta: vi > 0 ? cov / vi : NaN,
   };
 }
 
+// Returns by calendar year and by month (year-end or month-end values; the first period
+// from the start), as [{key, strategy, index, cash, days}].
+export function periodReturns(res, by, start = 100) {
+  const len = by === 'year' ? 4 : 7;
+  const out = [];
+  let prev = { nav: start, index: 100, cash: 100 };
+  for (let k = 0; k < res.dates.length; k++) {
+    const key = res.dates[k].slice(0, len);
+    const lastOfKey = k === res.dates.length - 1 || res.dates[k + 1].slice(0, len) !== key;
+    if (!out.length || out.at(-1).key !== key) out.push({ key, days: 0 });
+    out.at(-1).days++;
+    if (lastOfKey) {
+      Object.assign(out.at(-1), { strategy: res.nav[k] / prev.nav - 1, index: res.index[k] / prev.index - 1, cash: res.cash[k] / prev.cash - 1 });
+      prev = { nav: res.nav[k], index: res.index[k], cash: res.cash[k] };
+    }
+  }
+  return out;
+}
+
+// Everything the factsheet shows for one run: the five metrics of the strategy, the index
+// and cash; drawdown; years; months; worst day; costs a year (% of NAV); share of positive
+// months (those with at least 10 trading days); the Greek parts summed (% of NAV).
+export function factsheet(s, res) {
+  const days = res.dates.map(dayNumber);
+  const N = res.nav.length;
+  const years = (days[N - 1] - days[0]) / YEAR_DAYS;
+  const drawdown = new Float64Array(N);
+  let peak = 100;
+  for (let k = 0; k < N; k++) {
+    peak = Math.max(peak, res.nav[k]);
+    drawdown[k] = res.nav[k] / peak - 1;
+  }
+  const r = returnsOf(res.nav);
+  let worst = 0;
+  for (let k = 1; k < r.length; k++) if (r[k] < r[worst]) worst = k;
+  const months = periodReturns(res, 'month');
+  const full = months.filter((m) => m.days >= 10);
+  const costPct = res.cost.reduce((v, c, k) => v + (100 * c) / (k ? res.nav[k - 1] : 100), 0);
+  return {
+    years,
+    strategy: metrics(res.nav, res.cash, res.index, days, { start: 100 }),
+    index: metrics(res.index, res.cash, res.index, days),
+    cash: metrics(res.cash, res.cash, res.index, days),
+    drawdown,
+    calendar: periodReturns(res, 'year'),
+    months,
+    worstDay: { date: res.dates[worst + 1], ret: r[worst] },
+    costsPerYear: costPct / years,
+    positiveMonths: full.length ? full.filter((m) => m.strategy > 0).length / full.length : NaN,
+    fullMonths: full.length,
+    parts: Object.fromEntries(PARTS.map((p) => [p, res.parts[p].reduce((x, y) => x + y, 0)])),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Markets: regimes, big days, events, implied against realised
+
+// The 30-day at-the-money vol of day i.
+export const atmVol = (s, i) => vol(s, i, 30 / DAYS_PER_YEAR, 1);
+
 // Days of the run tagged by the terciles of the 30-day at-the-money vol over the whole
 // surface (low, middle, high), from the start of each day; per regime, the average daily
-// P&L, its volatility and the share of positive days.
+// return (%), its volatility and the share of positive days.
 export function regimes(s, res) {
   const all = Array.from({ length: s.n }, (_, i) => atmVol(s, i)).filter(Number.isFinite).sort((a, b) => a - b);
   const q = (p) => all[Math.min(all.length - 1, Math.floor(p * all.length))];
@@ -502,7 +806,7 @@ export function regimes(s, res) {
   for (let k = 1; k < res.dates.length; k++) {
     const v = atmVol(s, res.i0 + k - 1);
     if (!Number.isFinite(v)) continue;
-    groups[v < cuts[0] ? 0 : v < cuts[1] ? 1 : 2].push(res.pnl[k]);
+    groups[v < cuts[0] ? 0 : v < cuts[1] ? 1 : 2].push(100 * (res.nav[k] / res.nav[k - 1] - 1));
   }
   return {
     cuts,
@@ -515,34 +819,62 @@ export function regimes(s, res) {
   };
 }
 
-// SPX's daily moves over the run: [{k, date, move (in %), pnl}] sorted by size of move.
+// The index's daily moves over the run: [{k, date, move, ret}] in %, sorted by size of move.
 export function moves(s, res) {
   const out = [];
   for (let k = 1; k < res.dates.length; k++) {
     const i = res.i0 + k;
-    out.push({ k, date: res.dates[k], move: 100 * (s.S[i] / s.S[i - 1] - 1), pnl: res.pnl[k] });
+    out.push({ k, date: res.dates[k], move: 100 * (s.S[i] / s.S[i - 1] - 1), ret: 100 * (res.nav[k] / res.nav[k - 1] - 1) });
   }
   return out.sort((a, b) => Math.abs(b.move) - Math.abs(a.move));
 }
 
-// Events of the underlying inside the run: P&L of the strategy and of SPX over each window.
+// Events of the underlying inside the run: the strategy's and the index's return (%) over
+// each window (with dividends).
 export function events(s, res, list) {
   return list.map(([name, from, to]) => {
     const ks = res.dates.map((d, k) => [d, k]).filter(([d]) => d >= from && d <= to).map(([, k]) => k);
     if (ks.length < 2) return null;
-    const a = ks[0], b = ks.at(-1);
-    return { name, from: res.dates[a], to: res.dates[b], pnl: res.equity[b] - res.equity[a], spx: 100 * (res.bench[b] / res.bench[a] - 1) };
+    const a = ks[0] - (ks[0] > 0 ? 1 : 0), b = ks.at(-1);
+    return { name, from: res.dates[a], to: res.dates[b], ret: 100 * (res.nav[b] / res.nav[a] - 1), index: 100 * (res.index[b] / res.index[a] - 1) };
   }).filter(Boolean);
 }
 
-// Both runs (unhedged and hedged) and their statistics.
+// 30-day at-the-money implied vol on each day of [i0, i1] against the realised vol of the
+// following 30 calendar days (sqrt(252 x mean of squared daily log returns)); averages over
+// the days that have both.
+export function impliedRealised(s, i0, i1) {
+  const iv = [], rv = [];
+  for (let i = i0; i <= i1; i++) {
+    iv.push(atmVol(s, i));
+    let n = 0, ss = 0, j = i;
+    while (j + 1 < s.n && s.day[j + 1] <= s.day[i] + 30) {
+      ss += Math.log(s.S[j + 1] / s.S[j]) ** 2;
+      n++;
+      j++;
+    }
+    rv.push(s.day[i] + 30 <= s.day[s.n - 1] && n > 5 ? Math.sqrt((TRADING_DAYS * ss) / n) : NaN);
+  }
+  const both = iv.map((v, k) => [v, rv[k]]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+  return { iv, rv, days: both.length, iv0: both.length ? mean(both.map((x) => x[0])) : NaN, rv0: both.length ? mean(both.map((x) => x[1])) : NaN };
+}
+
+// ---------------------------------------------------------------------------
+// The page's run: the strategy and its twin with the hedge switched (section 06)
+
 export function backtest(s, strategy, opts = {}) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const plain = run(s, strategy, { ...opts, hedge: false });
-  if (plain.error) return { error: plain.error };
-  const hedged = run(s, strategy, { ...opts, hedge: true });
-  if (hedged.error) return { error: hedged.error };
-  const main = strategy.hedge ? hedged : plain;
+  const main = run(s, strategy, opts);
+  if (main.error) return { error: main.error };
+  if (main.entries.length === 0 && strategy.legs.length) return { error: main.refused.length ? main.refused[0].error : 'No position could be opened in the period.' };
+  const twin = run(s, { ...strategy, hedge: !strategy.hedge }, { ...opts, log: false });
+  const plain = strategy.hedge ? twin : main, hedged = strategy.hedge ? main : twin;
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  return { main, plain, hedged, stats: { main: stats(s, main), plain: stats(s, plain), hedged: stats(s, hedged) }, ms: t1 - t0 };
+  return { main, plain, hedged, sheet: factsheet(s, main), sheets: { plain: factsheet(s, plain), hedged: factsheet(s, hedged) }, ms: t1 - t0 };
+}
+
+// Month-end returns of one run, for the search: [{month, strategy, index, cash, refused}].
+export function monthly(res) {
+  const refused = new Set(res.refused.map((r) => r.date.slice(0, 7)));
+  return periodReturns(res, 'month').map((m) => ({ month: m.key, strategy: m.strategy, index: m.index, cash: m.cash, refused: refused.has(m.key) }));
 }
