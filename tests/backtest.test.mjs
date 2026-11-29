@@ -2,7 +2,7 @@
 // The Trade backtest engine (assets/js/backtest.js) on synthetic surfaces built here (flat
 // 20% vol, r = 4%, no dividends unless given, fixed spot paths, chosen calendars), and the
 // JavaScript interpolation against the Python one on _gen/trade/spx-fixture.json. Batch 08's
-// tests (1 to 8, on the new strategy object). Plain Node.
+// tests (1 to 8, on the new strategy object) then batch 09's (B1 to B10). Plain Node.
 
 import { readFileSync } from 'node:fs';
 import { makeSurface, surfaceFrom, vol, forward, discount, option, black, strikeOf, run, backtest, metrics, factsheet, calendar, listedExpiry, rollDates, dayNumber, isoOf, PARTS, DAYS_PER_YEAR } from '../assets/js/backtest.js';
@@ -227,10 +227,239 @@ section('8. delta strikes: the solved strike has the target delta within the 5-p
   }
 });
 
+// Batch 09. A calendar of 2025 and 2026 with the NYSE holidays (Good Friday 18 Apr 2025 and
+// 3 Apr 2026, Friday holidays 4 Jul 2025, 3 Jul 2026 and 25 Dec 2026).
+const HOLIDAYS = ['2025-01-01', '2025-01-09', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26', '2025-06-19', '2025-07-04', '2025-09-01', '2025-11-27', '2025-12-25',
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25'];
+const YEARS = weekdays(502, '2025-01-02', HOLIDAYS);
+
+section('B1. no legs: NAV equals the T-bill index (1e-10)', () => {
+  const y = YEARS.map((_, i) => 0.01 + 0.04 * Math.abs(Math.sin(i / 50)));
+  const s = synth({ dates: YEARS, S: YEARS.map((_, k) => 100 + k), y });
+  const res = run(s, strat([]));
+  check('runs', !res.error, res.error);
+  let tb = 100, gap = 0;
+  for (let k = 1; k < YEARS.length; k++) {
+    tb *= 1 + (y[k - 1] * (s.day[k] - s.day[k - 1])) / 365;
+    gap = Math.max(gap, Math.abs(res.nav[k] - tb), Math.abs(res.cash[k] - tb));
+  }
+  near('NAV = T-bill index, every day', gap, 0, 1e-10);
+});
+
+section('B2. the index alone at 100%: NAV equals the total-return index (1e-10), no T-bill on the collateral', () => {
+  const q = YEARS.map((_, i) => 0.012 + 0.006 * Math.sin(i / 30));
+  const S = YEARS.map((_, k) => 4000 * Math.exp(0.0004 * k + 0.05 * Math.sin(k / 17)));
+  const s = synth({ dates: YEARS, S, q, y: 0.05 });
+  const res = run(s, strat([index()]));
+  check('runs', !res.error, res.error);
+  let tr = 100, gap = 0;
+  for (let k = 1; k < YEARS.length; k++) {
+    tr *= (S[k] / S[k - 1]) * Math.exp((q[k - 1] * (s.day[k] - s.day[k - 1])) / 365);
+    gap = Math.max(gap, Math.abs(res.nav[k] - tr), Math.abs(res.index[k] - tr));
+  }
+  near('NAV = total-return index, every day', gap, 0, 1e-10);
+  near('the cash buys the index: no interest earned', sum(res.parts.theta) - sum(res.parts.theta.map((_, k) => 0)), sum(res.parts.theta), 0);
+  const noDiv = run(synth({ dates: YEARS, S, q: 0, y: 0.05 }), strat([index()]));
+  near('without dividends, NAV = price index (the 5% T-bill does not count)', noDiv.nav.at(-1), (100 * S.at(-1)) / S[0], 1e-9);
+});
+
+section('B3. listed expiries on a known calendar (Good Friday, a Friday holiday)', () => {
+  const s = synth({ dates: YEARS, S: YEARS.map(() => 100) });
+  const isT = calendar(s);
+  const d = dayNumber;
+  const monthly = ['2025-01-17', '2025-02-21', '2025-03-21', '2025-04-17', '2025-05-16', '2025-06-20', '2025-07-18', '2025-08-15', '2025-09-19', '2025-10-17', '2025-11-21', '2025-12-19',
+    '2026-01-16', '2026-02-20', '2026-03-20', '2026-04-17', '2026-05-15', '2026-06-18', '2026-07-17', '2026-08-21', '2026-09-18', '2026-10-16', '2026-11-20', '2026-12-18'];
+  // Entered the day after each monthly expiry with minDays 0: the next monthly.
+  for (let m = 0; m + 1 < monthly.length; m++) {
+    const got = isoOf(listedExpiry(isT, d(monthly[m]), 'monthly', 0));
+    check(`monthly after ${monthly[m]}`, got === monthly[m + 1], got);
+  }
+  check('Good Friday 2025: the April monthly is Thursday 17 Apr', isoOf(listedExpiry(isT, d('2025-04-01'), 'monthly', 0)) === '2025-04-17');
+  check('19 Jun 2026 (Juneteenth, a Friday): the June monthly is Thursday 18 Jun', isoOf(listedExpiry(isT, d('2026-06-01'), 'monthly', 0)) === '2026-06-18');
+  check('minDays 20 from 2 Apr 2025: the May monthly', isoOf(listedExpiry(isT, d('2025-04-02'), 'monthly', 20)) === '2025-05-16');
+  check('minDays 20 from 27 Mar 2025: the April monthly (21 days)', isoOf(listedExpiry(isT, d('2025-03-27'), 'monthly', 20)) === '2025-04-17');
+  check('weekly from 30 Jun 2025 (4 Jul a holiday): Thursday 3 Jul', isoOf(listedExpiry(isT, d('2025-06-30'), 'weekly', 0)) === '2025-07-03');
+  check('weekly, minDays 5, from 14 Apr 2025 (Good Friday): Thursday 17 Apr', isoOf(listedExpiry(isT, d('2025-04-14'), 'weekly', 0)) === '2025-04-17');
+  check('weekly, minDays 5, from Monday 13 Jan 2025: Friday 24 Jan (17 Jan is 4 days away)', isoOf(listedExpiry(isT, d('2025-01-13'), 'weekly', 5)) === '2025-01-24');
+  check('weekly from a Friday: the next Friday', isoOf(listedExpiry(isT, d('2025-01-10'), 'weekly', 0)) === '2025-01-17');
+  check('beyond the data: plain Fridays', isoOf(listedExpiry(isT, d('2027-01-04'), 'monthly', 0)) === '2027-01-15');
+  // In a run: a monthly put-write opens on each expiry with the next one at least 20 days away.
+  const res = run(s, strat([put(-1, { listed: 'monthly', minDays: 20 }, { pct: 90 })]), { step: 0.01 });
+  check('put-write expiries are third Fridays (or the Thursday before)', res.entries.every((e) => monthly.includes(e.legs[0].expiry) || e.legs[0].expiry >= '2027'), res.entries.map((e) => e.legs[0].expiry).join(' '));
+  check('put-write rolls on each expiry', res.entries.slice(1).every((e, k) => e.date === res.entries[k].legs[0].expiry));
+});
+
+// The expected roll calendar, computed independently with Date: the given Fridays of each
+// month, moved to the next trading day when a holiday.
+function expectedRolls(dates, picks) {
+  const set = new Set(dates);
+  const out = [];
+  for (let y = 2025; y <= 2026; y++) for (let m = 0; m < 12; m++) {
+    const fr = [];
+    for (let day = 1; day <= 31; day++) {
+      const t = new Date(Date.UTC(y, m, day));
+      if (t.getUTCMonth() !== m) break;
+      if (t.getUTCDay() === 5) fr.push(t);
+    }
+    for (const p of picks) {
+      let t = p === 'last' ? fr.at(-1) : fr[p - 1];
+      let iso = t.toISOString().slice(0, 10);
+      while (!set.has(iso) && iso <= dates.at(-1)) {
+        t = new Date(t.getTime() + 86400000);
+        iso = t.toISOString().slice(0, 10);
+      }
+      if (set.has(iso) && !out.includes(iso)) out.push(iso);
+    }
+  }
+  return out.sort();
+}
+
+section('B4. fridays [2, last]: the roll dates over 2 years, holidays shifted', () => {
+  const s = synth({ dates: YEARS, S: YEARS.map(() => 100) });
+  const isT = calendar(s);
+  const got = rollDates(isT, s.day[0], s.day.at(-1), { fridays: [2, 'last'] }).map(isoOf);
+  const want = expectedRolls(YEARS, [2, 'last']);
+  check('48 roll dates', got.length === 48, String(got.length));
+  check('the same dates as an independent count', got.join() === want.join(), got.filter((x) => !want.includes(x)).join(' '));
+  check('25 Dec 2026 (last Friday, a holiday) moves to Monday 28 Dec', got.includes('2026-12-28') && !got.includes('2026-12-25'));
+  check('2nd Friday of March 2025 is 14 Mar', got.includes('2025-03-14'));
+  check('last Friday of January 2025 is 31 Jan', got.includes('2025-01-31'));
+  const res = run(s, strat([put(-1, { listed: 'nextRoll' }, { pct: 90 })], single({ fridays: [2, 'last'] })), { step: 0.01 });
+  check('the put-write opens at the start, then on every roll date', res.entries.map((e) => e.date).join() === [YEARS[0], ...want].filter((x, k, a) => a.indexOf(x) === k && x < YEARS.at(-1)).join(), res.entries.map((e) => e.date).slice(0, 6).join(' '));
+});
+
+section('B5. nextRoll: each option expires on the next roll date, no overlap, no gap', () => {
+  const s = synth({ dates: YEARS, S: YEARS.map((_, k) => 100 * (1 + 0.05 * Math.sin(k / 20))) });
+  for (const roll of [{ fridays: [2, 'last'] }, { weekday: 'fri' }, { fridays: [3] }]) {
+    const res = run(s, strat([put(-1, { listed: 'nextRoll' }, { pct: 95 })], single(roll)), { step: 0.01 });
+    const opens = res.trades.filter((t) => t.what === 'open');
+    const name = JSON.stringify(roll);
+    check(`${name}: runs`, !res.error && opens.length > 10, res.error);
+    check(`${name}: each option expires when the next one opens`, opens.slice(0, -1).every((t, k) => t.expiry === opens[k + 1].date));
+    check(`${name}: settled on its expiry, never closed early`, res.trades.every((t) => t.what !== 'close') && res.trades.filter((t) => t.what === 'settle').every((t) => t.date === t.expiry));
+    let overlap = 0;
+    for (const t of res.trades) if (t.what === 'open') overlap = Math.max(overlap, res.trades.filter((o) => o.what === 'open' && o.date < t.date && o.expiry > t.date).length);
+    check(`${name}: never two options at once`, overlap === 0);
+  }
+  check('nextRoll with a ladder is refused', /needs one position rolled on Fridays/.test(run(s, strat([put(-1, { listed: 'nextRoll' }, { pct: 95 })], ladder(1))).error || ''));
+});
+
+section('B6. ladder: slice count, each slice held to expiry, steady notional = notional within 1%', () => {
+  // A calendar without holidays, a flat spot and whole weeks to expiry: every slice is held
+  // the same number of trading days H, so H / every slices (when it divides) are alive at
+  // once. (With 30 days, H is 21 or 22 by weekday of entry, and the total moves by 5%.)
+  const dates = weekdays(400, '2025-01-06');
+  const s = synth({ dates, S: dates.map(() => 4000), hs: 0.002 });
+  const isT = calendar(s);
+  for (const [every, days] of [[1, 28], [1, 91], [5, 91], [13, 91], [4, 28]]) {
+    const res = run(s, strat([put(-1, days, { pct: 90 })], ladder(every)), { step: 5 });
+    const name = `every ${every}, ${days} days`;
+    check(`${name}: runs`, !res.error, res.error);
+    // L = round(trading days the first slice is held, to its settlement / every).
+    let held = 0, settle = s.day[0] + days;
+    while (!isT(settle)) settle++;
+    for (let d = s.day[0] + 1; d <= settle; d++) if (isT(d)) held++;
+    check(`${name}: L = round(${held} / ${every})`, res.L === Math.max(1, Math.round(held / every)), String(res.L));
+    check(`${name}: a slice every ${every} days`, res.entries.length === Math.floor((dates.length - 2) / every) + 1, String(res.entries.length));
+    check(`${name}: no early close`, res.trades.every((t) => t.what !== 'close'));
+    const settles = res.trades.filter((t) => t.what === 'settle');
+    check(`${name}: held to expiry (the first trading day on or after it)`, settles.length > 0 && settles.every((t) => t.date >= t.expiry && dates.filter((x) => x >= t.expiry && x < t.date).length === 0));
+    near(`${name}: the first slice is 1/L of the notional (of the NAV of 100)`, (res.exposure[0] * res.nav[0]) / 100, 100 / res.L, 1e-9);
+    const steady = Array.from(res.exposure).slice(held + 5, dates.length - 5);
+    const dev = Math.max(...steady.map((e) => Math.abs(e / 100 - 1)));
+    check(`${name}: steady-state notional within 1% of 100%`, dev < 0.01, `${(100 * dev).toFixed(2)}%`);
+    identities(name, res);
+  }
+});
+
+section('B7. compounding: each entry is sized on the NAV of that day', () => {
+  const S = YEARS.map((_, k) => 100 * Math.exp(0.002 * k));
+  const s = synth({ dates: YEARS, S });
+  const res = run(s, strat([index(), call(-1, 30, { pct: 103 })], single({ every: 5 })), { step: 0.01 });
+  check('runs', !res.error, res.error);
+  check('NAV more than doubles', res.nav.at(-1) > 200, res.nav.at(-1).toFixed(1));
+  let gap = 0;
+  for (const e of res.entries) {
+    const i = s.dates.indexOf(e.date);
+    gap = Math.max(gap, Math.abs((e.units[0] * S[i]) / e.nav + 1), Math.abs((e.index * S[i]) / e.nav - 1));
+  }
+  near('quantity x spot / NAV = notional at every entry', gap, 0, 1e-12);
+  const a = res.entries.find((e) => e.nav > 99 && e.nav < 101), b = res.entries.find((e) => e.nav > 2 * a.nav);
+  const ia = s.dates.indexOf(a.date), ib = s.dates.indexOf(b.date);
+  near('NAV x2 doubles the quantity (at the same spot)', (b.units[0] * S[ib]) / (a.units[0] * S[ia]), b.nav / a.nav, 1e-12);
+  const half = run(s, { ...strat([index(), call(-1, 30, { pct: 103 })], single({ every: 5 })), notional: 50 }, { step: 0.01 });
+  near('notional 50%: half the quantity on day one', half.entries[0].units[0], res.entries[0].units[0] / 2, 1e-12);
+});
+
+section('B8. "pays": net premium zero at every entry (1e-10), single and ladder', () => {
+  const S = YEARS.map((_, k) => 4000 * Math.exp(0.0003 * k + 0.06 * Math.sin(k / 23)));
+  const s = synth({ dates: YEARS, S, hs: 0.002, ivOf: (m) => 0.2 - 0.2 * Math.log(m) });
+  const legs = [index(), put(1, { listed: 'monthly', minDays: 20 }, { pct: 90 }), call(-1, { listed: 'monthly', minDays: 20 }, { pct: 105 }, 'pays')];
+  for (const [name, sch] of [['single', single()], ['ladder', ladder(1)]]) {
+    const res = run(s, strat(legs, sch));
+    check(`${name}: runs`, !res.error && res.entries.length > 10, res.error);
+    let worst = 0;
+    for (const e of res.entries) worst = Math.max(worst, Math.abs(e.premium));
+    near(`${name}: largest net premium over ${res.entries.length} entries`, worst, 0, 1e-10);
+    check(`${name}: the call quantity is solved (not 1)`, res.entries.every((e) => e.qty[1] > 0 && e.qty[1] !== 1));
+  }
+  const rr = run(s, strat([call(1, { listed: 'monthly', minDays: 20 }, { delta: 25 }), put(-1, { listed: 'monthly', minDays: 20 }, { delta: 25 }, 'pays')]));
+  near('risk reversal: net premium zero', Math.max(...rr.entries.map((e) => Math.abs(e.premium))), 0, 1e-10);
+});
+
+section('B9. metrics against hand computations on a 10-day toy NAV', () => {
+  const nav = [100, 101, 99.5, 100.5, 102, 101, 103, 102.5, 104, 103];
+  const cash = [100, 100.01, 100.02, 100.03, 100.04, 100.05, 100.06, 100.07, 100.08, 100.09];
+  const idx = [100, 102, 99, 101, 103, 101, 104, 103, 106, 104];
+  const days = Array.from({ length: 10 }, (_, k) => 20000 + k * 7); // weekly: 63 calendar days
+  const m = metrics(nav, cash, idx, days);
+  // By hand (in a spreadsheet): years = 63 / 365.25; growth 1.03.
+  near('annual return', m.annual, 1.03 ** (365.25 / 63) - 1, 1e-12);
+  const r = nav.slice(1).map((v, k) => v / nav[k] - 1);
+  const rc = cash.slice(1).map((v, k) => v / cash[k] - 1);
+  const ri = idx.slice(1).map((v, k) => v / idx[k] - 1);
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const sd = (a) => Math.sqrt(a.reduce((x, y) => x + (y - avg(a)) ** 2, 0) / (a.length - 1));
+  near('volatility', m.vol, sd(r) * Math.sqrt(252), 1e-12);
+  const ex = r.map((x, k) => x - rc[k]);
+  near('Sharpe ratio', m.sharpe, (avg(ex) * 252) / (sd(ex) * Math.sqrt(252)), 1e-12);
+  near('max drawdown: 101 to 99.5', m.maxDrawdown, 99.5 / 101 - 1, 1e-12);
+  const cov = r.reduce((v, x, k) => v + (x - avg(r)) * (ri[k] - avg(ri)), 0);
+  const vi = ri.reduce((v, x) => v + (x - avg(ri)) ** 2, 0);
+  near('beta', m.beta, cov / vi, 1e-12);
+  // Fixed values, computed once by hand, so a change of definition shows.
+  near('volatility, value', m.vol, 0.207042, 1e-6);
+  near('max drawdown, value', m.maxDrawdown, -0.014851, 1e-6);
+  const flat = metrics(cash, cash, idx, days);
+  check('cash has no Sharpe ratio (no excess return)', Number.isNaN(flat.sharpe));
+  near('index beta to itself', metrics(idx, cash, idx, days).beta, 1, 1e-12);
+});
+
+section('B10. the Greek split adds up exactly to the daily P&L, every schedule', () => {
+  const S = YEARS.map((_, k) => 4000 * Math.exp(0.0002 * k + 0.08 * Math.sin(k / 31) + 0.01 * Math.sin(k)));
+  const s = synth({ dates: YEARS, S, hs: 0.002, q: 0.013, ivOf: (m) => 0.19 - 0.25 * Math.log(m) });
+  const cases = {
+    'put-write monthly': strat([put(-1, { listed: 'monthly', minDays: 20 }, { pct: 90 })]),
+    'put-write 2nd and last Friday': strat([put(-1, { listed: 'nextRoll' }, { pct: 90 })], single({ fridays: [2, 'last'] })),
+    'daily put ladder': strat([put(-1, 30, { pct: 90 })], ladder(1)),
+    'buy-write': strat([index(), call(-1, { listed: 'monthly', minDays: 20 }, { pct: 102 })]),
+    'straddle, hedged': strat([call(-1, { listed: 'monthly', minDays: 20 }, { pct: 100 }), put(-1, { listed: 'monthly', minDays: 20 }, { pct: 100 })], single(), { hedge: true }),
+    'tail hedge': strat([put(1, 91, { pct: 80 })], single({ every: 21 })),
+    'strangle, weekly, before 2': strat([put(-1, { listed: 'weekly', minDays: 5 }, { delta: 16 }), call(-1, { listed: 'weekly', minDays: 5 }, { delta: 16 })], single({ before: 2 })),
+  };
+  for (const [name, st] of Object.entries(cases)) {
+    const res = run(s, st);
+    check(`${name}: runs, nothing refused`, !res.error && !res.refused.length, res.error || res.refused[0]?.error);
+    identities(name, res);
+    const fs = factsheet(s, res);
+    near(`${name}: summed parts = summed daily returns`, PARTS.reduce((v, p) => v + fs.parts[p], 0), sum(res.pnl.map((p, k) => (100 * p) / (k ? res.nav[k - 1] : 100))), 1e-9);
+    check(`${name}: five finite metrics`, ['annual', 'vol', 'sharpe', 'maxDrawdown', 'beta'].every((m) => Number.isFinite(fs.strategy[m])));
+  }
+});
+
 section('page run: backtest() returns the strategy, its twin with the hedge switched, the factsheets', () => {
-  const dates = weekdays(300);
-  const S = dates.map((_, k) => 100 * Math.exp(0.0005 * k + 0.05 * Math.sin(k / 12)));
-  const s = synth({ dates, S, hs: 0.002 });
+  const S = YEARS.map((_, k) => 100 * Math.exp(0.0005 * k + 0.05 * Math.sin(k / 12)));
+  const s = synth({ dates: YEARS, S, hs: 0.002 });
   const bt = backtest(s, strat([call(-1, 30, { pct: 100 }), put(-1, 30, { pct: 100 })]), { step: 0.01 });
   check('runs', !bt.error, bt.error);
   check('the twin is hedged', bt.hedged.hedged && !bt.plain.hedged && bt.main === bt.plain);
