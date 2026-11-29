@@ -16,7 +16,7 @@ import argparse
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -71,6 +71,11 @@ def prepare(raw, day, snap, u, filtered=True):
     filters of the spec: two-sided, not too wide, 1 to 800 days, the preferred root when two
     roots share an expiry."""
     q = raw.copy()
+    # Before 2015 the AM-settled monthlies carry the Saturday after their last trading day as
+    # expiry date (OSI convention): they settle on the Friday's opening print.
+    sat = {e: (date.fromisoformat(e) - timedelta(days=1)).isoformat() for e in set(q['expiry']) if date.fromisoformat(e).weekday() == 5}
+    if sat:
+        q['expiry'] = q['expiry'].map(lambda e: sat.get(e, e))
     t0 = snapshot_time(day, snap)
     settle = {root: time.fromisoformat(C.SETTLE_TIME[s]) for root, s in u['settle'].items()}
     exp_dt = {(e, r): datetime.combine(date.fromisoformat(e), settle.get(r, time(16, 0)), TZ)
