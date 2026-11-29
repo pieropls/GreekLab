@@ -74,7 +74,7 @@ UNDERLYINGS = {
                 settle={'SPX': 'open', 'SPXW': 'close'},
                 strike_step=5, exercise='european', live=True, events=EVENTS),
     'ndx': dict(name='Nasdaq-100', label='NDX', parents=['NDX.OPT', 'NDXP.OPT'], prefer_root='NDXP',
-                settle={'NDX': 'open', 'NDXP': 'close'}, strike_step=10, exercise='european', live=False, events=[]),
+                settle={'NDX': 'open', 'NDXP': 'close'}, strike_step=10, exercise='european', live=True, events=EVENTS),
     'rut': dict(name='Russell 2000', label='RUT', parents=['RUT.OPT', 'RUTW.OPT'], prefer_root='RUTW',
                 settle={'RUT': 'open', 'RUTW': 'close'}, strike_step=5, exercise='european', live=True, events=EVENTS),
 }

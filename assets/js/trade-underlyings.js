@@ -8,6 +8,6 @@ const EVENTS = [['Aug 2015', '2015-08-17', '2015-09-04'], ['Feb 2018', '2018-01-
 
 export const UNDERLYINGS = [
   { key: 'spx', name: 'S&P 500', label: 'SPX', strikeStep: 5, exercise: 'european', live: true, events: EVENTS },
-  { key: 'ndx', name: 'Nasdaq-100', label: 'NDX', strikeStep: 10, exercise: 'european', live: false, events: [] },
+  { key: 'ndx', name: 'Nasdaq-100', label: 'NDX', strikeStep: 10, exercise: 'european', live: true, events: EVENTS },
   { key: 'rut', name: 'Russell 2000', label: 'RUT', strikeStep: 5, exercise: 'european', live: true, events: EVENTS },
 ];
