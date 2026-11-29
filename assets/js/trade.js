@@ -1134,7 +1134,7 @@ function renderBest() {
   }
   const t0 = performance.now();
   const rk = ranking();
-  const ms = performance.now() - t0;
+  B7.ms = performance.now() - t0;
   const { rows, ks, excluded, total } = rk;
   if (!ks.length || !rows.length) {
     head.textContent = !ks.length ? 'The period holds no whole month: choose a longer one to rank the strategies.' : 'No strategy of this filter can run on every month of the period.';
@@ -1146,7 +1146,7 @@ function renderBest() {
   const w = rows[0];
   head.innerHTML = `From ${monthText(S.months[ks[0]])} to ${monthText(S.months[ks.at(-1)])}, the best of ${total.toLocaleString('en-US')} strategies by ${rankName} is <em>${w.x.name}</em>: ${pctS(100 * w.m.annual)} a year, Sharpe ratio ${num(w.m.sharpe)}, max drawdown ${pctS(100 * w.m.maxDrawdown)}.` +
     (excluded ? ` ${plural(excluded, 'strategy')} could not run on every month of the period (a strike outside the data on some entry) and ${excluded === 1 ? 'is' : 'are'} left out.` : '') +
-    ` <span class="muted small">Ranked on month-end values in ${Math.max(1, Math.round(ms))} ms.</span>`;
+    ' The ranking uses month-end values, so its numbers differ a little from the factsheet\'s daily ones.';
   const top = rows.slice(0, 10);
   const loadBtn = (x) => `<button type="button" class="chip load" data-id="${x.id}" title="Load it into 02 and rerun everything">Load</button>`;
   const cur = (x) => same(x.strategy, state.st);
