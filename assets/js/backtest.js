@@ -320,7 +320,9 @@ function finiteRange(s, i, tau) {
 }
 
 // The strike of a leg entered on day i with time to expiry tau, rounded to the strike
-// step; or {error}, one plain sentence.
+// step; or {error}, one plain sentence. A strike within one strike step of the range the
+// surface covers at that expiry is accepted (the rounding to the step, or a forward a
+// little below spot, must not refuse it), priced with the vol at the edge (markVol).
 export function strikeOf(s, i, L, tau, step) {
   const S = s.S[i];
   const F = forward(s, i, tau);
@@ -329,9 +331,10 @@ export function strikeOf(s, i, L, tau, step) {
   const range = finiteRange(s, i, tau);
   const what = `The ${legName(L)} at ${strikeText(L)}`;
   if (!range) return { error: `${what} has no quotes at its expiry on ${date}: the surface is empty there.` };
+  const near = (K) => Number.isFinite(vol(s, i, tau, K / F)) || (K >= range[0] * F - step && K <= range[1] * F + step);
   if (L.strike.pct != null) {
     const K = round((L.strike.pct / 100) * S);
-    if (Number.isFinite(vol(s, i, tau, K / F))) return { K };
+    if (near(K)) return { K };
     const side = K / F < range[0] ? `below ${pctText((range[0] * F) / S)}` : `above ${pctText((range[1] * F) / S)}`;
     return { error: `${what} is outside the data on ${date}: the surface has no strike ${side} of spot at that expiry.` };
   }
@@ -351,7 +354,7 @@ export function strikeOf(s, i, L, tau, step) {
     else b = c;
   }
   const K = round(Math.exp(0.5 * (a + b)) * F);
-  if (!Number.isFinite(vol(s, i, tau, K / F))) return { error: `${what} rounds to the strike ${K}, just outside the data on ${date}.` };
+  if (!near(K)) return { error: `${what} rounds to the strike ${K}, just outside the data on ${date}.` };
   return { K };
 }
 
@@ -378,9 +381,9 @@ export function validate(strategy) {
       return '"Next roll date" needs one position rolled on Fridays (every Friday, or chosen Fridays of the month).';
     if (L.strike.pct != null && !(L.strike.pct > 0 && L.strike.pct <= 300)) return 'A strike in % of spot is between 1 and 300.';
     if (L.strike.delta != null && !(L.strike.delta >= 1 && L.strike.delta <= 99)) return 'A delta strike is between 1 and 99.';
-    if (L.qty !== 'pays' && !(L.qty > 0)) return 'A quantity is above 0, or "pays for the others".';
+    if (L.qty !== 'pays' && !(L.qty > 0 && L.qty <= 10)) return 'A quantity is between 0.01 and 10 options per unit of notional, or "pays for the others".';
   }
-  for (const L of legs) if (L.type === 'index' && !(L.qty > 0)) return 'The index line has a quantity above 0.';
+  for (const L of legs) if (L.type === 'index' && !(L.qty > 0 && L.qty <= 10)) return 'The index line has a quantity between 0.01 and 10.';
   if (options.some((L) => L.qty === 'pays') && !options.some((L) => L.qty !== 'pays'))
     return '"Pays for the others" needs another option line with a number as its quantity.';
   if (!((strategy.notional ?? 100) > 0 && (strategy.notional ?? 100) <= 500)) return 'The notional is between 1% and 500% of the strategy\'s value.';
