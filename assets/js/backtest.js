@@ -689,7 +689,7 @@ function timeline(res, days) {
     if (t.type === 'index') continue;
     const id = `${t.slice}:${t.leg}`;
     if (t.what === 'open' && t.k < days) bars.set(id, { slice: t.slice, leg: t.leg, type: t.type, side: t.side, K: t.K, expiry: t.expiry, from: t.k, to: null, end: null, price: t.price });
-    else if (t.what !== 'open' && bars.has(id)) Object.assign(bars.get(id), { to: t.k, end: t.what });
+    else if (t.what !== 'open' && bars.has(id)) Object.assign(bars.get(id), { to: t.k, end: t.what, exitPrice: t.price });
   }
   return [...bars.values()];
 }

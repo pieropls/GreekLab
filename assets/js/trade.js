@@ -1,24 +1,28 @@
-// The Trade page (trade/index.html): the builder, then the backtest of the position on the
-// underlying's surface (_gen/trade/<key>-*), every number from the engine (backtest.js).
-// Strategy-agnostic: a strategy is data ({legs, roll, hedge, start, end}); presets come
-// from the vanilla structures of CATALOGUE (legs.js) with no per-strategy code.
+// The Trade page (trade/index.html): a systematic option strategy built the way a desk
+// builds one, tested on the underlying's daily surface (_gen/trade/<key>-*), cash in
+// T-bills (_gen/trade/tbill.json). Every number comes from the engine (backtest.js); the
+// shelf, the search grid, the sentence and the rulebook from trade-strategies.js. No
+// per-strategy code: a strategy is data.
 
 import { injectHeader, renderMath, toc, fmt, fmtSigned } from './ui.js';
 import { Plot, C, el, chip, setOn } from './charts.js';
 import { CATALOGUE } from './legs.js';
 import { UNDERLYINGS } from './trade-underlyings.js';
-import { loadSurface, backtest, stats, regimes, moves, events, fmtDate, halfSpread } from './backtest.js';
+import {
+  loadSurface, withCash, backtest, run, metrics, factsheet, regimes, moves, events, impliedRealised, fmtDate, dayNumber, isoOf, halfSpread, PARTS as PART_IDS,
+} from './backtest.js';
+import { SHELF, FAMILIES, sentence, rulebook, encode, decode, fromVanilla, strikeWords } from './trade-strategies.js';
 
 const d3 = window.d3;
 const GEN = new URL('../../_gen/trade/', import.meta.url).href;
-const DAY_MS = 86400000;
 const GREY = '#C9C9C4';
-const SHORTCUTS = [['1W', 7], ['1M', 30], ['3M', 91], ['6M', 182], ['1Y', 365]];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const q1 = (sel, root = document) => root.querySelector(sel);
 
 // ---------------------------------------------------------------------------
-// Formats: P&L in % of notional, one decimal and a sign; daily averages two decimals; a
-// missing value is n/a with the reason on hover.
+// Formats: returns in % with one decimal and a sign (daily averages two); a missing value
+// is n/a with the reason on hover; dates 12 Mar 2026.
 
 const na = (why) => `<span class="na" title="${why}">n/a</span>`;
 const pctS = (v, dp = 1, why = 'not defined for this run') => (Number.isFinite(v) ? `${fmtSigned(v, dp)}%` : na(why));
@@ -26,9 +30,10 @@ const pct = (v, dp = 1, why = 'not defined for this run') => (Number.isFinite(v)
 const num = (v, dp = 2, why = 'not defined for this run') => (Number.isFinite(v) ? fmt(v, dp) : na(why));
 const signCls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 const monthText = (ym) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
-const dayOf = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
-const isoOf = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const shortDate = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
+const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+const pts = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–');
+const level = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
 // Dates typed as "3 Mar 2026" or "2026-03-03".
 function parseDate(text) {
@@ -40,148 +45,60 @@ function parseDate(text) {
   return mo < 0 ? null : `${m[3]}-${String(mo + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 
-// Axis ticks for a span of days: years, quarters, months or weeks; labels as dates.
+// Axis ticks for a span of day numbers: years, quarters, months or weeks.
 function dateTicks([a, b]) {
   const span = b - a;
   const out = [];
-  const start = new Date(a * DAY_MS);
   if (span <= 120) {
-    // Mondays, every week up to 45 days, every other week beyond.
     const every = span <= 45 ? 1 : 2;
     let n = 0;
-    for (let d = Math.ceil(a); d <= b; d++) if (new Date(d * DAY_MS).getUTCDay() === 1 && n++ % every === 0) out.push(d);
-    return { ticks: out, format: (d) => { const x = new Date(d * DAY_MS); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`; } };
+    for (let d = Math.ceil(a); d <= b; d++) if ((d + 3) % 7 === 0 && n++ % every === 0) out.push(d);
+    return { ticks: out, format: (d) => { const x = isoOf(d); return `${+x.slice(8)} ${MONTHS[+x.slice(5, 7) - 1]}`; } };
   }
-  const step = span > 3 * 365 ? 12 : span > 500 ? 3 : 1;
-  let y = start.getUTCFullYear(), m = start.getUTCMonth();
+  const step = span > 6 * 365 ? 24 : span > 3 * 365 ? 12 : span > 500 ? 3 : 1;
+  let [y, m] = isoOf(a).slice(0, 7).split('-').map(Number);
+  m -= 1;
   for (;;) {
-    const d = Date.UTC(y, m, 1) / DAY_MS;
+    const d = Date.UTC(y, m, 1) / 86400000;
     if (d > b) break;
-    if (d >= a && m % step === 0) out.push(d);
-    m++;
-    if (m === 12) { m = 0; y++; }
+    if (d >= a && (step >= 12 ? m === 0 && (y % (step / 12) === 0) : m % step === 0)) out.push(d);
+    if (++m === 12) [y, m] = [y + 1, 0];
   }
-  return { ticks: out, format: (d) => { const x = new Date(d * DAY_MS); return step === 12 ? String(x.getUTCFullYear()) : `${MONTHS[x.getUTCMonth()]} ${x.getUTCFullYear()}`; } };
+  return { ticks: out, format: (d) => (step >= 12 ? isoOf(d).slice(0, 4) : shortDate(isoOf(d))) };
 }
-
-// ---------------------------------------------------------------------------
-// Strategies: the default (the user's example), the vanilla presets, the URL encoding.
-
-const IDEA = {
-  legs: [
-    { side: 1, type: 'call', tenor: 30, strike: { pct: 102 }, qty: 1 },
-    { side: -1, type: 'put', tenor: 182, strike: { delta: 25 }, qty: 'finance' },
-  ],
-  roll: { every: 5 }, hedge: false,
-};
-// A vanilla page's legs: reference strikes become % of spot (reference spot 100),
-// maturities tenors in days (3M 91, 6M 182), stock an index leg, quantities stay; rolled at
-// expiry, or 5 days before the near expiry when the legs expire on different dates.
-function fromVanilla(entry) {
-  const st = entry.strategy;
-  const tenorOf = (T) => {
-    const d = Math.round(T * 365);
-    const near = SHORTCUTS.find(([, v]) => Math.abs(v - d) <= 1);
-    return near ? near[1] : d;
-  };
-  const legs = st.legs.map((L) => ({ side: L.side, type: L.type, tenor: tenorOf(L.T), strike: { pct: L.K }, qty: L.qty }));
-  if (st.stock) legs.unshift({ side: Math.sign(st.stock), type: 'index', qty: Math.abs(st.stock) });
-  const several = new Set(st.legs.map((L) => L.T)).size > 1;
-  return { legs, roll: several ? { before: 5 } : { atExpiry: true }, hedge: false };
+const xsOf = (dates) => dates.map(dayNumber);
+const snapper = (xs) => (v) => xs[Math.max(0, Math.min(xs.length - 1, d3.bisector((x) => x).center(xs, v)))];
+const yRange = (series, [a, b]) => d3.extent(series.flatMap((s) => s.points.filter((p) => p[0] >= a && p[0] <= b).map((p) => p[1])));
+// Log-scale ticks: 1, 2, 5 times powers of ten inside the range, at most about six.
+function logTicks([lo, hi]) {
+  const out = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const k of [1, 2, 5]) out.push(k * 10 ** e);
+  const inside = out.filter((v) => v >= lo && v <= hi);
+  return inside.length > 6 ? inside.filter((v) => String(v)[0] !== '5') : inside;
 }
-const VANILLAS = CATALOGUE.filter((e) => e.section === 'vanillas' && e.live);
-const PRESETS = { idea: IDEA, ...Object.fromEntries(VANILLAS.map((e) => [e.slug, fromVanilla(e)])) };
-const clone = (x) => JSON.parse(JSON.stringify(x));
-// Start from none: one plain leg to change, or to add others to.
-const PLAIN = { side: 1, type: 'call', tenor: 30, strike: { pct: 100 }, qty: 1 };
-const sameLegs = (a, b) => JSON.stringify({ l: a.legs, r: a.roll }) === JSON.stringify({ l: b.legs, r: b.roll });
+const table = (cols, head, rows, cls = '') => el('div', 'table-wrap', `<table class="${cls}"><colgroup>${cols.map((w) => `<col style="width: ${w}%">`).join('')}</colgroup>` +
+  `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
 
-// Legs in the URL: side (b, s) . type (c, p, i) . tenor . strike (p102, d25) . size (1, f).
-const encodeLeg = (L) => [L.side > 0 ? 'b' : 's', L.type[0], ...(L.type === 'index' ? [] : [L.tenor, L.strike.delta != null ? `d${L.strike.delta}` : `p${L.strike.pct}`]), L.qty === 'finance' ? 'f' : L.qty].join('.');
-function decodeLeg(t) {
-  const p = t.split('.');
-  const side = p[0] === 's' ? -1 : 1;
-  const type = { c: 'call', p: 'put', i: 'index' }[p[1]];
-  if (!type) return null;
-  if (type === 'index') return { side, type, qty: +p[2] || 1 };
-  const strike = p[3]?.[0] === 'd' ? { delta: +p[3].slice(1) } : { pct: +(p[3] || 'p100').slice(1) };
-  return { side, type, tenor: +p[2] || 30, strike, qty: p[4] === 'f' ? 'finance' : +p[4] || 1 };
-}
-const encodeRoll = (r) => (r.atExpiry ? 'x' : r.every != null ? `e${r.every}` : `b${r.before}`);
-const decodeRoll = (t) => (t?.[0] === 'e' ? { every: +t.slice(1) || 5 } : t?.[0] === 'b' ? { before: +t.slice(1) || 5 } : t === 'x' ? { atExpiry: true } : null);
-
-// ---------------------------------------------------------------------------
-// Page state
-
-const state = { u: UNDERLYINGS.find((u) => u.live).key, preset: 'idea', ...clone(IDEA), rollN: { every: 5, before: 5 }, period: 'all', from: null, to: null };
-let surf = null;
-let last = null; // the last valid run
-
-function readURL() {
-  const q = new URLSearchParams(location.search);
-  if (q.get('u') && UNDERLYINGS.some((u) => u.key === q.get('u') && u.live)) state.u = q.get('u');
-  const s = q.get('s');
-  if (s && PRESETS[s]) Object.assign(state, { preset: s, ...clone(PRESETS[s]) });
-  else if (q.get('legs')) {
-    const legs = q.get('legs').split('_').map(decodeLeg).filter(Boolean);
-    if (legs.length) Object.assign(state, { preset: 'none', legs, roll: decodeRoll(q.get('roll')) || { atExpiry: true }, hedge: false });
+// A legend of chips that toggle series: [{id, label, color, ...}], shown (object), onToggle.
+function legend(items, shown, onToggle) {
+  const row = el('div', 'ctl-chips');
+  for (const it of items) {
+    const b = chip(it.label, shown[it.id], () => {
+      shown[it.id] = !shown[it.id];
+      setOn(b, shown[it.id]);
+      onToggle();
+    }, it);
+    b.title = it.title || `Show or hide ${it.label}`;
+    row.appendChild(b);
   }
-  if (q.get('hedge') === '1') state.hedge = true;
-  if (q.get('roll') && s && PRESETS[s]) state.roll = decodeRoll(q.get('roll')) || state.roll;
-  if (['6m', '3m'].includes(q.get('p'))) state.period = q.get('p');
-  if (q.get('from') || q.get('to')) Object.assign(state, { period: 'custom', from: q.get('from'), to: q.get('to') });
-  if (state.roll.every != null) state.rollN.every = state.roll.every;
-  if (state.roll.before != null) state.rollN.before = state.roll.before;
+  return row;
 }
-
-function writeURL() {
-  const q = new URLSearchParams();
-  if (state.u !== UNDERLYINGS.find((u) => u.live).key) q.set('u', state.u);
-  const preset = state.preset !== 'none' && sameLegs(state, PRESETS[state.preset]);
-  if (preset) q.set('s', state.preset);
-  else {
-    q.set('legs', state.legs.map(encodeLeg).join('_'));
-    q.set('roll', encodeRoll(state.roll));
-  }
-  if (state.hedge) q.set('hedge', '1');
-  if (state.period === 'custom') {
-    if (state.from) q.set('from', state.from);
-    if (state.to) q.set('to', state.to);
-  } else if (state.period !== 'all') q.set('p', state.period);
-  history.replaceState(null, '', `${location.pathname}?${q.toString().replaceAll('%2C', ',')}`);
-}
-
-// The run's period: all the data built, its last 6 or 3 months, or two dates.
-function periodDates() {
-  const lastDay = surf.dates[surf.n - 1];
-  if (state.period === 'custom') return { start: state.from || surf.dates[0], end: state.to || lastDay };
-  if (state.period === 'all') return { start: surf.dates[0], end: lastDay };
-  const months = state.period === '6m' ? 6 : 3;
-  const d = new Date(`${lastDay}T00:00:00Z`);
-  d.setUTCMonth(d.getUTCMonth() - months);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return { start: d.toISOString().slice(0, 10), end: lastDay };
-}
-const strategy = () => ({ legs: state.legs, roll: state.roll, hedge: state.hedge, ...periodDates() });
-const underlying = () => UNDERLYINGS.find((u) => u.key === state.u);
-
-// ---------------------------------------------------------------------------
-// Small DOM helpers
-
-const q1 = (sel, root = document) => root.querySelector(sel);
 function select(options, value, title, onChange, width = null) {
   const wrap = el('span', 'sel');
   const s = el('select');
   s.title = title;
   if (width) s.style.width = `${width}ch`;
-  for (const o of options) {
-    if (o.group) {
-      const g = el('optgroup');
-      g.label = o.group;
-      for (const x of o.options) g.appendChild(Object.assign(el('option', null, x.label), { value: x.value }));
-      s.appendChild(g);
-    } else s.appendChild(Object.assign(el('option', null, o.label), { value: o.value }));
-  }
+  for (const o of options) s.appendChild(Object.assign(el('option', null, o.label), { value: o.value }));
   s.value = value;
   s.addEventListener('change', () => onChange(s.value));
   wrap.appendChild(s);
@@ -209,629 +126,1195 @@ function numberInput(value, title, onChange, { width = 4, min = -Infinity, max =
   });
   return i;
 }
-const row = (label, title, ...children) => {
-  const r = el('div', 'brow');
-  const l = el('span', 'blabel', label);
-  l.title = title;
-  const c = el('div', 'bctl');
-  c.append(...children);
-  r.append(l, c);
-  return r;
+// A collapsed box with its toggle as the first line (the Data and method style).
+function foldBox(label, body, onOpen = null) {
+  const box = el('div', 'method-box fold');
+  const t = el('button', 'formula-toggle method-toggle', `${label} ↓`);
+  t.type = 'button';
+  t.setAttribute('aria-expanded', 'false');
+  const inner = el('div', 'method-body');
+  inner.hidden = true;
+  inner.appendChild(body);
+  t.addEventListener('click', () => {
+    inner.hidden = !inner.hidden;
+    t.setAttribute('aria-expanded', String(!inner.hidden));
+    t.textContent = `${label} ${inner.hidden ? '↓' : '↑'}`;
+    if (!inner.hidden && onOpen) onOpen();
+  });
+  box.append(t, inner);
+  return box;
+}
+
+// ---------------------------------------------------------------------------
+// State and the URL
+
+const LIVE = UNDERLYINGS.filter((u) => u.live);
+const VANILLAS = Object.fromEntries(CATALOGUE.filter((e) => e.section === 'vanillas' && e.live).map((e) => [e.slug, e]));
+const state = {
+  u: LIVE[0].key, period: 'all', from: null, to: null,
+  st: clone(SHELF[0].strategy), src: { kind: 'shelf', id: SHELF[0].id }, family: SHELF[0].family,
+  nums: { before: 5, every: 21, ladder: 1, fridays: [2, 'last'] },
+  rank: 'sharpe', filter: 'all', log: false, variant: null,
+};
+const data = { tbill: null, surf: {}, meta: {}, val: {}, search: {} };
+let surf = null;
+let last = null; // the last valid run
+const underlying = () => UNDERLYINGS.find((u) => u.key === state.u);
+const shelfOf = (id) => SHELF.find((s) => s.id === id);
+const same = (a, b) => JSON.stringify(encode(a)) === JSON.stringify(encode(b));
+
+function readURL() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('u') && LIVE.some((u) => u.key === q.get('u'))) state.u = q.get('u');
+  if (q.get('shelf') && shelfOf(q.get('shelf'))) {
+    const s = shelfOf(q.get('shelf'));
+    Object.assign(state, { st: clone(s.strategy), src: { kind: 'shelf', id: s.id }, family: s.family });
+  } else if (q.get('s') && VANILLAS[q.get('s')]) {
+    Object.assign(state, { st: fromVanilla(VANILLAS[q.get('s')].strategy), src: { kind: 'vanilla', slug: q.get('s') }, family: null });
+  } else if (q.get('legs') != null) {
+    Object.assign(state, { st: decode({ legs: q.get('legs'), sched: q.get('r'), n: q.get('n'), h: q.get('h') }), src: { kind: 'link' }, family: q.get('f') && FAMILIES[q.get('f')] ? q.get('f') : null });
+  }
+  if (q.get('p') && PERIODS.some((p) => p.id === q.get('p'))) state.period = q.get('p');
+  if (q.get('from') || q.get('to')) Object.assign(state, { period: 'custom', from: q.get('from'), to: q.get('to') });
+  rememberNums();
+}
+function writeURL() {
+  const q = new URLSearchParams();
+  if (state.u !== LIVE[0].key) q.set('u', state.u);
+  const sh = state.src.kind === 'shelf' && shelfOf(state.src.id);
+  if (sh && same(sh.strategy, state.st)) q.set('shelf', sh.id);
+  else if (state.src.kind === 'vanilla' && same(fromVanilla(VANILLAS[state.src.slug].strategy), state.st)) q.set('s', state.src.slug);
+  else {
+    const e = encode(state.st);
+    q.set('legs', e.legs);
+    q.set('r', e.sched);
+    if (e.n !== '100') q.set('n', e.n);
+    if (e.h === '1') q.set('h', '1');
+    if (state.family) q.set('f', state.family);
+  }
+  if (state.period === 'custom') {
+    if (state.from) q.set('from', state.from);
+    if (state.to) q.set('to', state.to);
+  } else if (state.period !== 'all') q.set('p', state.period);
+  history.replaceState(null, '', `${location.pathname}?${q.toString()}`);
+}
+// The numbers typed in the roll rules, kept when switching rule.
+function rememberNums() {
+  const sc = state.st.schedule;
+  if (sc.mode === 'ladder') state.nums.ladder = sc.every;
+  else if (sc.roll.before != null) state.nums.before = sc.roll.before;
+  else if (sc.roll.every != null) state.nums.every = sc.roll.every;
+  else if (sc.roll.fridays) state.nums.fridays = [...sc.roll.fridays];
+}
+
+// ---------------------------------------------------------------------------
+// Periods: the whole data, three market episodes, the last three years and the last year,
+// or two dates; each clamped to the data built.
+
+const PERIODS = [
+  { id: 'all', label: 'All' },
+  { id: '2013-19', label: '2013–19', from: '2013-01-01', to: '2019-12-31' },
+  { id: '2020', label: '2020', from: '2020-01-01', to: '2020-12-31' },
+  { id: '2022', label: '2022', from: '2022-01-01', to: '2022-12-31' },
+  { id: '3y', label: 'Last 3Y', years: 3 },
+  { id: '1y', label: 'Last 1Y', years: 1 },
+];
+function rangeOf(p, s = surf) {
+  const first = s.dates[0], lastDay = s.dates[s.n - 1];
+  let a = first, b = lastDay;
+  if (p.from) [a, b] = [p.from, p.to];
+  if (p.years) {
+    const d = new Date(`${lastDay}T00:00:00Z`);
+    d.setUTCFullYear(d.getUTCFullYear() - p.years);
+    d.setUTCDate(d.getUTCDate() + 1);
+    a = d.toISOString().slice(0, 10);
+  }
+  a = a < first ? first : a;
+  b = b > lastDay ? lastDay : b;
+  return { start: a, end: b, ok: s.dates.filter((x) => x >= a && x <= b).length >= 20 };
+}
+function periodDates() {
+  if (state.period === 'custom') return { start: state.from || surf.dates[0], end: state.to || surf.dates[surf.n - 1] };
+  return rangeOf(PERIODS.find((p) => p.id === state.period));
+}
+const strategy = () => ({ ...state.st, underlying: state.u, ...periodDates() });
+const periodText = () => {
+  const p = periodDates();
+  return `From ${fmtDate(p.start)} to ${fmtDate(p.end)}`;
 };
 
 // ---------------------------------------------------------------------------
-// 01 Build
+// The top bar: underlying, period, Find the best
 
-const B = {};
-function builder(mount) {
-  const box = el('div', 'builder');
-  mount.appendChild(box);
-  // Underlying: the live ones, then the others greyed with "soon".
-  const uChips = UNDERLYINGS.map((u) => {
+const BAR = {};
+function bar(mount) {
+  mount.hidden = false;
+  const r1 = el('div', 'bar-row');
+  BAR.u = UNDERLYINGS.map((u) => {
     const b = chip(u.live ? u.label : `${u.label} <span class="soon">soon</span>`, u.key === state.u, () => {
       if (!u.live || u.key === state.u) return;
       state.u = u.key;
-      uChips.forEach((c, i) => setOn(c, UNDERLYINGS[i].key === state.u));
+      BAR.u.forEach((c, i) => setOn(c, UNDERLYINGS[i].key === state.u));
       load();
     });
-    b.title = u.live ? `${u.name} options` : `${u.name}: not built yet`;
+    b.title = u.live ? `Options on the ${u.name}` : `${u.name}: its data is not built yet`;
     if (!u.live) {
       b.disabled = true;
       b.classList.add('off');
     }
     return b;
   });
-  box.appendChild(row('Underlying', 'The index the options are written on', ...uChips));
-
-  // Start from: the user's idea or any of the 40 vanilla structures, by group.
-  const groups = [...new Set(VANILLAS.map((e) => e.group))].map((g) => ({ group: g, options: VANILLAS.filter((e) => e.group === g).map((e) => ({ value: e.slug, label: e.name })) }));
-  B.preset = select([{ value: 'none', label: 'none' }, { value: 'idea', label: 'Your idea' }, ...groups], state.preset,
-    'Fill the legs from a structure of the Vanillas section or from the example; none starts from one plain leg', (v) => {
-      state.preset = v;
-      if (v !== 'none') Object.assign(state, clone(PRESETS[v]), { hedge: state.hedge });
-      else state.legs = [clone(PLAIN)];
-      syncRoll();
-      legsTable();
-      changed();
+  const uBox = el('div', 'bar-group');
+  uBox.append(...BAR.u);
+  BAR.p = PERIODS.map((p) => {
+    const b = chip(p.label, state.period === p.id, () => {
+      if (b.disabled) return;
+      state.period = p.id;
+      periodChanged();
     });
-  B.presetNote = el('span', 'muted small');
-  box.appendChild(row('Start from', 'Fill the legs from a structure', B.preset, B.presetNote));
-
-  // The legs.
-  const wrap = el('div', 'table-wrap');
-  B.table = el('table', 'legs');
-  B.table.innerHTML = '<colgroup><col style="width: 11%"><col style="width: 11%"><col style="width: 31%"><col style="width: 23%"><col style="width: 19%"><col style="width: 5%"></colgroup>' +
-    '<thead><tr><th title="Buy or sell the leg">Side</th><th title="Call, put, or the index itself">Type</th><th title="Calendar days to expiry when the leg is opened">Tenor</th><th title="Strike in % of the spot, or by delta">Strike</th><th title="Units per 100 of notional, or sized so the premiums net to zero">Size</th><th></th></tr></thead><tbody></tbody>';
-  wrap.appendChild(B.table);
-  B.error = el('p', 'builder-error');
-  B.error.setAttribute('role', 'alert');
-  box.append(wrap, B.error);
-  // A new leg copies the last option leg (a straddle or a calendar is then one change away).
-  B.add = chip('+ leg', false, () => {
-    const options = state.legs.filter((L) => L.type !== 'index');
-    const lastLeg = options.at(-1);
-    state.legs.push(options.length >= 4 ? { side: 1, type: 'index', qty: 1 } : lastLeg ? { ...clone(lastLeg), qty: lastLeg.qty === 'finance' ? 1 : lastLeg.qty } : clone(PLAIN));
-    state.preset = 'none';
-    legsTable();
-    changed();
-  });
-  B.add.title = 'Add a leg: a copy of the last option leg, to change';
-  B.addNote = el('span', 'muted small', 'at most 4 option legs and 1 index leg');
-  const add = el('div', 'brow add');
-  add.append(B.add, B.addNote);
-  box.appendChild(add);
-
-  // Roll: at expiry, every N trading days, or N days before the shortest leg expires.
-  const mode = (key, html, title) => {
-    const lab = el('label', 'chip roll');
-    lab.title = title;
-    const radio = Object.assign(el('input'), { type: 'radio', name: 'roll', value: key });
-    lab.appendChild(radio);
-    lab.insertAdjacentHTML('beforeend', html);
-    radio.addEventListener('change', () => {
-      state.roll = key === 'atExpiry' ? { atExpiry: true } : { [key]: state.rollN[key] };
-      syncRoll();
-      changed();
-    });
-    return lab;
-  };
-  B.rollModes = {
-    atExpiry: mode('atExpiry', 'at expiry', 'Hold until the shortest leg expires, then open the same legs again the next trading day'),
-    every: mode('every', 'every <span data-n="every"></span> trading days', 'Close everything and open the same legs again every N trading days'),
-    before: mode('before', '<span data-n="before"></span> days before expiry', 'Close everything and open the same legs again when the shortest leg has N calendar days left'),
-  };
-  for (const key of ['every', 'before']) {
-    const n = numberInput(state.rollN[key], key === 'every' ? 'Trading days between two re-strikes' : 'Calendar days left on the shortest leg when it is rolled', (v) => {
-      state.rollN[key] = v;
-      if (state.roll[key] != null) {
-        state.roll = { [key]: v };
-        changed();
-      }
-    }, { width: 3, min: 1, max: 500 });
-    q1(`[data-n="${key}"]`, B.rollModes[key]).replaceWith(n);
-    B.rollModes[key].n = n;
-  }
-  box.appendChild(row('Roll', 'When the position is closed and opened again at the day\'s spot', ...Object.values(B.rollModes)));
-
-  // Delta hedge: off or daily.
-  B.hedge = [false, true].map((h) => {
-    const b = chip(h ? 'daily' : 'off', state.hedge === h, () => {
-      state.hedge = h;
-      B.hedge.forEach((c, i) => setOn(c, state.hedge === [false, true][i]));
-      changed();
-    });
-    b.title = h ? 'Every day at the snapshot, hold minus the position\'s delta in the index' : 'No hedge: the position keeps its delta';
     return b;
   });
-  box.appendChild(row('Delta hedge', 'Hedge the position\'s delta with the index, every day', ...B.hedge));
-
-  // Period: all the data built, the last 6 or 3 months, or two dates.
-  const PERIODS = [['all', 'All'], ['6m', 'Last 6 months'], ['3m', 'Last 3 months']];
-  B.period = PERIODS.map(([key, label]) => {
-    const b = chip(label, state.period === key, () => {
-      state.period = key;
-      syncPeriod();
-      changed();
-    });
-    b.title = key === 'all' ? 'Every day of the data built' : `The ${label.toLowerCase()} of the data built`;
-    return b;
-  });
+  const pBox = el('div', 'bar-group');
+  pBox.append(el('span', 'blabel', 'Period'), ...BAR.p);
+  r1.append(uBox, pBox);
+  const r2 = el('div', 'bar-row');
   const dateInput = (which) => {
     const i = el('input', 'num date');
     Object.assign(i, { type: 'text', autocomplete: 'off', spellcheck: false });
     i.addEventListener('change', () => {
       const v = parseDate(i.value);
-      if (!v) {
-        syncPeriod();
-        return;
-      }
+      if (!v) return syncBar();
       const clamped = v < surf.dates[0] ? surf.dates[0] : v > surf.dates[surf.n - 1] ? surf.dates[surf.n - 1] : v;
       const cur = periodDates();
       Object.assign(state, { period: 'custom', from: which === 'from' ? clamped : cur.start, to: which === 'to' ? clamped : cur.end });
-      syncPeriod();
-      changed();
+      periodChanged();
     });
     return i;
   };
-  B.from = dateInput('from');
-  B.to = dateInput('to');
-  box.appendChild(row('Period', 'The days the backtest runs on', ...B.period, el('span', 'muted', 'or from'), B.from, el('span', 'muted', 'to'), B.to));
-
-  B.time = el('p', 'muted small runtime');
-  box.append(B.time);
-  syncRoll();
-  legsTable();
+  BAR.from = dateInput('from');
+  BAR.to = dateInput('to');
+  BAR.span = el('span', 'muted small');
+  const dBox = el('div', 'bar-group');
+  dBox.append(el('span', 'muted', 'or from'), BAR.from, el('span', 'muted', 'to'), BAR.to, BAR.span);
+  BAR.best = el('button', 'chip go', 'Find the best strategy');
+  BAR.best.type = 'button';
+  BAR.best.title = 'Rank every strategy of the search on this underlying and period, in section 07';
+  BAR.best.addEventListener('click', () => {
+    renderBest();
+    q1('#best').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  r2.append(dBox, BAR.best);
+  mount.append(r1, r2);
 }
-
-function syncRoll() {
-  for (const [key, lab] of Object.entries(B.rollModes)) {
-    const on = key === 'atExpiry' ? !!state.roll.atExpiry : state.roll[key] != null;
-    lab.classList.toggle('on', on);
-    q1('input[type=radio]', lab).checked = on;
-    if (lab.n) lab.n.value = state.rollN[key];
-  }
-}
-function syncPeriod() {
-  B.period.forEach((c, i) => setOn(c, state.period === ['all', '6m', '3m'][i]));
+function syncBar() {
+  PERIODS.forEach((p, i) => {
+    const r = rangeOf(p);
+    const b = BAR.p[i];
+    b.disabled = !r.ok;
+    b.classList.toggle('off', !r.ok);
+    setOn(b, state.period === p.id);
+    b.title = r.ok ? `${fmtDate(r.start)} to ${fmtDate(r.end)}` : `Outside the ${underlying().label} data built (${fmtDate(surf.dates[0])} to ${fmtDate(surf.dates[surf.n - 1])})`;
+  });
   const p = periodDates();
-  B.from.value = fmtDate(p.start);
-  B.to.value = fmtDate(p.end);
+  BAR.from.value = fmtDate(p.start);
+  BAR.to.value = fmtDate(p.end);
   const range = `between ${fmtDate(surf.dates[0])} and ${fmtDate(surf.dates[surf.n - 1])}`;
-  B.from.title = `First day of the backtest, ${range} (type a date like 3 Mar 2026)`;
-  B.to.title = `Last day of the backtest, ${range}`;
+  BAR.from.title = `First day of the test, ${range} (type a date like 3 Mar 2016)`;
+  BAR.to.title = `Last day of the test, ${range}`;
+  BAR.span.textContent = `data ${shortDate(surf.dates[0])} to ${shortDate(surf.dates[surf.n - 1])}`;
 }
 
-// One row per leg, read left to right as a sentence: buys · call · 30 days · 102% of spot · size 1.
+// ---------------------------------------------------------------------------
+// 01 Strategy shelf: ten cards, each with its value over the period and its Sharpe ratio.
+
+const SH = {};
+function shelfMount(mount) {
+  SH.grid = el('div', 'shelf');
+  SH.cards = SHELF.map((s) => {
+    const b = el('button', 'shelf-card');
+    b.type = 'button';
+    b.innerHTML = `<span class="name">${s.name}</span><span class="text">${s.text}</span><span class="spark-box"></span><span class="foot"><span class="sr muted">…</span><span class="arrow">→</span></span>`;
+    b.title = sentence(s.strategy);
+    b.addEventListener('click', () => {
+      Object.assign(state, { st: clone(s.strategy), src: { kind: 'shelf', id: s.id }, family: s.family, variant: null });
+      rememberNums();
+      strategyChanged(true);
+      q1('#strategy').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    SH.grid.appendChild(b);
+    return b;
+  });
+  mount.appendChild(SH.grid);
+}
+function markShelf() {
+  SHELF.forEach((s, i) => SH.cards[i].classList.toggle('on', state.src.kind === 'shelf' && state.src.id === s.id && same(s.strategy, state.st)));
+}
+let shelfJob = 0;
+// The cards' runs, one per frame (the page stays responsive).
+function renderShelf() {
+  const job = ++shelfJob;
+  const p = periodDates();
+  SHELF.forEach((s, i) => {
+    q1('.sr', SH.cards[i]).textContent = '…';
+    q1('.spark-box', SH.cards[i]).innerHTML = '';
+  });
+  let i = 0;
+  const step = () => {
+    if (job !== shelfJob || i >= SHELF.length) return;
+    const card = SH.cards[i];
+    const res = run(surf, { ...SHELF[i].strategy, ...p }, { step: underlying().strikeStep, log: false });
+    const ok = !res.error && res.entries.length;
+    if (ok) {
+      const m = metrics(res.nav, res.cash, res.index, res.dates.map(dayNumber), { start: 100 });
+      q1('.sr', card).innerHTML = `Sharpe ${num(m.sharpe)} <span class="sep">·</span> ${pctS(100 * m.annual)} a year`;
+      q1('.spark-box', card).innerHTML = spark(res.nav, res.index);
+    } else q1('.sr', card).innerHTML = na(res.error || (res.refused[0] && res.refused[0].error) || 'no entry in the period');
+    i++;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// The strategy's value (ink) over the index with dividends (grey), on one log scale.
+function spark(nav, index, w = 200, h = 40) {
+  const n = nav.length;
+  const k = Math.max(1, Math.floor(n / 160));
+  const pick = (a) => Array.from({ length: Math.ceil(n / k) }, (_, j) => a[Math.min(n - 1, j * k)]);
+  const a = pick(nav), b = pick(index);
+  const lo = Math.min(...a, ...b), hi = Math.max(...a, ...b);
+  const x = d3.scaleLinear().domain([0, a.length - 1]).range([0, w]);
+  const y = d3.scaleLog().domain([lo, hi === lo ? lo * 1.01 : hi]).range([h - 2, 2]);
+  const line = d3.line().x((_, j) => x(j)).y((v) => y(v));
+  return `<svg class="spark wide" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${w}" y1="${y(100)}" y2="${y(100)}"/><path class="bench" d="${line(b)}"/><path d="${line(a)}"/></svg>`;
+}
+
+// ---------------------------------------------------------------------------
+// 02 Your strategy: four blocks with their definition, then the sentence, the rulebook
+// and the timeline.
+
+const DEF = {
+  trade: 'Each line is one option bought or sold. Expiry: when the option ends ("monthly" is the third Friday, the listed contract desks trade). Strike: where it starts paying, in % of the index or by delta. Quantity: options per unit of notional; "pays for the others" sizes this line so the position costs nothing to open.',
+  single: 'You hold one position; on each roll date it is closed and a new one is opened at the strikes of that day.',
+  ladder: 'Every N days a new slice is opened and held to its expiry; slices overlap, so the strategy never depends on one day\'s prices.',
+  size: 'How much index exposure the options cover, as a share of the strategy\'s value. 100% means a put-write could, at worst, buy the index with all its cash.',
+  hedge: 'Daily delta hedge: each day, trade the index to cancel the position\'s exposure to small moves, so what is left is the bet on volatility.',
+};
+const ROLLS = [
+  { id: 'atExpiry', label: 'at expiry', title: 'Hold the options to expiry; open the next ones the day the first one expires' },
+  { id: 'before', label: 'days before expiry', title: 'Close and reopen when the first option has N calendar days left' },
+  { id: 'weekday', label: 'every Friday', title: 'Close and reopen every Friday (the next trading day when it is a holiday)' },
+  { id: 'fridays', label: 'on chosen Fridays', title: 'Close and reopen on the chosen Fridays of each month (the next trading day when one is a holiday)' },
+  { id: 'every', label: 'every N trading days', title: 'Close and reopen every N trading days' },
+];
+const rollId = (r) => (r.atExpiry ? 'atExpiry' : r.before != null ? 'before' : r.weekday ? 'weekday' : r.fridays ? 'fridays' : 'every');
+const BL = {};
+
+function builderMount(mount) {
+  const box = el('div', 'builder');
+  mount.appendChild(box);
+  const block = (title, def) => {
+    const b = el('div', 'block');
+    b.append(el('h3', null, title));
+    if (def) b.append(el('p', 'def', def));
+    box.appendChild(b);
+    return b;
+  };
+  // 1. What you trade
+  const b1 = block('What you trade', DEF.trade);
+  BL.note = el('p', 'muted small loaded-note');
+  const wrap = el('div', 'table-wrap');
+  BL.table = el('table', 'legs');
+  BL.table.innerHTML = '<colgroup><col style="width: 11%"><col style="width: 13%"><col style="width: 30%"><col style="width: 22%"><col style="width: 20%"><col style="width: 4%"></colgroup>' +
+    '<thead><tr><th title="Buy the option or sell it">Side</th><th title="A call, a put, or the index itself">Option</th><th title="When the option ends: a number of days after entry, a listed expiry, or the next roll date">Expiry</th><th title="The strike in % of the index on the entry day, or by delta">Strike</th><th title="Options per unit of index notional, or sized so the position costs nothing to open">Quantity</th><th></th></tr></thead><tbody></tbody>';
+  wrap.appendChild(BL.table);
+  BL.error = el('p', 'builder-error');
+  BL.error.setAttribute('role', 'alert');
+  BL.add = chip('+ line', false, () => {
+    const opts = state.st.legs.filter((L) => L.type !== 'index');
+    const lastLeg = opts.at(-1);
+    state.st.legs.push(opts.length >= 4 ? { side: 1, type: 'index', qty: 1 } : lastLeg ? { ...clone(lastLeg), qty: lastLeg.qty === 'pays' ? 1 : lastLeg.qty } : { side: -1, type: 'put', expiry: { listed: 'monthly', minDays: 20 }, strike: { pct: 90 }, qty: 1 });
+    edited();
+  });
+  BL.add.title = 'Add a line: a copy of the last option line, to change';
+  const add = el('div', 'brow add');
+  add.append(BL.add, el('span', 'muted small', 'at most 4 options and the index'));
+  b1.append(BL.note, wrap, BL.error, add);
+
+  // 2. When you trade
+  const b2 = block('When you trade', null);
+  const choice = (id, label, def) => {
+    const r = el('div', 'choice');
+    const lab = el('label', 'chip roll');
+    const radio = Object.assign(el('input'), { type: 'radio', name: 'mode', value: id });
+    lab.append(radio, document.createTextNode(label));
+    lab.title = def;
+    radio.addEventListener('change', () => {
+      state.st.schedule = id === 'ladder' ? { mode: 'ladder', every: state.nums.ladder } : { mode: 'single', roll: { atExpiry: true } };
+      if (id === 'ladder') state.st.legs.forEach((L) => { if (L.expiry && L.expiry.listed === 'nextRoll') L.expiry = { listed: 'monthly', minDays: 20 }; });
+      edited();
+    });
+    const ctl = el('span', 'bctl');
+    r.append(lab, ctl, el('p', 'def', def));
+    b2.appendChild(r);
+    return { lab, radio, ctl };
+  };
+  BL.single = choice('single', 'One position, re-struck', DEF.single);
+  BL.ladder = choice('ladder', 'A ladder of slices', DEF.ladder);
+  // 3. Size
+  const b3 = block('Size', null);
+  BL.notional = numberInput(100, 'Index exposure of the options, in % of the strategy\'s value, 1 to 500', (v) => {
+    state.st.notional = v;
+    edited(false);
+  }, { width: 3, min: 1, max: 500 });
+  const sz = el('div', 'brow');
+  sz.append(el('span', null, 'Notional'), BL.notional, el('span', 'muted', '% of the strategy\'s value'));
+  b3.append(sz, el('p', 'def', DEF.size));
+  // 4. Hedge
+  const b4 = block('Hedge', null);
+  BL.hedge = [false, true].map((h) => {
+    const b = chip(h ? 'daily' : 'off', state.st.hedge === h, () => {
+      state.st.hedge = h;
+      edited(false);
+    });
+    b.title = h ? 'Each day at the snapshot, hold minus the position\'s delta in the index' : 'No hedge: the strategy keeps the delta of its options';
+    return b;
+  });
+  const hz = el('div', 'brow');
+  hz.append(...BL.hedge);
+  b4.append(hz, el('p', 'def', DEF.hedge));
+
+  // The three views.
+  const views = el('div', 'views');
+  views.append(el('h3', null, 'In one sentence'));
+  BL.sentence = el('p', 'sentence');
+  BL.refused = el('p', 'muted small refused');
+  views.append(BL.sentence, BL.refused);
+  BL.rules = el('ol', 'rules');
+  views.appendChild(foldBox('Rules', BL.rules));
+  views.append(el('h3', null, 'Timeline'));
+  BL.tlText = el('p', 'muted small');
+  BL.timeline = el('div', 'timeline');
+  views.append(BL.tlText, BL.timeline);
+  box.appendChild(views);
+  syncBuilder();
+}
+
+// The controls from the state (after any change of structure).
+function syncBuilder() {
+  const st = state.st;
+  const sc = st.schedule;
+  const ladder = sc.mode === 'ladder';
+  BL.single.radio.checked = !ladder;
+  BL.ladder.radio.checked = ladder;
+  BL.single.lab.classList.toggle('on', !ladder);
+  BL.ladder.lab.classList.toggle('on', ladder);
+  // Roll rule of the single position.
+  const r = ladder ? null : sc.roll;
+  BL.single.ctl.replaceChildren();
+  if (!ladder) {
+    const id = rollId(r);
+    const setRoll = (roll) => {
+      state.st.schedule = { mode: 'single', roll };
+      edited();
+    };
+    const kind = select(ROLLS.map((x) => ({ value: x.id, label: x.label })), id, 'When the position is closed and a new one opened', (v) => {
+      const roll = v === 'atExpiry' ? { atExpiry: true } : v === 'before' ? { before: state.nums.before } : v === 'weekday' ? { weekday: 'fri' } : v === 'fridays' ? { fridays: [...state.nums.fridays] } : { every: state.nums.every };
+      if (v !== 'weekday' && v !== 'fridays') state.st.legs.forEach((L) => { if (L.expiry && L.expiry.listed === 'nextRoll') L.expiry = { listed: 'monthly', minDays: 20 }; });
+      setRoll(roll);
+    }, 21);
+    if (id === 'before') BL.single.ctl.append(numberInput(r.before, 'Calendar days left on the first option when the position is rolled', (v) => { state.nums.before = v; state.st.schedule.roll = { before: v }; edited(false); }, { width: 2, min: 1, max: 365 }), kind);
+    else if (id === 'every') BL.single.ctl.append(el('span', 'muted', 'every'), numberInput(r.every, 'Trading days between two rolls', (v) => { state.nums.every = v; state.st.schedule.roll = { every: v }; edited(false); }, { width: 3, min: 1, max: 500 }), el('span', 'muted', 'trading days'), kind);
+    else if (id === 'fridays') {
+      const ORD = [{ value: '1', label: '1st' }, { value: '2', label: '2nd' }, { value: '3', label: '3rd' }, { value: '4', label: '4th' }, { value: 'last', label: 'last' }];
+      const f = r.fridays;
+      const val = (x) => (x === 'last' ? 'last' : String(x));
+      const read = (x) => (x === 'last' ? 'last' : +x);
+      const pick = (k) => select(k ? [{ value: '', label: '—' }, ...ORD] : ORD, f[k] != null ? val(f[k]) : '', k ? 'A second Friday of the month, or none' : 'A Friday of the month', (v) => {
+        const nf = [...f];
+        if (v === '') nf.splice(k, 1);
+        else nf[k] = read(v);
+        const uniq = [...new Set(nf.filter((x) => x != null))];
+        state.nums.fridays = uniq;
+        setRoll({ fridays: uniq.length ? uniq : [2] });
+      }, 5.5);
+      BL.single.ctl.append(kind, el('span', 'muted', 'the'), pick(0), el('span', 'muted', 'and'), pick(1), el('span', 'muted', 'Friday'));
+    } else BL.single.ctl.append(kind);
+  }
+  BL.ladder.ctl.replaceChildren();
+  if (ladder) BL.ladder.ctl.append(el('span', 'muted', 'a new slice every'), numberInput(sc.every, 'Trading days between two slices', (v) => { state.nums.ladder = v; state.st.schedule.every = v; edited(false); }, { width: 2, min: 1, max: 250 }), el('span', 'muted', 'trading days'));
+  BL.notional.value = st.notional;
+  BL.hedge.forEach((c, i) => setOn(c, st.hedge === [false, true][i]));
+  legsTable();
+  markShelf();
+}
+
+// One row per line, read left to right: sells · put · monthly, ≥ 20 days · 90 % of spot · 1.
 function legsTable() {
-  const body = q1('tbody', B.table);
+  const body = q1('tbody', BL.table);
   body.replaceChildren();
-  const options = state.legs.filter((L) => L.type !== 'index').length;
-  const hasIndex = state.legs.some((L) => L.type === 'index');
-  state.legs.forEach((L, i) => {
+  const legs = state.st.legs;
+  const opts = legs.filter((L) => L.type !== 'index').length;
+  const hasIndex = legs.some((L) => L.type === 'index');
+  const calendar = state.st.schedule.mode === 'single' && (state.st.schedule.roll.fridays || state.st.schedule.roll.weekday);
+  legs.forEach((L, i) => {
     const tr = el('tr');
     const td = () => tr.appendChild(el('td'));
-    const edit = () => {
-      state.preset = 'none';
-      changed();
-    };
-    td().appendChild(select([{ value: '1', label: 'buys' }, { value: '-1', label: 'sells' }], String(L.side), 'Buy the leg or sell it', (v) => {
-      L.side = +v;
-      edit();
-    }, 7.5));
-    const types = [{ value: 'call', label: 'call' }, { value: 'put', label: 'put' }, { value: 'index', label: 'index' }]
-      .filter((t) => t.value === L.type || (t.value === 'index' ? !hasIndex : L.type !== 'index' || options < 4));
-    td().appendChild(select(types, L.type, 'A call, a put, or the index itself (for covered calls, collars, protective puts)', (v) => {
-      if (v === 'index') state.legs[i] = { side: L.side, type: 'index', qty: L.qty === 'finance' ? 1 : L.qty };
-      else if (L.type === 'index') state.legs[i] = { side: L.side, type: v, tenor: 30, strike: { pct: 100 }, qty: L.qty };
+    td().appendChild(select([{ value: '1', label: 'buys' }, { value: '-1', label: 'sells' }], String(L.side), 'Buy the option or sell it', (v) => { L.side = +v; edited(); }, 7.5));
+    const types = [{ value: 'call', label: 'call' }, { value: 'put', label: 'put' }, { value: 'index', label: 'the index' }]
+      .filter((t) => t.value === L.type || (t.value === 'index' ? !hasIndex : L.type !== 'index' || opts < 4));
+    td().appendChild(select(types, L.type, 'A call, a put, or the index itself (for buy-writes and collars)', (v) => {
+      if (v === 'index') legs[i] = { side: L.side, type: 'index', qty: L.qty === 'pays' ? 1 : L.qty };
+      else if (L.type === 'index') legs[i] = { side: L.side, type: v, expiry: { listed: 'monthly', minDays: 20 }, strike: { pct: 100 }, qty: L.qty };
       else L.type = v;
-      legsTable();
-      edit();
-    }, 7.5));
+      edited();
+    }, 10));
     if (L.type === 'index') {
-      td().innerHTML = na('The index has no expiry: it is held until the position is struck again');
+      td().innerHTML = na('The index has no expiry: it is held for as long as the strategy runs (re-sized at each roll)');
       td().innerHTML = na('The index has no strike');
     } else {
-      // Tenor: days, with shortcuts.
+      // Expiry: N days, monthly ≥ N days, Friday ≥ N days, or the next roll date.
+      const e = L.expiry;
+      const kind = e.days != null ? 'days' : e.listed;
       const cell = td();
-      cell.className = 'tenor';
-      const n = numberInput(L.tenor, 'Calendar days to expiry when the leg is opened, 7 to 730', (v) => {
-        L.tenor = v;
-        marks();
-        edit();
-      }, { width: 3, min: 7, max: 730 });
-      const cuts = el('span', 'cuts');
-      const marks = () => cuts.querySelectorAll('a').forEach((a) => a.classList.toggle('current', +a.dataset.d === L.tenor));
-      for (const [label, d] of SHORTCUTS) {
-        const a = el('a', null, label);
-        a.href = '#';
-        a.dataset.d = d;
-        a.title = `${d} days`;
-        a.addEventListener('click', (e) => {
-          e.preventDefault();
-          L.tenor = d;
-          n.value = d;
-          marks();
-          edit();
-        });
-        cuts.appendChild(a);
-      }
-      cell.append(n, el('span', 'unit', 'days'), cuts);
-      marks();
+      const kinds = [{ value: 'days', label: 'days' }, { value: 'monthly', label: 'monthly' }, { value: 'weekly', label: 'Friday' }, ...(calendar ? [{ value: 'nextRoll', label: 'next roll date' }] : [])];
+      const ks = select(kinds, kind, 'Days after entry; a listed expiry (monthly: the third Friday; Friday: the weekly); or the next roll date of a Friday roll', (v) => {
+        L.expiry = v === 'days' ? { days: 30 } : v === 'nextRoll' ? { listed: 'nextRoll' } : { listed: v, minDays: v === 'monthly' ? 20 : 5 };
+        edited();
+      }, kind === 'nextRoll' ? 15 : 9.5);
+      if (kind === 'days') cell.append(numberInput(e.days, 'Calendar days from entry to expiry, 7 to 730', (v) => { L.expiry.days = v; edited(false); }, { width: 3, min: 7, max: 730 }), ks);
+      else if (kind === 'nextRoll') cell.append(ks);
+      else cell.append(ks, el('span', 'muted', ', ≥'), numberInput(e.minDays ?? 0, `The first ${kind === 'monthly' ? 'third Friday' : 'Friday'} at least this many days after entry`, (v) => { L.expiry.minDays = v; edited(false); }, { width: 2, min: 0, max: 365 }), el('span', 'unit', 'days'));
       // Strike: % of spot or delta.
       const sc = td();
-      const kind = L.strike.delta != null ? 'delta' : 'pct';
-      const v = numberInput(kind === 'delta' ? L.strike.delta : L.strike.pct, kind === 'delta' ? 'The call delta for a call, the absolute put delta for a put, 1 to 99; solved on each entry and rounded to the strike grid' : 'Strike in % of the spot on each entry day, rounded to the strike grid', (x) => {
-        L.strike = kind === 'delta' ? { delta: x } : { pct: x };
-        edit();
-      }, kind === 'delta' ? { width: 3, min: 1, max: 99 } : { width: 4, min: 1, max: 1000, integer: false });
-      sc.append(v, select([{ value: 'pct', label: '% of spot' }, { value: 'delta', label: 'delta' }], kind, 'Set the strike in % of spot, or by its delta', (k) => {
+      const sk = L.strike.delta != null ? 'delta' : 'pct';
+      sc.append(numberInput(sk === 'delta' ? L.strike.delta : L.strike.pct, sk === 'delta' ? 'The call delta for a call, the absolute put delta for a put, 1 to 99; solved on each entry day, rounded to the strike grid' : 'Strike in % of the index on each entry day, rounded to the strike grid', (x) => {
+        L.strike = sk === 'delta' ? { delta: x } : { pct: x };
+        edited(false);
+      }, sk === 'delta' ? { width: 3, min: 1, max: 99 } : { width: 4, min: 1, max: 300, integer: false }),
+      select([{ value: 'pct', label: '% of spot' }, { value: 'delta', label: 'delta' }], sk, 'Set the strike in % of the index, or by its delta', (k) => {
         L.strike = k === 'delta' ? { delta: 25 } : { pct: 100 };
-        legsTable();
-        edit();
+        edited();
       }, 11));
     }
-    // Size: units per 100 of notional, or financed.
-    const zc = td();
-    const fin = L.qty === 'finance';
-    zc.appendChild(select(L.type === 'index' ? [{ value: 'size', label: 'size' }] : [{ value: 'size', label: 'size' }, { value: 'finance', label: 'financed' }], fin ? 'finance' : 'size',
-      'A size: 1 holds 100/S units, per 100 of notional. Financed: sized on each entry so that the premiums net to zero at mid', (k) => {
-        L.qty = k === 'finance' ? 'finance' : 1;
-        legsTable();
-        edit();
-      }, 10.5));
-    if (!fin) zc.appendChild(numberInput(L.qty, 'Units per 100 of notional: 1 holds 100/S units of the option', (x) => {
-      L.qty = x;
-      edit();
-    }, { width: 4, min: 0.01, max: 100, integer: false }));
-    // Remove.
+    // Quantity: a number, or pays for the others.
+    const qc = td();
+    const pays = L.qty === 'pays';
+    if (L.type !== 'index') qc.appendChild(select([{ value: 'n', label: 'number' }, { value: 'pays', label: 'pays for the others' }], pays ? 'pays' : 'n', 'A number of options per unit of notional, or sized at each entry so that the position costs nothing to open', (k) => {
+      L.qty = k === 'pays' ? 'pays' : 1;
+      edited();
+    }, pays ? 21 : 8.5));
+    if (!pays) qc.appendChild(numberInput(L.qty, L.type === 'index' ? 'Units of the index per unit of notional' : 'Options per unit of index notional: 1 is one option for each unit of the index the notional covers', (x) => { L.qty = x; edited(false); }, { width: 3, min: 0.01, max: 100, integer: false }));
     const rc = td();
     rc.className = 'rm';
-    if (state.legs.length > 1) {
+    if (legs.length > 1) {
       const x = el('button', 'remove', '×');
       x.type = 'button';
-      x.title = 'Remove this leg';
-      x.setAttribute('aria-label', 'Remove this leg');
-      x.addEventListener('click', () => {
-        state.legs.splice(i, 1);
-        legsTable();
-        edit();
-      });
+      x.title = 'Remove this line';
+      x.setAttribute('aria-label', 'Remove this line');
+      x.addEventListener('click', () => { legs.splice(i, 1); edited(); });
       rc.appendChild(x);
     }
     body.appendChild(tr);
   });
-  const full = options >= 4 && hasIndex;
-  B.add.disabled = full;
-  B.add.classList.toggle('off', full);
-  B.preset.firstChild.value = state.preset;
-  const fresh = state.preset !== 'none' && PRESETS[state.preset] && sameLegs(state, PRESETS[state.preset]);
-  const plain = state.preset === 'none' && state.legs.length === 1 && JSON.stringify(state.legs[0]) === JSON.stringify(PLAIN);
-  B.presetNote.innerHTML = plain ? 'one plain leg: change it, or add legs with + leg' : !fresh ? '' : state.preset === 'idea' ? 'a 30-day call, paid for by selling a 182-day put'
-    : `the legs of its <a href="../vanillas/${state.preset}.html">Vanillas page</a>, strikes in % of spot`;
+  const full = opts >= 4 && hasIndex;
+  BL.add.disabled = full;
+  BL.add.classList.toggle('off', full);
+  syncNote();
+}
+// Where the strategy comes from, while it is unchanged.
+function syncNote() {
+  const src = state.src;
+  const sh = src.kind === 'shelf' && shelfOf(src.id);
+  BL.note.innerHTML = sh && same(sh.strategy, state.st) ? `From the shelf: <em>${sh.name}</em>.`
+    : src.kind === 'vanilla' && same(fromVanilla(VANILLAS[src.slug].strategy), state.st) ? `The legs of the <a href="../vanillas/${src.slug}.html">${VANILLAS[src.slug].name}</a> page, strikes in % of spot, on listed monthly expiries.`
+    : src.kind === 'search' && data.search[state.u] && same(data.search[state.u].list[src.id].strategy, state.st) ? `From the search: <em>${data.search[state.u].list[src.id].name}</em>.` : '';
+}
+
+// Rules, sentence, timeline: the three views of the strategy.
+function renderViews(bt) {
+  const st = strategy();
+  BL.sentence.innerHTML = sentence(st).replace(/T-bills/g, '<span class="nw">T-bills</span>');
+  BL.rules.innerHTML = rulebook(st, underlying(), bt ? bt.main : null).map((r) => `<li>${r}</li>`).join('');
+  const res = bt.main;
+  const nRef = res.refused.length;
+  BL.refused.innerHTML = nRef ? `${plural(nRef, 'entry')} of ${(res.entries.length + nRef).toLocaleString('en-US')} could not be made (first on ${fmtDate(res.refused[0].date)}: ${res.refused[0].error.replace(/^The /, 'the ').replace(/\.$/, '')}); the strategy kept that share in cash.` : '';
+  timeline(res);
+}
+
+// Timeline: the first 60 trading days; one row per line (slices of a ladder packed into
+// rows), a bar from entry to exit with its strike, a dot at each entry; hover for the trade.
+function timeline(res) {
+  const mount = BL.timeline;
+  mount.replaceChildren();
+  const days = Math.min(60, res.dates.length);
+  const bars = res.timeline;
+  const legs = state.st.legs;
+  BL.tlText.textContent = res.ladder
+    ? `The first ${days} trading days: each bar is one slice, from the day it is opened to its expiry, its strike written on it. ${res.L} slices are alive once the ladder is built.`
+    : `The first ${days} trading days: each bar is one option, from the day it is opened to the day it expires or is rolled, its strike written on it; a dot marks each entry.`;
+  if (!bars.length && !legs.some((L) => L.type === 'index')) return mount.appendChild(el('p', 'muted', 'No option was opened in these days.'));
+  // Rows: per line, the bars packed into the first row free at their start.
+  const rows = [];
+  const byLeg = d3.group(bars, (b) => b.leg);
+  for (const [n, list] of [...byLeg.entries()].sort((a, b) => a[0] - b[0])) {
+    const mine = [];
+    for (const b of list.sort((a, c) => a.from - c.from)) {
+      let r = mine.find((x) => x.end <= b.from);
+      if (!r) {
+        r = { leg: n, end: -1, bars: [], first: !mine.length };
+        mine.push(r);
+      }
+      r.bars.push(b);
+      r.end = b.to ?? Infinity;
+    }
+    rows.push(...mine);
+  }
+  const idx = legs.findIndex((L) => L.type === 'index');
+  if (idx >= 0) rows.unshift({ leg: idx, index: true, first: true, bars: [] });
+  const W = Math.max(600, mount.clientWidth || 1000);
+  const rowH = res.ladder ? 15 : 22;
+  const left = 150, right = 12, top = 4;
+  const H = top + rows.length * rowH + 28;
+  const x = d3.scaleLinear().domain([0, days]).range([left, W - right]);
+  const svg = d3.select(mount).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Timeline of the first trades');
+  const label = (L) => (L.type === 'index' ? `${L.side > 0 ? 'holds' : 'shorts'} the index` : `${L.side > 0 ? 'buys' : 'sells'} ${L.type} ${L.strike.delta != null ? `Δ${L.strike.delta}` : `${+L.strike.pct}%`}`);
+  const tip = d3.select(mount).append('div').attr('class', 'tip tl-tip');
+  rows.forEach((r, k) => {
+    const y = top + k * rowH;
+    const L = legs[r.leg];
+    if (r.first) svg.append('text').attr('class', 'tl-label').attr('x', 0).attr('y', y + rowH / 2).attr('dy', '0.32em').text(label(L));
+    svg.append('line').attr('class', 'tl-row').attr('x1', left).attr('x2', W - right).attr('y1', y + rowH / 2).attr('y2', y + rowH / 2);
+    if (r.index) {
+      svg.append('rect').attr('class', 'tl-bar index').attr('x', x(0)).attr('y', y + 3).attr('width', x(days) - x(0)).attr('height', rowH - 6);
+      return;
+    }
+    for (const b of r.bars) {
+      const x0 = x(b.from), x1 = x(Math.min(days, b.to ?? days));
+      const g = svg.append('g').attr('class', `tl-item ${b.side > 0 ? 'bought' : 'sold'}`);
+      g.append('rect').attr('class', 'tl-bar').attr('x', x0).attr('y', y + 3).attr('width', Math.max(2, x1 - x0 - 1)).attr('height', rowH - 6);
+      if (x1 - x0 > 44) g.append('text').attr('class', 'tl-strike').attr('x', x0 + 8).attr('y', y + rowH / 2).attr('dy', '0.32em').text(level(b.K));
+      if (!res.ladder) g.append('circle').attr('class', 'tl-dot').attr('cx', x0).attr('cy', y + rowH / 2).attr('r', 3.5);
+      g.on('pointerenter', (ev) => {
+        const verb = b.side > 0 ? 'Bought' : 'Sold';
+        const exit = b.to == null ? 'still held at the end of the period' : `${b.end === 'settle' ? 'settled' : 'closed'} on ${fmtDate(res.dates[b.to])} at ${pts(b.exitPrice)}`;
+        tip.html(`<div class="head">${res.ladder ? `slice ${b.slice}` : `position ${b.slice}`}</div><div>${verb} the ${b.type} at strike ${level(b.K)} on ${fmtDate(res.dates[b.from])}, at ${pts(b.price)}; expiry ${fmtDate(b.expiry)}; ${exit}.</div>`)
+          .classed('show', true);
+        const [px] = d3.pointer(ev, mount);
+        const tw = tip.node().offsetWidth;
+        tip.style('left', `${Math.max(0, Math.min(px + 12, W - tw))}px`).style('top', `${y + rowH + 6}px`);
+      }).on('pointerleave', () => tip.classed('show', false));
+    }
+  });
+  const t = dateTicks([dayNumber(res.dates[0]), dayNumber(res.dates[days - 1])]);
+  const xs = res.dates.slice(0, days).map(dayNumber);
+  const ax = svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${top + rows.length * rowH + 4})`);
+  const xd = d3.scaleLinear().domain([0, days]).range([left, W - right]);
+  ax.call(d3.axisBottom(xd).tickValues(t.ticks.map((d) => xs.findIndex((v) => v >= d)).filter((k) => k >= 0)).tickFormat((k) => t.format(xs[k])).tickSize(4).tickPadding(6));
 }
 
 // ---------------------------------------------------------------------------
-// Charts and tables
+// 03 Factsheet
 
-const EQUITY = { position: { color: C.ink, width: 2 }, spx: { color: GREY, width: 2 } };
-const PARTS = [
-  { id: 'delta', label: 'delta', color: C.ink, width: 2, what: 'direction: delta times the move of the index' },
-  { id: 'gamma', label: 'gamma', color: '#2F5BEA', width: 2, what: 'half gamma times the move squared' },
-  { id: 'vega', label: 'vega', color: '#7490E8', width: 2, dash: '6 4', what: 'vega times the change of each leg\'s implied vol' },
-  { id: 'theta', label: 'theta', color: '#0B1F66', width: 2, dash: '2 3', what: 'time: theta times the days passed, with the interest on cash' },
-  { id: 'costs', label: 'costs', color: C.neg, width: 2, what: 'half the bid-ask spread, paid on every trade' },
-  { id: 'residual', label: 'residual', color: GREY, width: 2, what: 'the rest: larger moves, the smile and the curve moving' },
+const METRICS = [
+  { id: 'annual', name: 'Annual return', def: 'Compounded growth of the strategy per year: (NAV end / NAV start)^(1/years) − 1.', f: (m) => pctS(100 * m.annual) },
+  { id: 'vol', name: 'Volatility', def: 'How much the daily returns swing, annualised: standard deviation of daily returns × √252.', f: (m) => pct(100 * m.vol) },
+  { id: 'sharpe', name: 'Sharpe ratio', def: 'Return earned above cash per unit of risk: (annual return − T-bill return) / volatility.', f: (m) => num(m.sharpe, 2, 'cash has no return above cash') },
+  { id: 'maxDrawdown', name: 'Max drawdown', def: 'Largest fall from a peak to a later low of the strategy\'s value.', f: (m) => pctS(100 * m.maxDrawdown) },
+  { id: 'beta', name: 'Beta to the index', def: 'How much the strategy moves with the index: 0.5 means it behaves, on average, like half the index.', f: (m) => num(m.beta, 2, 'not defined: the index does not move') },
 ];
-const HEDGE = { plain: { color: C.ink, width: 2 }, hedged: { color: C.accent, width: 2 } };
-
-// A legend of chips that toggle series: [{id, label, style}], shown (object), onToggle.
-function legend(mount, items, shown, onToggle) {
-  const row = el('div', 'ctl-chips');
-  for (const it of items) {
-    const b = chip(it.label, shown[it.id], () => {
-      shown[it.id] = !shown[it.id];
-      setOn(b, shown[it.id]);
-      onToggle();
-    }, it);
-    b.title = it.title || `Show or hide ${it.label}`;
-    row.appendChild(b);
-  }
-  mount.appendChild(row);
-  return row;
-}
-const xsOf = (dates) => dates.map(dayOf);
-const snapper = (xs) => (v) => xs[Math.max(0, Math.min(xs.length - 1, d3.bisector((x) => x).center(xs, v)))];
-// The y-range of the points inside the x-range (a zoom shows its own range).
-const yRange = (series, [a, b]) => d3.extent(series.flatMap((s) => s.points.filter((p) => p[0] >= a && p[0] <= b).map((p) => p[1])));
-const table = (cols, head, rows, cls = '') => el('div', 'table-wrap', `<table class="${cls}"><colgroup>${cols.map((w) => `<col style="width: ${w}%">`).join('')}</colgroup>` +
-  `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
-
-// 02 Performance: three numbers, the equity curve and its drawdown, the stats table.
-const P = {};
-function performanceMount(mount) {
-  P.kpis = el('div', 'kpis');
-  P.events = el('div', 'ctl-chips events');
-  P.shown = { position: true, spx: true };
-  mount.append(P.kpis, P.events);
-  P.legend = legend(mount, [{ id: 'position', label: 'position', ...EQUITY.position, title: 'The position: 100 plus its cumulative P&L' }, { id: 'spx', label: 'SPX', ...EQUITY.spx, title: 'SPX rebased to 100' }], P.shown, () => drawPerformance());
-  P.reset = chip('reset zoom', false, () => zoom(null));
-  P.reset.title = 'Show the whole period again';
-  P.reset.hidden = true;
-  P.legend.appendChild(P.reset);
+const VALUE = {
+  strategy: { id: 'strategy', label: 'strategy', color: C.ink, width: 2 },
+  index: { id: 'index', label: 'index with dividends', color: GREY, width: 2 },
+  cash: { id: 'cash', label: 'T-bills', color: GREY, width: 1.5, dash: '5 4' },
+};
+const F = {};
+function factsheetMount(mount) {
+  F.kpis = el('div', 'kpis five');
+  mount.appendChild(F.kpis);
+  F.shown = { strategy: true, index: true, cash: true };
+  const ctl = legend(Object.values(VALUE).map((v) => ({ ...v, title: v.id === 'strategy' ? 'The strategy\'s value, 100 at the start' : v.id === 'index' ? 'The index with its dividends reinvested, 100 at the start' : 'Cash in 3-month T-bills, 100 at the start' })), F.shown, () => drawValue());
+  F.log = chip('log scale', state.log, () => {
+    state.log = !state.log;
+    setOn(F.log, state.log);
+    drawValue();
+  });
+  F.log.title = 'Equal distances for equal percentage changes: compare growth over a long period';
+  F.log.classList.add('group');
+  F.events = el('span', 'events');
+  F.reset = chip('reset zoom', false, () => zoom(null));
+  F.reset.title = 'Show the whole period again';
+  F.reset.hidden = true;
+  ctl.append(F.log, F.events, F.reset);
+  mount.appendChild(ctl);
   const fig = el('figure', 'chart equity');
   mount.appendChild(fig);
-  P.equity = new Plot(fig, { height: 360, highlight: false, onZoom: (z) => zoom(z), ariaLabel: 'Equity of the position and SPX' });
-  P.drawdown = new Plot(fig, { height: 180, highlight: false, onZoom: (z) => zoom(z), ariaLabel: 'Drawdown of the position' });
-  P.caption = el('p', 'muted small plot-caption');
-  fig.appendChild(P.caption);
-  P.table = el('div');
-  mount.appendChild(P.table);
-  P.zoom = null;
+  F.value = new Plot(fig, { height: 380, highlight: false, onZoom: (z) => zoom(z), ariaLabel: 'Value of the strategy, the index with dividends and T-bills' });
+  F.dd = new Plot(fig, { height: 170, highlight: false, onZoom: (z) => zoom(z), ariaLabel: 'Drawdown of the strategy' });
+  F.caption = el('p', 'muted small plot-caption');
+  fig.appendChild(F.caption);
+  mount.append(el('h3', null, 'Calendar years'));
+  F.years = el('div');
+  mount.appendChild(F.years);
+  mount.append(el('h3', null, 'Monthly returns'));
+  F.months = el('div', 'month-map');
+  F.monthRead = el('p', 'muted small map-read');
+  mount.append(F.months, F.monthRead);
+  F.logBody = el('div');
+  mount.appendChild(foldBox('Trade log', F.logBody, () => renderLog()));
+  F.zoom = null;
 }
 function zoom(z) {
-  P.zoom = z;
-  P.reset.hidden = !z;
-  for (const c of P.events.children) setOn(c, !!z && c.dataset.from && Math.abs(dayOf(c.dataset.from) - z[0]) < 1e-9);
-  drawPerformance();
+  F.zoom = z;
+  F.reset.hidden = !z;
+  for (const c of F.events.children) setOn(c, !!z && Math.abs(dayNumber(c.dataset.from) - z[0]) < 1e-9);
+  drawValue();
 }
-
-function drawPerformance() {
-  const bt = last;
-  const res = bt.main;
-  const st = bt.stats.main;
+function drawValue() {
+  const res = last.main;
   const xs = xsOf(res.dates);
-  const dom = P.zoom || [xs[0], xs.at(-1)];
+  const dom = F.zoom || [xs[0], xs.at(-1)];
   const series = [];
-  if (P.shown.spx) series.push({ id: 'spx', label: 'SPX', ...EQUITY.spx, points: xs.map((x, k) => [x, res.bench[k]]) });
-  if (P.shown.position) series.push({ id: 'position', label: 'position', ...EQUITY.position, points: xs.map((x, k) => [x, res.equity[k]]) });
+  if (F.shown.cash) series.push({ ...VALUE.cash, points: xs.map((x, k) => [x, res.cash[k]]) });
+  if (F.shown.index) series.push({ ...VALUE.index, points: xs.map((x, k) => [x, res.index[k]]) });
+  if (F.shown.strategy) series.push({ ...VALUE.strategy, points: xs.map((x, k) => [x, res.nav[k]]) });
   const big = moves(surf, res).slice(0, 5);
   const bigAt = new Map(big.map((m) => [xs[m.k], m]));
-  const ticks = { ...dateTicks(dom) };
-  const range = yRange(series, dom);
-  P.equity.render({
-    x: { domain: dom, label: '', ticks: ticks.ticks, format: ticks.format, snap: snapper(xs) },
-    y: { domain: range[0] == null ? [99, 101] : range, label: 'equity (100 = start)' },
-    base: 100,
+  const t = dateTicks(dom);
+  let range = series.length ? yRange(series, dom) : [99, 101];
+  if (range[0] == null) range = [99, 101];
+  const log = state.log;
+  const y = log
+    ? { domain: [Math.min(range[0], 100) / 1.03, Math.max(range[1], 100) * 1.03], log: true, ticks: logTicks([Math.min(range[0], 100) / 1.03, Math.max(range[1], 100) * 1.03]), format: (v) => String(v), label: 'value (100 = start, log scale)' }
+    : { domain: range, label: 'value (100 = start)' };
+  F.value.render({
+    x: { domain: dom, label: '', ticks: t.ticks, format: t.format, snap: snapper(xs) },
+    y, base: 100,
     tip: {
-      head: (v) => fmtDate(isoOf(v)), val: (v) => pctS(v - 100), order: ['position', 'spx'],
+      head: (v) => fmtDate(isoOf(v)), val: (v) => fmt(v, 1), order: ['strategy', 'index', 'cash'],
       extra: (v) => {
         const m = bigAt.get(v);
-        return m ? `<div class="row"><span class="sw"></span><span class="lab">SPX move that day</span><span class="val">${pctS(m.move)}</span></div><div class="row"><span class="sw"></span><span class="lab">position that day</span><span class="val">${pctS(m.pnl, 2)}</span></div>` : '';
+        return m ? `<div class="row"><span class="sw"></span><span class="lab">${underlying().label} move that day</span><span class="val">${pctS(m.move)}</span></div><div class="row"><span class="sw"></span><span class="lab">strategy that day</span><span class="val">${pctS(m.ret, 2)}</span></div>` : '';
       },
     },
-    series,
-    ticks: P.shown.position ? big.map((m) => ({ id: m.date, x: xs[m.k], y: res.equity[m.k], cls: m.move > 0 ? 'up' : 'down' })) : [],
+    series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[dom[0], 100], [dom[1], 100]], noTip: true }],
+    ticks: F.shown.strategy ? big.map((m) => ({ id: m.date, x: xs[m.k], y: res.nav[m.k], cls: m.move > 0 ? 'up' : 'down' })) : [],
   });
-  const dd = { id: 'dd', label: 'drawdown', color: C.neg, width: 1.5, points: xs.map((x, k) => [x, st.drawdown[k]]) };
-  const ddRange = yRange([dd], dom);
-  P.drawdown.render({
-    x: { domain: dom, label: 'date', ticks: ticks.ticks, format: ticks.format, snap: snapper(xs) },
-    y: { domain: [Math.min(ddRange[0] ?? 0, -0.1), 0], label: 'drawdown (%)' },
+  const dd = { id: 'dd', label: 'drawdown', color: C.neg, width: 1.5, points: xs.map((x, k) => [x, 100 * last.sheet.drawdown[k]]) };
+  const ddr = yRange([dd], dom);
+  F.dd.render({
+    x: { domain: dom, label: 'date', ticks: t.ticks, format: t.format, snap: snapper(xs) },
+    y: { domain: [Math.min(ddr[0] ?? 0, -0.1), 0], label: 'drawdown (%)' },
     tip: { head: (v) => fmtDate(isoOf(v)), val: (v) => pctS(v) },
-    series: [dd],
-    fill: 'dd',
+    series: [dd], fill: 'dd',
   });
 }
-
-function renderPerformance() {
-  const bt = last;
-  const res = bt.main;
-  const st = bt.stats.main;
-  const spx = benchStats(res);
-  const from = fmtDate(res.dates[0]), to = fmtDate(res.dates.at(-1));
-  q1('[data-live="performance"]').innerHTML = `From ${from} to ${to}, the position ${st.total >= 0 ? 'made' : 'lost'} <span class="${signCls(st.total)}">${pct(Math.abs(st.total))}</span> of its notional ` +
-    `(${pctS(st.perYear)} a year); SPX ${spx.total >= 0 ? 'rose' : 'fell'} ${pct(Math.abs(spx.total))} over the same days.`;
-  const kpi = (v, label, title, cls = '') => `<div class="kpi" title="${title}"><span class="v ${cls}">${v}</span><span class="l">${label}</span></div>`;
-  P.kpis.innerHTML = kpi(pctS(st.perYear), 'P&amp;L per year', 'Total P&L divided by the years of the period, in % of notional', signCls(st.perYear)) +
-    kpi(pctS(st.maxDrawdown), 'max drawdown', 'The largest fall of the equity from a previous high') +
-    kpi(num(st.ratio), 'P&amp;L / volatility', 'P&L per year divided by the annualised volatility of the daily P&L');
-  // Events of the underlying inside the data built: chips that zoom to their window.
-  const ev = events(surf, res, underlying().events);
-  P.events.replaceChildren(...ev.map((e) => {
-    const b = chip(e.name, false, () => zoom(P.zoom && Math.abs(P.zoom[0] - dayOf(e.from)) < 1e-9 ? null : [dayOf(e.from), dayOf(e.to)]));
+function renderFactsheet() {
+  const bt = last, res = bt.main, sh = bt.sheet;
+  const u = underlying();
+  const m = sh.strategy, ix = sh.index, cs = sh.cash;
+  q1('[data-live="factsheet"]').innerHTML = `${periodText()}, the strategy returned <span class="${signCls(m.annual)}">${pct(100 * m.annual)}</span> a year against ${pct(100 * ix.annual)} for the ${u.name} with dividends and ${pct(100 * cs.annual)} for T-bills, with a Sharpe ratio of ${num(m.sharpe)}.`
+    .replace(/returned <span class="([a-z]*)">−/, 'lost <span class="$1">');
+  F.kpis.innerHTML = METRICS.map((k) => `<div class="kpi"><span class="v ${k.id === 'annual' ? signCls(m.annual) : ''}">${k.f(m)}</span><span class="vs">index ${k.f(ix)}</span><span class="l">${k.name}</span><span class="d">${k.def}</span></div>`).join('');
+  const ev = events(surf, res, u.events);
+  F.events.replaceChildren(...ev.map((e) => {
+    const b = chip(e.name, false, () => zoom(F.zoom && Math.abs(F.zoom[0] - dayNumber(e.from)) < 1e-9 ? null : [dayNumber(e.from), dayNumber(e.to)]));
     b.dataset.from = e.from;
     b.title = `Zoom to ${fmtDate(e.from)} to ${fmtDate(e.to)} (click again to reset)`;
     return b;
   }));
-  P.events.hidden = !ev.length;
-  P.zoom = null;
-  P.reset.hidden = true;
-  drawPerformance();
-  P.caption.textContent = 'Per 100 of notional: the position is 100 plus its cumulative P&L, SPX is rebased to 100. Ticks mark the five largest SPX moves; hover one for that day. Drag across a chart to zoom, double-click to reset.';
-  const ofMonths = (x) => (x.months ? `<span class="muted">${Math.round(x.positiveMonths * x.months)} of ${x.months}</span> ${pct(100 * x.positiveMonths, 0)}` : na('no month with 10 trading days in the period'));
-  const months = ofMonths(st), spxMonths = ofMonths(spx);
-  const worstMonth = (w) => (w ? `<span class="muted">${monthText(w.month)}</span> ${pctS(w.pnl)}` : na('no month with 10 trading days in the period'));
-  P.table.replaceChildren(table([40, 30, 30], ['Measure', 'Position', '<span title="SPX rebased to 100: its changes in points of the 100 start, read like the position\'s P&amp;L per 100 of notional">SPX, rebased</span>'], [
-    ['Total P&amp;L', pctS(st.total), pctS(spx.total)],
-    ['P&amp;L per year', pctS(st.perYear), pctS(spx.perYear)],
-    ['Volatility of daily P&amp;L, per year', pct(st.volYear), pct(spx.volYear)],
-    ['P&amp;L / volatility', num(st.ratio), num(spx.ratio)],
-    ['Max drawdown', pctS(st.maxDrawdown), pctS(spx.maxDrawdown)],
-    ['Worst day', `<span class="muted">${fmtDate(st.worstDay.date)}</span> ${pctS(st.worstDay.pnl)}`, `<span class="muted">${fmtDate(spx.worstDay.date)}</span> ${pctS(spx.worstDay.pnl)}`],
-    ['Worst month', worstMonth(st.worstMonth), worstMonth(spx.worstMonth)],
-    ['Positive months', months, spxMonths],
-    ['Costs paid per year', pct(st.costsPerYear), na('The index trades at no cost here')],
-  ], 'stats r2 r3'));
+  F.zoom = null;
+  F.reset.hidden = true;
+  drawValue();
+  F.caption.textContent = `All three start at 100. Ticks mark the five largest daily moves of the ${u.label} in the period; hover one for that day. Drag across a chart to zoom, double-click to reset.`;
+  // Calendar years.
+  const yrs = sh.calendar;
+  F.years.replaceChildren(table([28, 24, 24, 24], ['Year', 'Strategy', `${u.label} with dividends`, 'Difference'], yrs.map((y, k) => {
+    const part = k === 0 && res.dates[0].slice(5) > '01-05' ? ` <span class="muted">from ${fmtDate(res.dates[0]).replace(/ \d{4}$/, '')}</span>`
+      : k === yrs.length - 1 && res.dates.at(-1).slice(5) < '12-24' ? ` <span class="muted">to ${fmtDate(res.dates.at(-1)).replace(/ \d{4}$/, '')}</span>` : '';
+    const diff = 100 * (y.strategy - y.index);
+    return [`${y.key}${part}`, pctS(100 * y.strategy), pctS(100 * y.index), `<span class="${signCls(diff)}">${pctS(diff)}</span>`];
+  }), 'years r2 r3 r4'));
+  renderMonths(sh.months);
+  if (!F.logBody.parentElement.hidden) renderLog();
 }
-// SPX as a run of its own: its daily change in points of the rebased index.
-function benchStats(res) {
-  const pnl = res.bench.map((v, k) => (k ? v - res.bench[k - 1] : 0));
-  return stats(surf, { equity: res.bench, pnl, dates: res.dates, i0: res.i0, i1: res.i1, costs: 0, parts: {} });
+// Years x months, cells shaded from --neg to --pos by the month's return.
+function renderMonths(months) {
+  const byYear = d3.group(months, (m) => m.key.slice(0, 4));
+  const big = d3.quantile(months.map((m) => Math.abs(m.strategy)).sort(d3.ascending), 0.95) || 0.01;
+  const shade = (v) => {
+    const a = Math.min(1, Math.abs(v) / big) * 0.55;
+    return v >= 0 ? `rgba(31, 138, 76, ${a.toFixed(3)})` : `rgba(194, 54, 47, ${a.toFixed(3)})`;
+  };
+  const head = `<tr><th></th>${MONTHS.map((m) => `<th>${m}</th>`).join('')}</tr>`;
+  const rows = [...byYear.entries()].map(([y, list]) => `<tr><th>${y}</th>${MONTHS.map((_, i) => {
+    const m = list.find((x) => +x.key.slice(5) === i + 1);
+    if (!m) return '<td class="none"></td>';
+    const text = `${monthText(m.key)}: strategy ${pctS(100 * m.strategy)}, index ${pctS(100 * m.index)}${m.days < 15 ? ` (${m.days} trading days in the period)` : ''}`;
+    return `<td style="background: ${shade(m.strategy)}" data-read="${text}" title="${text}"></td>`;
+  }).join('')}</tr>`).join('');
+  F.months.innerHTML = `<table class="months"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+  const def = `Each cell is one month, green when the strategy gained and red when it lost; the stronger the colour, the larger the move (full colour at ${pct(100 * big)}). Hover a cell for its value.`;
+  F.monthRead.textContent = def;
+  F.months.onmouseover = (e) => { if (e.target.dataset.read) F.monthRead.textContent = e.target.dataset.read; };
+  F.months.onmouseleave = () => { F.monthRead.textContent = def; };
+}
+// The trade log, one year at a time.
+let logYear = null;
+function renderLog() {
+  const res = last.main;
+  const legs = state.st.legs;
+  const years = [...new Set(res.trades.map((t) => t.date.slice(0, 4)))];
+  if (!years.includes(logYear)) logYear = years[0];
+  const chips = el('div', 'ctl-chips');
+  for (const y of years) {
+    const b = chip(y, y === logYear, () => { logYear = y; renderLog(); });
+    b.title = `The trades of ${y}`;
+    chips.appendChild(b);
+  }
+  const verb = (t) => (t.type === 'index' ? (t.what === 'open' ? (t.side > 0 ? 'buys' : 'sells') : t.side > 0 ? 'sells' : 'buys back') : t.what === 'settle' ? 'settles' : t.what === 'open' ? (t.side > 0 ? 'buys' : 'sells') : t.side > 0 ? 'sells' : 'buys back');
+  const rows = res.trades.filter((t) => t.date.startsWith(logYear)).map((t) => {
+    const L = legs[t.leg];
+    const what = t.type === 'index' ? 'the index' : `${t.type} ${L ? strikeWords(L) : ''}`;
+    return [fmtDate(t.date), String(t.slice), verb(t), what, t.K == null ? na('The index has no strike') : level(t.K), t.expiry ? fmtDate(t.expiry) : na('The index has no expiry'),
+      pct(Math.abs(t.notional)), pts(t.price), t.type === 'index' ? na('The index trades at no cost here') : t.what === 'settle' ? '0.00' : pts(t.cost)];
+  });
+  F.logBody.replaceChildren(el('p', 'muted small', `Every trade of ${logYear}: ${res.ladder ? 'slice' : 'position'} number, notional in % of the strategy's value that day, price and half-spread cost per option in index points.`), chips,
+    table([12, 7, 10, 16, 9, 13, 10, 11, 12], ['Date', res.ladder ? 'Slice' : 'Position', 'Trade', 'Option', 'Strike', 'Expiry', 'Notional', 'Price', 'Cost'], rows, 'log r2 r5 r7 r8 r9'));
 }
 
-// 03 P&L by Greek: the cumulative parts on one chart, their totals in a table.
-const G = {};
-function greeksMount(mount) {
-  G.shown = Object.fromEntries(PARTS.map((p) => [p.id, true]));
-  legend(mount, PARTS.map((p) => ({ ...p, title: `Show or hide the P&L from ${p.label}` })), G.shown, () => drawGreeks());
+// ---------------------------------------------------------------------------
+// 04 Why: the Greek split, and implied against realised volatility
+
+const PARTS = [
+  { id: 'delta', label: 'delta', color: C.ink, width: 2, what: 'direction: delta times the move of the index' },
+  { id: 'gamma', label: 'gamma', color: '#2F5BEA', width: 2, what: 'half gamma times the move squared' },
+  { id: 'vega', label: 'vega', color: '#7490E8', width: 2, dash: '6 4', what: 'vega times the change of each option\'s implied vol' },
+  { id: 'theta', label: 'theta', color: '#0B1F66', width: 2, dash: '2 3', what: 'time: theta times the days passed, with the interest on cash and the dividends' },
+  { id: 'costs', label: 'costs', color: C.neg, width: 2, what: 'half the bid-ask spread, paid on every trade' },
+  { id: 'residual', label: 'residual', color: GREY, width: 2, what: 'the rest: large moves, the smile and the curve moving' },
+];
+const W4 = {};
+function whyMount(mount) {
+  W4.shown = Object.fromEntries(PARTS.map((p) => [p.id, true]));
+  mount.appendChild(legend(PARTS.map((p) => ({ ...p, title: `Show or hide the part from ${p.label}` })), W4.shown, () => drawGreeks()));
   const fig = el('figure', 'chart');
   mount.appendChild(fig);
-  G.plot = new Plot(fig, { height: 340, highlight: true, ariaLabel: 'Cumulative P&L by Greek' });
-  G.table = el('div');
-  mount.appendChild(G.table);
+  W4.plot = new Plot(fig, { height: 320, highlight: true, ariaLabel: 'Cumulative return by Greek' });
+  W4.table = el('div');
+  mount.appendChild(W4.table);
+  mount.append(el('h3', null, 'Implied against realised'));
+  W4.ivText = el('p');
+  mount.appendChild(W4.ivText);
+  W4.ivShown = { iv: true, rv: true };
+  mount.appendChild(legend([{ id: 'iv', label: '30-day implied vol', color: C.ink, width: 2, title: 'The at-the-money implied vol of 30-day options on each day' }, { id: 'rv', label: 'realised over the next 30 days', color: C.accent, width: 1.5, title: 'How much the index actually moved over the 30 days that followed, annualised' }], W4.ivShown, () => drawIV()));
+  const fig2 = el('figure', 'chart');
+  mount.appendChild(fig2);
+  W4.iv = new Plot(fig2, { height: 300, highlight: false, ariaLabel: 'Implied against realised volatility' });
 }
 function drawGreeks() {
   const res = last.main;
   const xs = xsOf(res.dates);
-  const series = PARTS.filter((p) => G.shown[p.id]).map((p) => {
+  const series = PARTS.filter((p) => W4.shown[p.id]).map((p) => {
     let c = 0;
     return { ...p, points: xs.map((x, k) => [x, (c += res.parts[p.id][k])]) };
   });
   const dom = [xs[0], xs.at(-1)];
   const t = dateTicks(dom);
-  const range = series.length ? yRange(series, dom) : [-1, 1];
-  G.plot.render({
+  W4.plot.render({
     x: { domain: dom, label: 'date', ticks: t.ticks, format: t.format, snap: snapper(xs) },
-    y: { domain: range, label: 'cumulative P&L (%)' },
-    tip: { head: (v) => `cumulative P&amp;L · ${fmtDate(isoOf(v))}`, val: (v) => pctS(v), order: PARTS.map((p) => p.id) },
+    y: { domain: series.length ? yRange(series, dom) : [-1, 1], label: 'summed daily return (% of value)' },
+    tip: { head: (v) => `summed to ${fmtDate(isoOf(v))}`, val: (v) => pctS(v), order: PARTS.map((p) => p.id) },
     series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[dom[0], 0], [dom[1], 0]], noTip: true }],
   });
 }
-function renderGreeks() {
-  const st = last.stats.main;
-  const parts = PARTS.map((p) => ({ ...p, v: st.parts[p.id] }));
+function drawIV() {
+  const res = last.main;
+  const xs = xsOf(res.dates);
+  const ir = last.ivrv;
+  const series = [];
+  if (W4.ivShown.rv) series.push({ id: 'rv', label: 'realised, next 30 days', color: C.accent, width: 1.5, points: xs.map((x, k) => [x, 100 * ir.rv[k]]) });
+  if (W4.ivShown.iv) series.push({ id: 'iv', label: '30-day implied', color: C.ink, width: 2, points: xs.map((x, k) => [x, 100 * ir.iv[k]]) });
+  const dom = [xs[0], xs.at(-1)];
+  const t = dateTicks(dom);
+  W4.iv.render({
+    x: { domain: dom, label: 'date', ticks: t.ticks, format: t.format, snap: snapper(xs) },
+    y: { domain: [0, Math.max(10, ...series.flatMap((s) => s.points.map((p) => p[1])).filter(Number.isFinite))], label: 'volatility (%)' },
+    tip: { head: (v) => fmtDate(isoOf(v)), val: (v) => pct(v, 1, 'the 30 days after are not in the data yet'), order: ['iv', 'rv'] },
+    series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[dom[0], 0], [dom[1], 0]], noTip: true }],
+  });
+}
+function renderWhy() {
+  const sh = last.sheet;
+  const parts = PARTS.map((p) => ({ ...p, v: sh.parts[p.id] }));
   const main = parts.filter((p) => ['delta', 'gamma', 'vega', 'theta'].includes(p.id)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
-  const [a, b] = main;
-  const did = (p) => `${p.label} ${p.v >= 0 ? 'made' : 'lost'} ${pct(Math.abs(p.v))}`;
-  q1('[data-live="greeks"]').innerHTML = `The two largest parts: ${did(a)}, ${did(b)}.`;
+  const did = (p) => `${p.label} ${p.v >= 0 ? 'made' : 'lost'} ${pct(Math.abs(p.v))} of the value`;
+  q1('[data-live="why"]').innerHTML = `The two largest parts: ${did(main[0])}, ${did(main[1])}.`;
   drawGreeks();
-  G.table.replaceChildren(table([16, 16, 16, 52], ['Part', 'Total', 'Per year', 'What it is'], [
-    ...parts.map((p) => [p.label, pctS(p.v), pctS(p.v / st.years), p.what]),
-    ['<em>total</em>', pctS(st.total), pctS(st.perYear), 'the P&amp;L of the position: the parts add up to it exactly'],
+  const total = parts.reduce((v, p) => v + p.v, 0);
+  W4.table.replaceChildren(table([16, 14, 14, 56], ['Part', 'Summed', 'A year', 'What it is'], [
+    ...parts.map((p) => [p.label, pctS(p.v), pctS(p.v / sh.years), p.what]),
+    ['<em>total</em>', pctS(total), pctS(total / sh.years), 'the daily returns summed: the parts add up to them exactly'],
   ], 'parts r2 r3'));
+  const ir = (last.ivrv = impliedRealised(surf, last.main.i0, last.main.i1));
+  const gap = 100 * (ir.iv0 - ir.rv0);
+  W4.ivText.innerHTML = !ir.days ? 'The period is too short to compare: the 30 days after it are not in the data.'
+    : (gap >= 0
+      ? `On average, 30-day options were priced at ${pct(100 * ir.iv0)} volatility and the index then moved at ${pct(100 * ir.rv0)}: option sellers were paid ${num(gap, 1)} points for the risk, and buyers paid it.`
+      : `On average, 30-day options were priced at ${pct(100 * ir.iv0)} volatility and the index then moved at ${pct(100 * ir.rv0)}: in this period buyers were paid ${num(-gap, 1)} points, and sellers paid it.`) +
+      ' Options usually cost more than the moves they insure, which is why selling them tends to earn and buying them tends to lose, until a crash makes the index move more than anyone priced.';
+  drawIV();
 }
 
-// 04 When it pays: by volatility regime, by direction, and the events in the data.
-const R = {};
-function regimesMount(mount) {
-  R.regimes = el('div');
-  R.direction = el('div');
-  R.events = el('div');
-  mount.append(R.regimes, el('p', null, 'And by the direction of SPX that day:'), R.direction, R.events);
+// ---------------------------------------------------------------------------
+// 05 When it pays: by volatility regime, by direction, the big days, the events
+
+const R5 = {};
+function whenMount(mount) {
+  R5.regimes = el('div');
+  R5.direction = el('div');
+  R5.events = el('div');
+  mount.append(R5.regimes, el('p', null, `And by the direction of the index that day:`), R5.direction, R5.events);
 }
-function renderRegimes() {
+function renderWhen() {
   const res = last.main;
+  const u = underlying();
   const rg = regimes(surf, res);
   const rows = rg.rows;
-  const best = rows.filter((r) => r.days).reduce((x, y) => (y.mean > x.mean ? y : x));
-  const worst = rows.filter((r) => r.days).reduce((x, y) => (y.mean < x.mean ? y : x));
-  const when = (r) => (r.name === 'middle' ? 'in the middle' : r.name);
-  q1('[data-live="regimes"]').innerHTML = `It does best when volatility is ${when(best)} (${pctS(best.mean, 2)} a day on average) and worst when it is ${when(worst)} (${pctS(worst.mean, 2)}).`;
+  const has = rows.filter((r) => r.days);
+  const best = has.reduce((x, y) => (y.mean > x.mean ? y : x));
+  const worst = has.reduce((x, y) => (y.mean < x.mean ? y : x));
+  const whenText = (r) => (r.name === 'middle' ? 'in the middle' : r.name);
+  q1('[data-live="when"]').innerHTML = `It does best when volatility is ${whenText(best)} (${pctS(best.mean, 2)} a day on average) and worst when it is ${whenText(worst)} (${pctS(worst.mean, 2)}).`;
   const cut = rg.cuts.map((c) => pct(100 * c));
   const band = [`below ${cut[0]}`, `${cut[0]} to ${cut[1]}`, `above ${cut[1]}`];
-  R.regimes.replaceChildren(table([12, 20, 9, 20, 23, 16], ['Volatility', '30-day ATM vol', 'Days', 'Average daily P&amp;L', 'Volatility of daily P&amp;L', 'Positive days'],
-    rows.map((r, i) => [r.name, band[i], String(r.days), pctS(r.mean, 2, 'no day in this regime'), pct(r.vol, 2, 'fewer than two days in this regime'), pct(100 * r.positive, 0, 'no day in this regime')]), 'regime r3 r4 r5 r6'));
+  R5.regimes.replaceChildren(table([12, 20, 10, 20, 22, 16], ['Volatility', '30-day ATM vol', 'Days', 'Average daily return', 'Volatility of daily return', 'Positive days'],
+    rows.map((r, i) => [r.name, band[i], r.days.toLocaleString('en-US'), pctS(r.mean, 2, 'no day in this regime'), pct(r.vol, 2, 'fewer than two days in this regime'), pct(100 * r.positive, 0, 'no day in this regime')]), 'regime r3 r4 r5 r6'));
   const mv = moves(surf, res);
-  const group = (list) => ({ days: list.length, spx: list.length ? d3.mean(list, (m) => m.move) : NaN, pnl: list.length ? d3.mean(list, (m) => m.pnl) : NaN });
+  const group = (list) => ({ days: list.length, move: list.length ? d3.mean(list, (m) => m.move) : NaN, ret: list.length ? d3.mean(list, (m) => m.ret) : NaN });
   const up = group(mv.filter((m) => m.move > 0)), down = group(mv.filter((m) => m.move < 0));
   const top = mv.slice(0, 10);
-  R.direction.replaceChildren(
-    table([34, 14, 26, 26], ['Days', 'Count', 'Average SPX move', 'Average P&amp;L of the position'], [
-      ['SPX up', String(up.days), pctS(up.spx, 2), pctS(up.pnl, 2)],
-      ['SPX down', String(down.days), pctS(down.spx, 2), pctS(down.pnl, 2)],
+  R5.direction.replaceChildren(
+    table([34, 14, 26, 26], ['Days', 'Count', `Average ${u.label} move`, 'Average return of the strategy'], [
+      [`${u.label} up`, up.days.toLocaleString('en-US'), pctS(up.move, 2), pctS(up.ret, 2)],
+      [`${u.label} down`, down.days.toLocaleString('en-US'), pctS(down.move, 2), pctS(down.ret, 2)],
     ], 'direction r2 r3 r4'),
-    el('p', null, `The ${top.length} largest SPX moves of the period, one by one (average P&amp;L of the position on them: ${pctS(d3.mean(top, (m) => m.pnl), 2)}):`),
-    table([48, 26, 26], ['Day', 'SPX move', 'P&amp;L of the position'],
-      top.map((m) => [fmtDate(m.date), pctS(m.move, 2), pctS(m.pnl, 2)]), 'direction r2 r3'),
+    el('p', null, `The ${top.length} largest ${u.label} moves of the period, one by one (average return of the strategy on them: ${pctS(d3.mean(top, (m) => m.ret), 2)}):`),
+    table([48, 26, 26], ['Day', `${u.label} move`, 'Return of the strategy'], top.map((m) => [fmtDate(m.date), pctS(m.move, 2), pctS(m.ret, 2)]), 'direction r2 r3'),
   );
-  const ev = events(surf, res, underlying().events);
-  R.events.replaceChildren(...(ev.length ? [el('p', null, 'Over the market events inside the data:'), table([34, 22, 22, 22], ['Event', 'Window', 'Position', 'SPX'],
-    ev.map((e) => [e.name, `${fmtDate(e.from)} to ${fmtDate(e.to)}`, pctS(e.pnl), pctS(e.spx)]), 'events r3 r4')] : []));
+  const ev = events(surf, res, u.events);
+  R5.events.replaceChildren(...(ev.length ? [el('p', null, 'Over the market events inside the period:'), table([34, 22, 22, 22], ['Event', 'Window', 'Strategy', `${u.label} with dividends`],
+    ev.map((e) => [e.name, `${fmtDate(e.from)} to ${fmtDate(e.to)}`, pctS(e.ret), pctS(e.index)]), 'events r3 r4')] : []));
 }
 
-// 05 Delta hedging: the same position with and without the daily hedge.
-const H = {};
+// ---------------------------------------------------------------------------
+// 06 Delta hedging: the same strategy with the hedge off and on
+
+const H6 = {};
+const HEDGE = { plain: { color: C.ink, width: 2 }, hedged: { color: C.accent, width: 2 } };
 function hedgingMount(mount) {
-  H.shown = { plain: true, hedged: true };
-  legend(mount, [{ id: 'plain', label: 'not hedged', ...HEDGE.plain, title: 'The position as built, keeping its delta' }, { id: 'hedged', label: 'hedged daily', ...HEDGE.hedged, title: 'The same position, delta hedged with the index every day' }], H.shown, () => drawHedging());
+  H6.shown = { plain: true, hedged: true };
+  mount.appendChild(legend([{ id: 'plain', label: 'not hedged', ...HEDGE.plain, title: 'The strategy keeping the delta of its options' }, { id: 'hedged', label: 'hedged daily', ...HEDGE.hedged, title: 'The same strategy, its delta hedged with the index every day' }], H6.shown, () => drawHedging()));
   const fig = el('figure', 'chart');
   mount.appendChild(fig);
-  H.plot = new Plot(fig, { height: 320, highlight: false, ariaLabel: 'Equity with and without the delta hedge' });
-  H.table = el('div');
-  mount.appendChild(H.table);
+  H6.plot = new Plot(fig, { height: 320, highlight: false, ariaLabel: 'Value with and without the delta hedge' });
+  H6.table = el('div');
+  mount.appendChild(H6.table);
 }
 function drawHedging() {
   const xs = xsOf(last.plain.dates);
   const series = [];
-  if (H.shown.plain) series.push({ id: 'plain', label: 'not hedged', ...HEDGE.plain, points: xs.map((x, k) => [x, last.plain.equity[k]]) });
-  if (H.shown.hedged) series.push({ id: 'hedged', label: 'hedged daily', ...HEDGE.hedged, points: xs.map((x, k) => [x, last.hedged.equity[k]]) });
+  if (H6.shown.plain) series.push({ id: 'plain', label: 'not hedged', ...HEDGE.plain, points: xs.map((x, k) => [x, last.plain.nav[k]]) });
+  if (H6.shown.hedged) series.push({ id: 'hedged', label: 'hedged daily', ...HEDGE.hedged, points: xs.map((x, k) => [x, last.hedged.nav[k]]) });
   const dom = [xs[0], xs.at(-1)];
   const t = dateTicks(dom);
-  const range = series.length ? yRange(series, dom) : [99, 101];
-  H.plot.render({
+  H6.plot.render({
     x: { domain: dom, label: 'date', ticks: t.ticks, format: t.format, snap: snapper(xs) },
-    y: { domain: range, label: 'equity (100 = start)' },
+    y: { domain: series.length ? yRange(series, dom) : [99, 101], label: 'value (100 = start)' },
     base: 100,
-    tip: { head: (v) => fmtDate(isoOf(v)), val: (v) => pctS(v - 100), order: ['plain', 'hedged'] },
+    tip: { head: (v) => fmtDate(isoOf(v)), val: (v) => fmt(v, 1), order: ['plain', 'hedged'] },
     series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[dom[0], 100], [dom[1], 100]], noTip: true }],
   });
 }
 function renderHedging() {
-  const a = last.stats.plain, b = last.stats.hedged;
+  const a = last.sheets.plain, b = last.sheets.hedged;
   drawHedging();
-  const r = (label, f) => [label, f(a), f(b)];
-  H.table.replaceChildren(table([40, 30, 30], ['Measure', 'Not hedged', 'Hedged daily'], [
-    r('P&amp;L per year', (s) => pctS(s.perYear)),
-    r('Volatility of daily P&amp;L, per year', (s) => pct(s.volYear)),
-    r('P&amp;L / volatility', (s) => num(s.ratio)),
-    r('Max drawdown', (s) => pctS(s.maxDrawdown)),
-    r('Worst day', (s) => `<span class="muted">${fmtDate(s.worstDay.date)}</span> ${pctS(s.worstDay.pnl)}`),
-    ...['delta', 'gamma', 'vega', 'theta'].map((k) => r(`From ${k}`, (s) => pctS(s.parts[k]))),
+  H6.table.replaceChildren(table([40, 30, 30], ['Metric', 'Not hedged', 'Hedged daily'], [
+    ...METRICS.map((k) => [`<span title="${k.def}">${k.name}</span>`, k.f(a.strategy), k.f(b.strategy)]),
+    ...['delta', 'gamma', 'vega', 'theta'].map((k) => [`From ${k}, a year`, pctS(a.parts[k] / a.years), pctS(b.parts[k] / b.years)]),
   ], 'stats r2 r3'));
 }
 
-// 06 Data and method, from the meta and the validation files.
-function renderMethod(meta, val) {
+// ---------------------------------------------------------------------------
+// 07 Find the best: the stored month-end returns of every strategy of the grid, ranked on
+// the period's whole months; the twelve months after; the strike x expiry map.
+
+const B7 = {};
+const RANKS = [{ id: 'sharpe', label: 'Sharpe ratio' }, { id: 'annual', label: 'annual return' }, { id: 'maxDrawdown', label: 'smallest drawdown' }];
+const FILTERS = [{ id: 'all', label: 'all' }, { id: 'sells', label: 'sells volatility' }, { id: 'buys', label: 'buys volatility' }, { id: 'hedged', label: 'delta hedged' }];
+function bestMount(mount) {
+  const c1 = el('div', 'ctl-chips');
+  c1.append(el('span', 'blabel', 'Rank by'));
+  B7.rank = RANKS.map((r) => {
+    const b = chip(r.label, state.rank === r.id, () => { state.rank = r.id; renderBest(); });
+    b.title = r.id === 'maxDrawdown' ? 'The smallest fall from a peak first' : `The highest ${r.label} first`;
+    c1.appendChild(b);
+    return b;
+  });
+  B7.filters = FILTERS.map((f) => {
+    const b = chip(f.label, state.filter === f.id, () => { state.filter = f.id; renderBest(); });
+    b.title = f.id === 'all' ? 'Every strategy of the search' : f.id === 'sells' ? 'Strategies that sell options: put-writes, buy-writes, straddles, strangles, put spreads' : f.id === 'buys' ? 'Strategies that buy options: tail hedges, call spreads, the long straddle' : 'Strategies hedged with the index every day';
+    if (f.id === 'all') b.classList.add('group');
+    c1.appendChild(b);
+    return b;
+  });
+  B7.after = el('p');
+  B7.table = el('div');
+  B7.mapHead = el('h3', null, 'Strike × expiry');
+  B7.mapText = el('p');
+  B7.variants = el('div', 'ctl-chips');
+  B7.map = el('div');
+  mount.append(c1, B7.table, B7.after, B7.mapHead, B7.mapText, B7.variants, B7.map);
+}
+// Five metrics from monthly returns (decimals): r strategy, c cash, x index.
+function monthlyMetrics(r, c, x) {
+  const n = r.length;
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const std = (a) => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
+  let nav = 1, peak = 1, mdd = 0, g = 1;
+  for (const v of r) {
+    g *= 1 + v;
+    nav = g;
+    peak = Math.max(peak, nav);
+    mdd = Math.min(mdd, nav / peak - 1);
+  }
+  const ex = r.map((v, k) => v - c[k]);
+  const sx = std(ex);
+  const mr = mean(r), mx = mean(x);
+  let cov = 0, vx = 0;
+  for (let k = 0; k < n; k++) { cov += (r[k] - mr) * (x[k] - mx); vx += (x[k] - mx) ** 2; }
+  return { annual: g ** (12 / n) - 1, vol: std(r) * Math.sqrt(12), sharpe: sx > 1e-12 ? (mean(ex) * 12) / (sx * Math.sqrt(12)) : NaN, maxDrawdown: mdd, beta: vx > 0 ? cov / vx : NaN };
+}
+// The whole months of [start, end], as indices of the search's month list: those whose
+// first and last trading days are inside it (and whole in the data).
+function monthsIn(S, start, end) {
+  const out = [];
+  S.months.forEach((m, k) => { if (S.whole[k] && start <= S.first[k] && S.last[k] <= end) out.push(k); });
+  return out;
+}
+function ranking() {
+  const S = data.search[state.u];
+  const p = periodDates();
+  const ks = monthsIn(S, p.start, p.end);
+  const after = ks.length ? Array.from({ length: 12 }, (_, j) => ks.at(-1) + 1 + j).filter((k) => k < S.months.length) : [];
+  const col = (row, idx) => idx.map((k) => row[k]);
+  const cash = col(S.cash, ks), index = col(S.index, ks);
+  const keep = S.list.filter((x) => state.filter === 'all' || (state.filter === 'hedged' ? x.strategy.hedge : FAMILIES[x.family][state.filter]));
+  let excluded = 0;
+  const rows = [];
+  for (const x of keep) {
+    if (ks.some((k) => x.refused.has(k) || !Number.isFinite(x.r[k]))) { excluded++; continue; }
+    const m = monthlyMetrics(col(x.r, ks), cash, index);
+    const okAfter = after.length === 12 && after.every((k) => !x.refused.has(k) && Number.isFinite(x.r[k]));
+    const ma = okAfter ? monthlyMetrics(col(x.r, after), col(S.cash, after), col(S.index, after)) : null;
+    rows.push({ x, m, after: ma });
+  }
+  const key = state.rank;
+  rows.sort((a, b) => (Number.isFinite(b.m[key]) ? b.m[key] : -Infinity) - (Number.isFinite(a.m[key]) ? a.m[key] : -Infinity));
+  return { rows, ks, after, excluded, total: keep.length, S };
+}
+function renderBest() {
+  const S = data.search[state.u];
+  B7.rank.forEach((b, i) => setOn(b, state.rank === RANKS[i].id));
+  B7.filters.forEach((b, i) => setOn(b, state.filter === FILTERS[i].id));
+  const head = q1('[data-live="best"]');
+  if (!S) {
+    head.textContent = `The search is not built for the ${underlying().label} yet.`;
+    [B7.table, B7.after, B7.map, B7.variants].forEach((x) => x.replaceChildren());
+    B7.mapText.textContent = '';
+    return;
+  }
+  const t0 = performance.now();
+  const rk = ranking();
+  const ms = performance.now() - t0;
+  const { rows, ks, excluded, total } = rk;
+  if (!ks.length || !rows.length) {
+    head.textContent = !ks.length ? 'The period holds no whole month: choose a longer one to rank the strategies.' : 'No strategy of this filter can run on every month of the period.';
+    [B7.table, B7.after].forEach((x) => x.replaceChildren());
+    renderMap(rk);
+    return;
+  }
+  const rankName = RANKS.find((r) => r.id === state.rank).label;
+  const w = rows[0];
+  head.innerHTML = `From ${monthText(S.months[ks[0]])} to ${monthText(S.months[ks.at(-1)])}, the best of ${total.toLocaleString('en-US')} strategies by ${rankName} is <em>${w.x.name}</em>: ${pctS(100 * w.m.annual)} a year, Sharpe ratio ${num(w.m.sharpe)}, max drawdown ${pctS(100 * w.m.maxDrawdown)}.` +
+    (excluded ? ` ${plural(excluded, 'strategy')} could not run on every month of the period (a strike outside the data on some entry) and ${excluded === 1 ? 'is' : 'are'} left out.` : '') +
+    ` <span class="muted small">Ranked on month-end values in ${Math.max(1, Math.round(ms))} ms.</span>`;
+  const top = rows.slice(0, 10);
+  const loadBtn = (x) => `<button type="button" class="chip load" data-id="${x.id}" title="Load it into 02 and rerun everything">Load</button>`;
+  const cur = (x) => same(x.strategy, state.st);
+  const tbl = table([4, 27, 9, 10, 8, 9, 7, 9, 9, 8], ['', 'Strategy', 'Annual return', 'Volatility', 'Sharpe', 'Max drawdown', 'Beta', '<span title="Annual return over the 12 months after the period">After: return</span>', '<span title="Sharpe ratio over the 12 months after the period">After: Sharpe</span>', ''],
+    top.map((r, i) => [String(i + 1), `${r.x.name}${cur(r.x) ? ' <span class="tag live">loaded</span>' : ''}`, pctS(100 * r.m.annual), pct(100 * r.m.vol), num(r.m.sharpe), pctS(100 * r.m.maxDrawdown), num(r.m.beta),
+      r.after ? pctS(100 * r.after.annual) : na('the data ends before the twelve months after the period'), r.after ? num(r.after.sharpe) : na('the data ends before the twelve months after the period'), loadBtn(r.x)]), 'best r3 r4 r5 r6 r7 r8 r9');
+  B7.table.replaceChildren(tbl);
+  for (const b of B7.table.querySelectorAll('button.load')) b.addEventListener('click', () => {
+    const x = S.list[+b.dataset.id];
+    Object.assign(state, { st: clone(x.strategy), src: { kind: 'search', id: x.id }, family: x.family, variant: x.map.variant });
+    rememberNums();
+    strategyChanged(true);
+    q1('#strategy').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  const withAfter = top.filter((r) => r.after);
+  const avg = (f) => d3.mean(withAfter, f);
+  B7.after.innerHTML = `The best of ${total.toLocaleString('en-US')} backtests is partly luck. This column shows how each winner did in the twelve months that followed. ` +
+    (withAfter.length ? `On average, the ${withAfter.length === top.length ? `${top.length} winners` : `${withAfter.length} winners with those months in the data`} returned ${pctS(100 * avg((r) => r.m.annual))} a year in the period and ${pctS(100 * avg((r) => r.after.annual))} in the twelve months after (Sharpe ratio ${num(avg((r) => r.m.sharpe))}, then ${num(avg((r) => r.after.sharpe))}).`
+      : 'The data ends before the twelve months after this period: choose an earlier period to see them.');
+  renderMap(rk);
+}
+// Sharpe ratios of the loaded family on a grid of strike (rows) by expiry (columns), for
+// one variant (schedule and hedge); the loaded strategy's cell outlined.
+function renderMap(rk) {
+  const S = data.search[state.u];
+  const fam = state.family && FAMILIES[state.family] ? state.family : null;
+  B7.variants.replaceChildren();
+  if (!fam || !rk.ks.length) {
+    B7.mapText.textContent = fam ? '' : 'The map shows a family of the search: load a strategy from the shelf or from the ranking.';
+    B7.map.replaceChildren();
+    return;
+  }
+  const list = S.list.filter((x) => x.family === fam);
+  const variants = [...new Set(list.map((x) => x.map.variant))];
+  const loaded = list.find((x) => same(x.strategy, state.st));
+  const variant = variants.includes(state.variant) ? state.variant : loaded ? loaded.map.variant : variants[0];
+  if (variants.length > 1) for (const v of variants) {
+    const b = chip(v, v === variant, () => { state.variant = v; renderMap(rk); });
+    b.title = `The ${FAMILIES[fam].name.toLowerCase()} strategies ${v === 'at expiry' ? 'held to expiry' : v}`;
+    B7.variants.appendChild(b);
+  }
+  const cells = list.filter((x) => x.map.variant === variant);
+  const strikes = [...new Set(cells.map((x) => x.map.strike))];
+  const exps = [...new Set(cells.map((x) => x.map.expiry))];
+  const cash = rk.ks.map((k) => S.cash[k]), index = rk.ks.map((k) => S.index[k]);
+  const val = new Map(cells.map((x) => {
+    const bad = rk.ks.some((k) => x.refused.has(k) || !Number.isFinite(x.r[k]));
+    return [x.id, bad ? NaN : monthlyMetrics(rk.ks.map((k) => x.r[k]), cash, index).sharpe];
+  }));
+  const all = [...val.values()].filter(Number.isFinite);
+  const big = Math.max(0.25, ...all.map(Math.abs));
+  const shade = (v) => (!Number.isFinite(v) ? 'transparent' : v >= 0 ? `rgba(31, 138, 76, ${(0.5 * Math.min(1, v / big)).toFixed(3)})` : `rgba(194, 54, 47, ${(0.5 * Math.min(1, -v / big)).toFixed(3)})`);
+  B7.mapText.innerHTML = `The Sharpe ratio of every ${FAMILIES[fam].name.toLowerCase()} of the search over the same months, by strike and expiry${loaded ? ', the loaded one outlined' : ''}. A good result surrounded by good results is more trustworthy than a lone one.`;
+  const head = `<tr><th>${fam === 'strangle' || fam === 'riskreversal' ? 'Delta' : 'Strike'}</th>${exps.map((e) => `<th>${e}</th>`).join('')}</tr>`;
+  const body = strikes.map((k) => `<tr><th>${k}</th>${exps.map((e) => {
+    const x = cells.find((c) => c.map.strike === k && c.map.expiry === e);
+    if (!x) return '<td class="none"></td>';
+    const v = val.get(x.id);
+    return `<td class="${loaded && loaded.id === x.id ? 'loaded' : ''}" style="background: ${shade(v)}" title="${x.name}">${Number.isFinite(v) ? fmt(v, 2) : na('refused on some entry of the period')}</td>`;
+  }).join('')}</tr>`).join('');
+  B7.map.innerHTML = `<table class="smap"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+// ---------------------------------------------------------------------------
+// 08 Data and method
+
+function renderMethod() {
+  const meta = surf.meta, val = data.val[state.u];
+  const u = underlying();
   const core = val.core;
   const hs = Array.from({ length: surf.n }, (_, i) => halfSpread(surf, i, 30 / 365, 1)).filter(Number.isFinite).sort((a, b) => a - b);
-  q1('[data-live="method"]').innerHTML = `Yes, within its limits: near the money (strikes from 80% to 120% of the forward, 7 days to 1 year), the surface reprices the real quotes within ${num(core.vol_err)} vol points (median). ` +
+  q1('[data-live="method"]').innerHTML = `Yes, within its limits: near the money (strikes from 80% to 120% of the forward, 7 days to 1 year), the ${u.label} surface reprices the real quotes within ${num(core.vol_err)} vol points (median). ` +
     `The bid-ask is tighter still (about ${num(200 * hs[hs.length >> 1])} vol points wide at one month), so ${pct(100 * core.inside, 0)} of the repriced mids fall inside it.`;
-  const roots = meta.roots.join(' and ');
-  q1('[data-live="source"]').innerHTML = `Databento OPRA (${meta.dataset}, the best bid and offer across exchanges, one record a minute), ${roots} options, from ${fmtDate(meta.range[0])} to ${fmtDate(meta.range[1])}, ${plural(meta.dates.length, 'trading day')}. ` +
-    `One snapshot a day at ${meta.snapshot}: each option's last quote at that time. ${meta.quotes.total.toLocaleString('en-US')} out-of-the-money quotes were used, ${meta.quotes.median.toLocaleString('en-US')} on a median day.`;
+  const tb = data.tbill;
+  q1('[data-live="sources"]').innerHTML = LIVE.map((x) => {
+    const m = data.meta[x.key];
+    return m ? `<li><em>${x.label} options</em>: Databento OPRA (${m.dataset}, the best bid and offer across exchanges, one record a minute), ${m.roots.join(' and ')}, from ${fmtDate(m.range[0])} to ${fmtDate(m.range[1])}, ${plural(m.dates.length, 'trading day')}, ${m.quotes.total.toLocaleString('en-US')} out-of-the-money quotes (${m.quotes.median.toLocaleString('en-US')} on a median day). One snapshot a day at ${m.snapshot}.</li>` : '';
+  }).join('') +
+    (surf.cash === 'tbill' ? `<li><em>T-bills</em>: FRED, series DTB3 (3-month Treasury bill, secondary market, discount basis), daily from ${fmtDate(tb.dates[0])} to ${fmtDate(tb.dates.at(-1))}, retrieved ${fmtDate(tb.retrieved)}; later days keep the last rate.</li>`
+      : '<li><em>Cash</em>: the T-bill file could not be loaded, so cash earns the short rate implied by put-call parity on the surface.</li>') +
+    '<li><em>Dividends</em>: implied from the option forwards and discount factors of each day; no dividend data is used.</li>';
   q1('[data-live="grid"]').textContent = `${meta.tenors.length} tenors from ${meta.tenors[0]} to ${meta.tenors.at(-1)} days, ${meta.moneyness.length} strikes from ${pct(100 * meta.moneyness[0], 0)} to ${pct(100 * meta.moneyness.at(-1), 0)} of the forward, every day; the forward and discount curves on the same tenors`;
-  q1('[data-live="validation-days"]').textContent = String(val.days.length);
-  q1('[data-live="data-from"]').textContent = fmtDate(meta.range[0]);
+  validationTable();
+}
+let valMetric = 0;
+function validationTable() {
   const mount = q1('[data-mount="validation"]');
-  const METRICS = [
+  const val = data.val[state.u];
+  const METRIC = [
     ['vol_err', 'error in vol points', 'Median |surface vol - quote implied vol|, in vol points, out-of-the-money quotes', (c) => num(c.vol_err, 2, 'no out-of-the-money quote in this bucket')],
     ['px_err', 'error in % of mid', 'Median |model price - mid| / mid, in %', (c) => pct(c.px_err, 1, 'no quote in this bucket')],
     ['inside', 'inside the bid-ask', 'Share of repriced mids between the bid and the ask', (c) => pct(c.inside == null ? NaN : 100 * c.inside, 0, 'no quote in this bucket')],
   ];
-  let metric = 0;
   const chips = el('div', 'ctl-chips');
-  const box = el('div');
-  const draw = () => {
-    [...chips.children].forEach((c, i) => setOn(c, i === metric));
-    const f = METRICS[metric][3];
-    const rows = val.tenor_buckets.map((t) => [t, ...val.moneyness_buckets.map((m) => {
-      const c = val.cells.find((x) => x.tenor === t && x.moneyness === m);
-      return c && c.quotes ? f(c) : na('no quote in this bucket');
-    })]);
-    box.replaceChildren(table([20, 16, 16, 16, 16, 16], ['Tenor', ...val.moneyness_buckets.map((m) => `K/F ${m}`)], rows, 'validation r2 r3 r4 r5 r6'));
-  };
-  METRICS.forEach(([, label, title], i) => {
-    const b = chip(label, i === metric, () => {
-      metric = i;
-      draw();
-    });
+  METRIC.forEach(([, label, title], i) => {
+    const b = chip(label, i === valMetric, () => { valMetric = i; validationTable(); });
     b.title = title;
     chips.appendChild(b);
   });
-  mount.append(chips, box);
-  draw();
-  const toggle = q1('.method-toggle');
-  const body = q1('#method-body');
-  toggle.addEventListener('click', () => {
-    body.hidden = !body.hidden;
-    toggle.setAttribute('aria-expanded', !body.hidden);
-    toggle.textContent = `Data and method ${body.hidden ? '↓' : '↑'}`;
-  });
+  const f = METRIC[valMetric][3];
+  const rows = val.tenor_buckets.map((t) => [t, ...val.moneyness_buckets.map((m) => {
+    const c = val.cells.find((x) => x.tenor === t && x.moneyness === m);
+    return c && c.quotes ? f(c) : na('no quote in this bucket');
+  })]);
+  mount.replaceChildren(el('p', 'muted small', `${underlying().label}: ${val.days.length} days, ${val.all.quotes.toLocaleString('en-US')} quotes.`), chips,
+    table([20, 16, 16, 16, 16, 16], ['Expiry', ...val.moneyness_buckets.map((m) => `K/F ${m}`)], rows, 'validation r2 r3 r4 r5 r6'));
 }
 
 // ---------------------------------------------------------------------------
-// Run
+// Runs
 
 let timer = null;
-function changed() {
-  clearTimeout(timer);
-  timer = setTimeout(runNow, 150);
-}
-function runNow() {
-  syncPeriod();
-  const bt = backtest(surf, strategy(), { step: underlying().strikeStep });
-  writeURL();
-  if (bt.error) {
-    B.error.textContent = bt.error;
-    return;
+// A change of structure (rebuild the controls) or of a number (keep them, so the field
+// being typed in keeps its focus).
+function edited(structure = true) {
+  if (structure) syncBuilder();
+  else {
+    markShelf();
+    syncNote();
   }
-  B.error.textContent = '';
-  B.time.textContent = bt.ms > 300 ? `computed in ${Math.round(bt.ms)} ms` : '';
-  last = bt;
-  renderPerformance();
-  renderGreeks();
-  renderRegimes();
+  clearTimeout(timer);
+  timer = setTimeout(() => runNow(false), 150);
+}
+function strategyChanged() {
+  syncBuilder();
+  runNow(false);
+}
+function periodChanged() {
+  syncBar();
+  runNow(true);
+}
+function runNow(periodToo) {
+  syncBar();
+  writeURL();
+  const bt = backtest(surf, strategy(), { step: underlying().strikeStep });
+  if (bt.error) {
+    BL.error.textContent = bt.error;
+    if (!last) return;
+  } else {
+    BL.error.textContent = '';
+    last = bt;
+  }
+  renderViews(last);
+  renderFactsheet();
+  renderWhy();
+  renderWhen();
   renderHedging();
+  if (periodToo) {
+    renderShelf();
+    renderBest();
+  } else if (data.search[state.u]) renderBest();
+}
+
+// The search outputs: month list, cash and index rows, one row per strategy.
+async function loadSearch(key) {
+  try {
+    const [meta, buf] = await Promise.all([fetch(`${GEN}${key}-search.json`).then((r) => (r.ok ? r.json() : null)), fetch(`${GEN}${key}-search.bin`).then((r) => (r.ok ? r.arrayBuffer() : null))]);
+    if (!meta || !buf) return null;
+    const M = meta.months.length;
+    const view = new DataView(buf);
+    const row = (j) => Float64Array.from({ length: M }, (_, k) => view.getFloat32(4 * (j * M + k), true));
+    return {
+      months: meta.months, first: meta.first, last: meta.last, whole: meta.whole, cash: row(0), index: row(1),
+      list: meta.strategies.map((x, j) => ({ ...x, r: row(2 + j), refused: new Set(x.refused) })),
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function load() {
@@ -840,32 +1323,51 @@ async function load() {
   loading.textContent = `Loading the ${u.label} surface…`;
   loading.hidden = false;
   try {
-    const [s, val] = await Promise.all([loadSurface(GEN, u.key), fetch(`${GEN}${u.key}-validation.json`).then((r) => r.json())]);
-    surf = s;
-    if (!B.table) {
-      builder(q1('[data-mount="builder"]'));
-      performanceMount(q1('[data-mount="performance"]'));
-      greeksMount(q1('[data-mount="greeks"]'));
-      regimesMount(q1('[data-mount="regimes"]'));
+    if (!data.tbill) data.tbill = await fetch(`${GEN}tbill.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!data.surf[u.key]) {
+      const [s, val, search] = await Promise.all([loadSurface(GEN, u.key), fetch(`${GEN}${u.key}-validation.json`).then((r) => r.json()), loadSearch(u.key)]);
+      data.surf[u.key] = withCash(s, data.tbill);
+      data.meta[u.key] = s.meta;
+      data.val[u.key] = val;
+      data.search[u.key] = search;
+    }
+    await Promise.all(LIVE.filter((x) => !data.meta[x.key]).map((x) => fetch(`${GEN}${x.key}-meta.json`).then((r) => r.json()).then((m) => { data.meta[x.key] = m; }).catch(() => null)));
+    surf = data.surf[u.key];
+    if (state.period !== 'custom' && !rangeOf(PERIODS.find((p) => p.id === state.period)).ok) state.period = 'all';
+    if (!BL.table) {
+      bar(q1('[data-mount="bar"]'));
+      shelfMount(q1('[data-mount="shelf"]'));
+      builderMount(q1('[data-mount="builder"]'));
+      factsheetMount(q1('[data-mount="factsheet"]'));
+      whyMount(q1('[data-mount="why"]'));
+      whenMount(q1('[data-mount="when"]'));
       hedgingMount(q1('[data-mount="hedging"]'));
-      renderMethod(surf.meta, val);
-      renderMath(q1('main.trade'));
+      bestMount(q1('[data-mount="best"]'));
+      const toggle = q1('.method-toggle');
+      const body = q1('#method-body');
+      toggle.addEventListener('click', () => {
+        body.hidden = !body.hidden;
+        toggle.setAttribute('aria-expanded', String(!body.hidden));
+        toggle.textContent = `Data and method ${body.hidden ? '↓' : '↑'}`;
+      });
+      renderMath(q1('#method'));
     }
     loading.hidden = true;
     for (const s of document.querySelectorAll('main.trade > section')) s.hidden = false;
-    syncPeriod();
-    runNow();
+    last = null;
+    renderMethod();
+    runNow(true);
     if (!last) {
-      // The link asked for a position the data cannot run: say why, start from the default.
-      const why = B.error.textContent;
-      Object.assign(state, { preset: 'idea', ...clone(IDEA) });
-      syncRoll();
-      legsTable();
-      runNow();
-      B.error.textContent = `The position in the link could not run (${why.replace(/\.$/, '')}), so the page starts from Your idea.`;
+      // The link asked for a strategy the data cannot run: say why, start from the shelf.
+      const why = BL.error.textContent;
+      const s0 = SHELF[0];
+      Object.assign(state, { st: clone(s0.strategy), src: { kind: 'shelf', id: s0.id }, family: s0.family });
+      syncBuilder();
+      runNow(true);
+      BL.error.textContent = `The strategy in the link could not run (${why.replace(/\.$/, '')}), so the page starts from ${s0.name}.`;
     }
   } catch (e) {
-    loading.textContent = `The ${u.label} surface could not be loaded (${e.message}).`;
+    loading.textContent = `The ${u.label} data could not be loaded (${e.message}).`;
     loading.classList.add('builder-error');
   }
 }
@@ -873,7 +1375,8 @@ async function load() {
 injectHeader();
 readURL();
 toc(q1('.toc'), [
-  { id: 'build', n: '01', label: 'Build' }, { id: 'performance', n: '02', label: 'Performance' }, { id: 'greeks', n: '03', label: 'P&L by Greek' },
-  { id: 'regimes', n: '04', label: 'When it pays' }, { id: 'hedging', n: '05', label: 'Delta hedging' }, { id: 'method', n: '06', label: 'Data and method' },
+  { id: 'shelf', n: '01', label: 'Strategy shelf' }, { id: 'strategy', n: '02', label: 'Your strategy' }, { id: 'factsheet', n: '03', label: 'Factsheet' },
+  { id: 'why', n: '04', label: 'Why' }, { id: 'when', n: '05', label: 'When it pays' }, { id: 'hedging', n: '06', label: 'Delta hedging' },
+  { id: 'best', n: '07', label: 'Find the best' }, { id: 'method', n: '08', label: 'Data and method' },
 ]);
 load();

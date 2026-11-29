@@ -142,7 +142,8 @@ const barrierCurves = (strat, L, xs, shift) => {
 // and labels; data.ticks = [{id, x, y}] draws a short vertical mark on a curve;
 // data.tip.extra(x) adds rows to the readout; data.x.snap(x) snaps the readout to a data
 // point; opts.onZoom([x0, x1] | null) makes a drag
-// across the plot zoom (a double click resets).
+// across the plot zoom (a double click resets). data.y.log draws a log scale (no nice
+// rounding); data.y.ticks and data.y.format set its tick values and labels.
 
 export class Plot {
   constructor(mount, opts = {}) {
@@ -254,7 +255,7 @@ export class Plot {
     lo = Math.min(lo ?? B, B);
     hi = Math.max(hi ?? B, B);
     if (hi - lo < 1e-15) hi = lo + 1;
-    const y = (this.y = d3.scaleLinear().domain([lo, hi]).nice(ih < 200 ? 4 : 5).range([ih, 0]));
+    const y = (this.y = d.y.log ? d3.scaleLog().domain([lo, hi]).range([ih, 0]) : d3.scaleLinear().domain([lo, hi]).nice(ih < 200 ? 4 : 5).range([ih, 0]));
     if (this.o.clearLabels) clearLabelBands(y, ih, x, { ...d, markers: placed });
 
     const t = this.svg.transition('u').duration(animate ? DUR : 0).ease(d3.easeCubicOut);
@@ -263,8 +264,10 @@ export class Plot {
     // Axes and horizontal gridlines. Small values switch to scientific-style ticks.
     const yTicks = ih < 200 ? 4 : 5;
     const span = Math.max(Math.abs(y.domain()[0]), Math.abs(y.domain()[1]));
-    const yFormat = span < 1e-3 ? d3.format('.1e') : y.tickFormat(yTicks);
+    const yFormat = d.y.format || (span < 1e-3 ? d3.format('.1e') : y.tickFormat(yTicks));
     const yAxis = d3.axisLeft(y).ticks(yTicks).tickSize(-iw).tickPadding(8).tickFormat(yFormat);
+    const yVals = d.y.ticks ? d.y.ticks.filter((v) => v >= y.domain()[0] && v <= y.domain()[1]) : y.ticks(yTicks);
+    if (d.y.ticks) yAxis.tickValues(yVals);
     tr(this.gY).call(yAxis);
     this.gY.select('.domain').remove();
     const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(W < 800 ? 5 : 7);
@@ -278,7 +281,7 @@ export class Plot {
     // x: right-aligned with the plot area, top 10px below the tick labels.
     // Tick labels are 11px JetBrains Mono (0.6em per character). Their text is set inside
     // a transition, so the width comes from the formatted values, not from the DOM.
-    const tickW = d3.max(y.ticks(yTicks).map(yFormat), (s) => s.length) * 11 * 0.6;
+    const tickW = d3.max(yVals.map(yFormat), (s) => s.length) * 11 * 0.6;
     const TICK_HALF = 7; // half the height of an 11px tick label
     this.yTitle.html(titleHTML(d.y))
       .style('left', `${Math.max(0, m.left - 8 - tickW)}px`)

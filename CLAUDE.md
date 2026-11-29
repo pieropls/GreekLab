@@ -88,21 +88,28 @@
 - Tables: fixed layout, shared widths per kind; math-only columns centered.
 
 ## Trade page
-- trade/index.html, rendered by assets/js/trade.js; engine assets/js/backtest.js (pure, no DOM).
-  Sections: 01 Build · 02 Performance · 03 P&L by Greek · 04 When it pays · 05 Delta hedging ·
-  06 Data and method (collapsed). Each section answers its question in its first sentence.
-- Data: one implied-vol surface per day (scripts/trade/build_surface.py) in _gen/trade/; raw
-  OPRA quotes stay in ../greeklab-data, never in the repo; the key lives in .env (ignored).
-  Nothing names SPX in code: underlyings are data (scripts/trade/config.py and
-  assets/js/trade-underlyings.js); American exercise is refused.
-- A strategy is data: legs (side, call/put/index, tenor in days, strike % of spot or delta,
-  size or financed), roll (at expiry, every N trading days, N days before expiry), daily
-  delta hedge, period. Presets: the 40 vanilla structures from LIVE, no per-strategy code.
-- Per 100 of notional, P&L additive; costs = vega x half-spread on every open and close;
-  premiums in cash at r; index leg price return only; hedge financed net of the implied
-  dividend. P&L by Greek: delta, gamma, vega, theta (with interest and carry), costs,
-  residual, adding up exactly.
-- Formats: P&L in % with one decimal and a sign (daily averages two), dates 12 Mar 2026,
+- trade/index.html, rendered by assets/js/trade.js; engine assets/js/backtest.js (pure, no DOM);
+  shelf, search grid, sentence, rulebook and URL in assets/js/trade-strategies.js (pure).
+  A sticky bar (underlying, period, Find the best), then 01 Strategy shelf · 02 Your strategy ·
+  03 Factsheet · 04 Why · 05 When it pays · 06 Delta hedging · 07 Find the best · 08 Data and
+  method (collapsed). Each section answers its question in its first sentence.
+- Data: one implied-vol surface per day (scripts/trade/build_surface.py) in _gen/trade/, with
+  the implied dividend yield q in its meta; T-bills from FRED DTB3 (_gen/trade/tbill.json);
+  the search outputs (scripts/trade/search.mjs). Raw OPRA quotes stay in ../greeklab-data,
+  never in the repo; the key lives in .env (ignored). Nothing names SPX in code: underlyings
+  are data (scripts/trade/config.py and assets/js/trade-underlyings.js); American exercise
+  is refused.
+- A strategy is data: legs (side, call/put/index, expiry in days or listed monthly/Friday or
+  the next roll date, strike % of spot or delta, quantity or 'pays'), schedule (one position
+  rolled at expiry, N days before, every N trading days, on chosen Fridays or every Friday;
+  or a ladder of slices every N trading days), notional (% of the value), daily delta hedge,
+  period. Every input has a visible one-line definition. The shelf: ten desk strategies.
+- Like an index: NAV starts at 100, entries sized on notional x NAV (compounding), cash in
+  T-bills, the index and the hedge with dividends reinvested; costs = vega x half-spread on
+  every open and close. Five metrics only (annual return, volatility, Sharpe ratio, max
+  drawdown, beta), each with its definition. P&L by Greek in % of the day's value: delta,
+  gamma, vega, theta (with interest and dividends), costs, residual, adding up exactly.
+- Formats: returns in % with one decimal and a sign (daily averages two), dates 12 Mar 2026,
   missing values n/a with the reason on hover, numeric columns right-aligned (rN classes).
 
 ## Tests

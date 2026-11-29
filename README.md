@@ -12,7 +12,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | 01 | Vanillas | Calls and puts, and the strategies built from them. Forty pages, ten Greeks each. | 40 pages, all live |
 | 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 24 pages and an explainer, all live |
 | 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
-| 04 | Trade | Build a position, set the rules, and see when it pays and when it doesn't. | live: SPX, the last 12 months of option data |
+| 04 | Trade | Build an option strategy the way a desk does, and test it on real option prices. | live: SPX, the last 12 months of option data |
 | 05 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
 
 Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), under the supervision of Prof. Dmitry Livdan.
@@ -47,7 +47,7 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 `node tests/barrier-mc.mjs` (not in the suite, about a second) checks the 16 barrier cases against a Brownian-bridge Monte Carlo, 300,000 paths, seed 7.
 
-`node tests/backtest.test.mjs` checks the Trade engine on synthetic surfaces (a call held to expiry, the synthetic forward, financed legs, the P&L by Greek adding up, the three roll rules, a delta-hedged straddle at the surface's vol, delta strikes) and the JavaScript interpolation against the Python one on `_gen/trade/spx-fixture.json`.
+`node tests/backtest.test.mjs` checks the Trade engine on synthetic surfaces and calendars: a call held to expiry, the synthetic forward, lines that pay for the others, the P&L by Greek adding up, the roll rules, a delta-hedged straddle at the surface's vol, delta strikes; cash alone against the T-bill index, the index alone against the total-return index, listed expiries and roll calendars around holidays, the next roll date, ladders, compounding, the five metrics against hand computations; and the JavaScript interpolation against the Python one on `_gen/trade/spx-fixture.json`.
 
 ## Trade data
 
@@ -56,11 +56,13 @@ The Trade page prices every option from a daily implied-volatility surface fitte
 ```sh
 python3 -m venv ../greeklab-data/.venv
 ../greeklab-data/.venv/bin/pip install databento pandas numpy scipy pyarrow
-../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx pull
+../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx pull     # hours; newest day first, resumable
+../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py tbill                       # FRED DTB3, the 3-month T-bill
 ../greeklab-data/.venv/bin/python scripts/trade/build_surface.py --underlying spx
+node scripts/trade/search.mjs --underlying spx                                         # the ranking of section 07
 ```
 
-The period is `PERIOD_MONTHS` in `scripts/trade/config.py` (`None` for the whole history, from 2013). Another underlying is one entry of `UNDERLYINGS` there and in `assets/js/trade-underlyings.js`, with `live` set, and the same two commands.
+The period is `PERIOD_MONTHS` in `scripts/trade/config.py` (`None`: the whole history, from April 2013; while a pull runs, the build takes the newest contiguous span pulled). Another underlying is one entry of `UNDERLYINGS` there and in `assets/js/trade-underlyings.js`, with `live` set, and the same commands. The T-bill file (`_gen/trade/tbill.json`) is public data and committed.
 
 ## Structure
 
@@ -73,7 +75,7 @@ vanillas/_template.html    empty strategy page: copy it to add a strategy
 vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>
 exotics/                   the same for the exotic products (index, pages, _template.html, greek.html)
 exotics/barriers.html      How barriers work: the eight barriers, the pricing rule, regular and reverse
-trade/index.html           Trade: builder and backtest of vanilla positions on SPX options (trade.js)
+trade/index.html           Trade: systematic option strategies on index options, tested on real prices (trade.js)
 price/ volatility/         placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
@@ -86,11 +88,12 @@ assets/js/strategy.js      renders every page, vanilla or exotic, from its conte
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
 assets/js/charts.js        D3 charts: payoff and P&L, replication, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
-assets/js/backtest.js      Trade engine: the surface, Black on the forward, the run, statistics (pure functions)
-assets/js/trade.js         the Trade page: builder, charts, tables
+assets/js/backtest.js      Trade engine: the surface, Black on the forward, the calendar, the run, the metrics (pure functions)
+assets/js/trade.js         the Trade page: shelf, builder, factsheet, charts, tables, the ranking
+assets/js/trade-strategies.js  the shelf, the search grid, the strategy's sentence and rulebook, the URL (pure)
 assets/js/trade-underlyings.js  the underlyings of the Trade page (data only, mirrors scripts/trade/config.py)
-scripts/trade/             Databento pull, surface build (Python, run by hand; config.py holds every setting)
-_gen/trade/                the built surfaces: <key>-meta.json, -surface.bin, -validation.json, -fixture.json
+scripts/trade/             Databento pull, T-bills, surface build (Python), search.mjs (Node); config.py holds every setting
+_gen/trade/                the built surfaces (<key>-meta.json, -surface.bin, -validation.json, -fixture.json), the search (<key>-search.json, -search.bin), tbill.json
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
