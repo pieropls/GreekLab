@@ -1,11 +1,12 @@
 """Probe and pull one daily OPRA quote snapshot per trading day from Databento.
 
   ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx probe
-  ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx pull
+  ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx pull [--workers 8]
 
 Every request is priced first with metadata.get_cost and the running total is kept in
 ../greeklab-data/spend.json, for the record (there is no cap). The pull is resumable: a day
-already saved in raw/<key>/ is skipped. The API key is read from GreekLab/.env, never printed.
+already saved in raw/<key>/ is skipped, and days are pulled newest first, so a partial history is
+always the most recent contiguous span. The API key is read from GreekLab/.env, never printed.
 """
 import argparse
 import fcntl
@@ -14,7 +15,8 @@ import re
 import sys
 import threading
 import time as clock
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait as waited
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -86,7 +88,7 @@ def record(what, cost):
         s = ledger()
         s['spent'] = round(s['spent'] + cost, 6)
         s['log'].append({'when': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'what': what, 'cost': round(cost, 6)})
-        C.SPEND.write_text(json.dumps(s, indent=1))
+        C.SPEND.write_text(json.dumps(s, separators=(',', ':')))
 
 
 def params(parents, schema, start, end):
@@ -113,13 +115,43 @@ def timed(fn, limit):
     return box['value']
 
 
+class Health:
+    """Outcome of the last 50 requests: a 429, or more than 10% of errors, asks the pull to
+    halve its workers."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.reset()
+
+    def reset(self):
+        with self.lock:
+            self.recent, self.why = deque(maxlen=50), ''
+
+    def note(self, ex=None):
+        with self.lock:
+            self.recent.append(ex is None)
+            bad = self.recent.count(False)
+            if ex is not None and ('429' in str(ex) or 'rate limit' in str(ex).lower()):
+                self.why = self.why or '429 (rate limit)'
+            elif len(self.recent) == 50 and bad > 5:
+                self.why = self.why or f'{bad} errors in the last 50 requests'
+
+
+HEALTH = Health()
+
+
 def retried(fn, tries=3, wait=(30, 90), limit=300):
     """The request, then two retries after a pause (Databento's gateway times out on cold days)."""
     for i in range(tries):
         try:
-            return timed(fn, limit)
+            value = timed(fn, limit)
+            HEALTH.note()
+            return value
         except Exception as ex:
-            if 'symbology_invalid_request' in str(ex) or i == tries - 1:
+            if closed(ex):
+                HEALTH.note()
+                raise
+            HEALTH.note(ex)
+            if i == tries - 1:
                 raise
             clock.sleep(wait[min(i, len(wait) - 1)])
 
@@ -180,20 +212,43 @@ def parse_symbols(df, cl, kw):
     })
 
 
-def pull_day(u, day):
+def resolving(u, day):
+    """The parents that resolve on a day (a weekly root can start later than its monthly)."""
+    start, end, _ = window(day, False)
+    found = []
+    for parent in u['parents']:
+        try:
+            retried(lambda: client().metadata.get_record_count(**params([parent], C.SCHEMA, start, end)))
+            found.append(parent)
+        except Exception as ex:
+            if not closed(ex):
+                raise
+    return found
+
+
+def pull_day(u, day, parents=None):
     """Save one day's snapshot: each instrument's last record at or before the snapshot.
     Returns 'saved', 'have', 'closed' or 'blocked'."""
     ds = day.isoformat()
     if raw_path(u, day).exists():
         return 'have'
     cl = client()
+    parents = parents or u['parents']
     for early in (False, True):
         start, end, snap = window(day, early)
-        kw = params(u['parents'], C.SCHEMA, start, end)
+        kw = params(parents, C.SCHEMA, start, end)
         try:
             n = retried(lambda: cl.metadata.get_record_count(**kw))
         except Exception as ex:
             if closed(ex):
+                if len(parents) > 1:
+                    try:
+                        some = resolving(u, day)
+                    except Exception as ex2:
+                        save_calendar(u, lambda cal: cal['blocked'].__setitem__(ds, str(ex2).splitlines()[0][:120]))
+                        return 'blocked'
+                    if some and some != parents:
+                        return pull_day(u, day, some)
                 save_calendar(u, lambda cal: cal['closed'].append(ds))
                 return 'closed'
             save_calendar(u, lambda cal: cal['blocked'].__setitem__(ds, str(ex).splitlines()[0][:120]))
@@ -220,6 +275,8 @@ def pull_day(u, day):
 
         def done(cal):
             cal['days'][ds] = {'snapshot': snap.strftime('%H:%M'), 'records': int(n), 'instruments': len(out)}
+            if parents != u['parents']:
+                cal['days'][ds]['parents'] = parents
             cal['blocked'].pop(ds, None)
         save_calendar(u, done)
         return 'saved'
@@ -243,30 +300,64 @@ def weekdays(first, last):
 def period(u):
     last = last_full_day()
     if C.PERIOD_MONTHS is None:
-        first = pd.Timestamp(client().metadata.get_dataset_range(dataset=C.DATASET)['start']).date()
+        first = pd.Timestamp(retried(lambda: client().metadata.get_dataset_range(dataset=C.DATASET))['start']).date()
     else:
         first = (pd.Timestamp(last) - pd.DateOffset(months=C.PERIOD_MONTHS) + pd.Timedelta(days=1)).date()
     return first, last
 
 
+def stamp():
+    return datetime.now(TZ).strftime('%Y-%m-%d %H:%M:%S')
+
+
 def pull_days(u, days, workers=8):
-    tally = {}
-    with ThreadPoolExecutor(workers) as ex:
-        for day, status in zip(days, ex.map(lambda d: pull_day(u, d), days)):
-            tally[status] = tally.get(status, 0) + 1
-            if status in ('saved', 'blocked'):
-                print(f'{day} {status}', flush=True)
-    return tally
+    """Pull the days in the order given, `workers` at a time. On a 429 or more than 10% of
+    errors over the last 50 requests, stop submitting, let the running days finish, halve
+    the workers and go on with the rest."""
+    tally, todo = {}, list(days)
+    while todo:
+        HEALTH.reset()
+        with ThreadPoolExecutor(workers) as ex:
+            running = {}
+            while todo or running:
+                while todo and len(running) < workers and not HEALTH.why:
+                    day = todo.pop(0)
+                    running[ex.submit(pull_day, u, day)] = day
+                if not running:
+                    break
+                finished, _ = waited(running, return_when=FIRST_COMPLETED)
+                for f in finished:
+                    day = running.pop(f)
+                    try:
+                        status = f.result()
+                    except Exception as e:
+                        status = 'blocked'
+                        save_calendar(u, lambda cal: cal['blocked'].__setitem__(day.isoformat(), str(e).splitlines()[0][:120]))
+                    tally[status] = tally.get(status, 0) + 1
+                    if status in ('saved', 'blocked'):
+                        print(f'{stamp()} {day} {status} ({workers} workers)', flush=True)
+        if todo and HEALTH.why:
+            new = max(1, workers // 2)
+            print(f'{stamp()} {HEALTH.why}: workers {workers} -> {new}, {len(todo)} days left', flush=True)
+            workers = new
+            clock.sleep(60)
+    return tally, workers
 
 
-def pull(u):
+def pull(u, workers=8):
     first, last = period(u)
-    days = [d for d in weekdays(first, last) if d.isoformat() not in calendar(u)['closed']]
-    print(f'{u["label"]}: {first} to {last}, {len(days)} weekdays to check', flush=True)
-    tally = pull_days(u, days)
+    days = [d for d in weekdays(first, last) if d.isoformat() not in calendar(u)['closed']][::-1]
+    print(f'{stamp()} {u["label"]}: {first} to {last}, {len(days)} weekdays to check, newest first, {workers} workers', flush=True)
+    tally, workers = pull_days(u, days, workers)
+    again = sorted(calendar(u)['blocked'], reverse=True)
+    if again:
+        print(f'{stamp()} retrying the {len(again)} blocked days', flush=True)
+        retry, workers = pull_days(u, [date.fromisoformat(d) for d in again], workers)
+        tally = {k: tally.get(k, 0) + retry.get(k, 0) for k in set(tally) | set(retry)}
     cal = calendar(u)
-    print('tally', tally, '| saved days', sum(1 for d in cal['days'] if first.isoformat() <= d <= last.isoformat()),
+    print(f'{stamp()} tally', tally, '| saved days', sum(1 for d in cal['days'] if first.isoformat() <= d <= last.isoformat()),
           '| blocked', sorted(cal['blocked']), flush=True)
+    print(f'{stamp()} pull complete', flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -451,6 +542,10 @@ def probe(u):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--underlying', default='spx')
+    ap.add_argument('--workers', type=int, default=8)
     ap.add_argument('command', choices=['probe', 'pull'])
     a = ap.parse_args()
-    {'probe': probe, 'pull': pull}[a.command](underlying(a.underlying))
+    if a.command == 'pull':
+        pull(underlying(a.underlying), a.workers)
+    else:
+        probe(underlying(a.underlying))

@@ -28,7 +28,7 @@ EARLY_SNAPSHOT = '12:45'
 SETTLE_TIME = {'open': '09:30', 'close': '16:00'}
 
 # Period built: the most recent PERIOD_MONTHS of available data (None = the full history)
-PERIOD_MONTHS = 12
+PERIOD_MONTHS = None
 
 # Surface grid
 TENORS = [7, 14, 30, 60, 91, 182, 273, 365, 547, 730]                 # calendar days
