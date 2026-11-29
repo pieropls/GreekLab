@@ -2,6 +2,7 @@
 
   ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx probe
   ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx pull [--workers 8]
+  ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py tbill
 
 Every request is priced first with metadata.get_cost and the running total is kept in
 ../greeklab-data/spend.json, for the record (there is no cap). The pull is resumable: a day
@@ -361,6 +362,36 @@ def pull(u, workers=8):
 
 
 # ---------------------------------------------------------------------------
+# T-bills: FRED DTB3, the 3-month bill on a discount basis, as a bond-equivalent yield.
+
+def tbill():
+    import io
+    import urllib.request
+    for i in range(C.TBILL_TRIES):
+        try:
+            text = urllib.request.urlopen(C.TBILL_URL, timeout=60).read().decode()
+            break
+        except Exception as ex:
+            print(f'{stamp()} FRED try {i + 1} of {C.TBILL_TRIES}: {str(ex)[:120]}', flush=True)
+            if i == C.TBILL_TRIES - 1:
+                sys.exit('FRED unreachable: the engine falls back to the parity-implied rate of the surface')
+            clock.sleep(C.TBILL_WAIT)
+    df = pd.read_csv(io.StringIO(text))
+    df.columns = ['date', 'd']
+    df['d'] = pd.to_numeric(df['d'], errors='coerce').ffill() / 100
+    df = df[df['date'] >= C.TBILL_FROM].dropna()
+    y = 365 * df['d'] / (360 - 91 * df['d'])
+    out = {'source': 'FRED, series DTB3: 3-month Treasury bill, secondary market rate, discount basis, daily',
+           'url': C.TBILL_URL, 'retrieved': date.today().isoformat(),
+           'conversion': 'bond-equivalent yield y = 365 d / (360 - 91 d), d the discount rate; holidays forward-filled',
+           'accrual': 'cash grows by y x (calendar days elapsed) / 365, at the yield of the previous day',
+           'dates': df['date'].tolist(), 'yield': [round(float(v), 6) for v in y]}
+    C.OUT.mkdir(parents=True, exist_ok=True)
+    (C.OUT / 'tbill.json').write_text(json.dumps(out, separators=(',', ':')))
+    print(f'tbill.json: {len(df)} days, {df["date"].iloc[0]} to {df["date"].iloc[-1]}, last yield {100 * y.iloc[-1]:.2f}%')
+
+
+# ---------------------------------------------------------------------------
 # Probe: what the dataset holds, what it costs, how the window looks (section 2 of the spec).
 
 def bucket(x, edges, labels):
@@ -543,9 +574,11 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--underlying', default='spx')
     ap.add_argument('--workers', type=int, default=8)
-    ap.add_argument('command', choices=['probe', 'pull'])
+    ap.add_argument('command', choices=['probe', 'pull', 'tbill'])
     a = ap.parse_args()
-    if a.command == 'pull':
+    if a.command == 'tbill':
+        tbill()
+    elif a.command == 'pull':
         pull(underlying(a.underlying), a.workers)
     else:
         probe(underlying(a.underlying))

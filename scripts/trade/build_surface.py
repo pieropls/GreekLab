@@ -1,10 +1,11 @@
 """Build the daily implied-volatility surface from the raw OPRA snapshots.
 
-  ../greeklab-data/.venv/bin/python scripts/trade/build_surface.py --underlying spx
+  ../greeklab-data/.venv/bin/python scripts/trade/build_surface.py --underlying spx [--workers 6]
 
 Per trading day: filters, forward and discount per expiry from put-call parity, spot and
 short rate, out-of-the-money implied vols, the fixed (tenor, K/F) grid, the curves. Writes
 _gen/trade/<key>-meta.json, <key>-surface.bin, <key>-validation.json, <key>-fixture.json.
+The meta also carries q, the implied dividend yield of each day (total-return benchmark).
 
 Binary layout (little-endian Float32, one record per day in date order): S, r,
 ln(F/S) on the tenors, ln D on the tenors, IV on tenors x moneyness (tenor-major), half-
@@ -14,6 +15,7 @@ The browser (assets/js/backtest.js) reads it with the same interpolation as inte
 import argparse
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -232,41 +234,69 @@ def split(vec):
 # The whole history
 
 def days_of(u):
+    """The saved days to build, with their snapshot time. With PERIOD_MONTHS = None, the
+    newest contiguous span: going back from the last saved day, the first weekday that is
+    neither saved, nor closed, nor blocked ends it (the pull runs newest first, so while it
+    runs the span is the history pulled so far). Blocked days inside the span are missing."""
     cal = json.loads((C.WORK / f'{u["key"]}-calendar.json').read_text())
     files = sorted((C.RAW / u['key']).glob('*.parquet'))
     days = [(date.fromisoformat(p.stem), cal['days'][p.stem]['snapshot']) for p in files if p.stem in cal['days']]
-    if C.PERIOD_MONTHS is not None and days:
-        last = days[-1][0]
+    if not days:
+        return days
+    last = days[-1][0]
+    if C.PERIOD_MONTHS is not None:
         first = (pd.Timestamp(last) - pd.DateOffset(months=C.PERIOD_MONTHS) + pd.Timedelta(days=1)).date()
-        days = [d for d in days if d[0] >= first]
-    return days
+    else:
+        known = {d.isoformat() for d, _ in days} | set(cal['closed']) | set(cal['blocked'])
+        first = last
+        for d in reversed(pd.bdate_range(days[0][0], last)):
+            if d.date().isoformat() not in known:
+                break
+            first = d.date()
+    return [d for d in days if d[0] >= first]
 
 
-def build(key):
-    sys.path.insert(0, str(C.REPO / 'scripts' / 'trade'))
+def day_record(item):
+    """One day's record (or the reason it is skipped) and the number of quotes used."""
+    key, day, snap = item
+    from pull_opra import underlying
+    u = underlying(key)
+    q = prepare(pd.read_parquet(C.RAW / key / f'{day.isoformat()}.parquet'), day, snap, u)
+    fw = forwards(q)
+    if len(fw) < 2:
+        return day, None, 0, f'{len(fw)} valid expiries'
+    v = vols(q, fw)
+    S, r = spot_and_rate(fw)
+    lnFS, lnD = curves(fw, S)
+    iv, hs = grid(v, fw)
+    return day, np.concatenate([[S, r], lnFS, lnD, iv.ravel(), hs.ravel()]), len(v), None
+
+
+def build(key, workers=6):
     from pull_opra import underlying
     u = underlying(key)
     days = days_of(u)
     if not days:
         sys.exit(f'no raw days for {key}: run pull_opra.py --underlying {key} pull first')
     recs, used, skipped, kept = [], [], {}, []
-    for i, (day, snap) in enumerate(days):
-        q = prepare(pd.read_parquet(C.RAW / key / f'{day.isoformat()}.parquet'), day, snap, u)
-        fw = forwards(q)
-        if len(fw) < 2:
-            skipped[day.isoformat()] = f'{len(fw)} valid expiries'
-            continue
-        v = vols(q, fw)
-        S, r = spot_and_rate(fw)
-        lnFS, lnD = curves(fw, S)
-        iv, hs = grid(v, fw)
-        recs.append(np.concatenate([[S, r], lnFS, lnD, iv.ravel(), hs.ravel()]))
-        used.append(len(v))
-        kept.append(day)
-        if i % 20 == 0:
-            print(f'{day} S {S:.2f} r {100 * r:.2f}% expiries {len(fw)} quotes {len(v)} grid {np.isfinite(iv).mean():.0%}', flush=True)
+    with ProcessPoolExecutor(workers) as ex:
+        for i, (day, rec, n, why) in enumerate(ex.map(day_record, [(key, d, snap) for d, snap in days], chunksize=8)):
+            if rec is None:
+                skipped[day.isoformat()] = why
+                continue
+            recs.append(rec)
+            used.append(n)
+            kept.append(day)
+            if i % 100 == 0:
+                print(f'{day} S {rec[0]:.2f} r {100 * rec[1]:.2f}% quotes {n} grid {np.isfinite(rec[2 + 2 * NT:]).mean():.0%}', flush=True)
     A = np.array(recs)
     A[:, 1] = pd.Series(A[:, 1]).rolling(C.RATE_SMOOTH, min_periods=1).median().values
+    # Implied dividend yield at CARRY_TENOR days: F = S e^{(r - q) tau}, D = e^{-r tau}, so
+    # q = -(ln D + ln(F/S)) / tau, from the curves; trailing median over CARRY_SMOOTH days.
+    t = C.TENORS.index(C.CARRY_TENOR)
+    tau = C.CARRY_TENOR / C.DAYS_PER_YEAR
+    carry = -(A[:, 2 + NT + t] + A[:, 2 + t]) / tau
+    carry = pd.Series(carry).rolling(C.CARRY_SMOOTH, min_periods=1).median().values
     C.OUT.mkdir(parents=True, exist_ok=True)
     binary = C.OUT / f'{key}-surface.bin'
     A.astype('<f4').tofile(binary)
@@ -287,6 +317,9 @@ def build(key):
         'record': RECORD, 'bytes': int(binary.stat().st_size),
         'units': {'S': 'index points', 'r': 'continuous, per year', 'lnFS': 'ln(F/S)', 'lnD': 'ln D',
                   'iv': 'decimal (0.2 = 20%)', 'hs': 'decimal vol (half the bid-ask in implied vol)'},
+        'q': [round(float(x), 6) for x in carry],
+        'carry': f'q: implied dividend yield, continuous, per year, -(ln D + ln(F/S)) / tau at {C.CARRY_TENOR} days, '
+                 f'trailing median of {C.CARRY_SMOOTH} trading days',
         'quotes': {'total': int(used.sum()), 'min': int(used.min()), 'median': int(np.median(used)), 'max': int(used.max()), 'per_day': used.tolist()},
         'filters': {'days': [C.MIN_DAYS, C.MAX_DAYS], 'parity_band': C.PARITY_BAND, 'min_pairs': C.MIN_PAIRS, 'D_range': list(C.D_RANGE),
                     'rate_tenor_days': C.RATE_TENOR, 'rate_smooth_days': C.RATE_SMOOTH},
@@ -375,4 +408,6 @@ def fixture(key, kept, stored):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--underlying', default='spx')
-    build(ap.parse_args().underlying)
+    ap.add_argument('--workers', type=int, default=6)
+    a = ap.parse_args()
+    build(a.underlying, a.workers)

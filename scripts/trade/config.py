@@ -30,6 +30,16 @@ SETTLE_TIME = {'open': '09:30', 'close': '16:00'}
 # Period built: the most recent PERIOD_MONTHS of available data (None = the full history)
 PERIOD_MONTHS = None
 
+# Cash: FRED DTB3 (3-month Treasury bill, secondary market, discount basis, daily, in %),
+# converted to a bond-equivalent yield y = 365 d / (360 - 91 d); public data, committed
+TBILL_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3'
+TBILL_FROM = '2013-01-01'
+TBILL_TRIES, TBILL_WAIT = 3, 900     # three tries over 30 minutes
+
+# Implied dividend yield (total-return benchmark): from the curves at this tenor, smoothed
+CARRY_TENOR = 30                     # days
+CARRY_SMOOTH = 5                     # trading days, trailing median
+
 # Surface grid
 TENORS = [7, 14, 30, 60, 91, 182, 273, 365, 547, 730]                 # calendar days
 MONEYNESS = [round(0.60 + 0.05 * i, 2) for i in range(15)]           # K/F, 0.60 to 1.30
