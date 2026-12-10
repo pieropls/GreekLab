@@ -28,7 +28,8 @@ export class Surface3D {
     this.el.appendChild(this.tip);
     this.hint = document.createElement('div');
     this.hint.className = 'hint';
-    this.hint.textContent = 'drag or arrow keys to rotate · scroll or + − to zoom · double click or 0 to reset';
+    this.hint.innerHTML = 'drag or arrow keys to rotate · scroll or + − to zoom · double click or 0 to reset · views: <button type="button" data-v="corner">corner</button> <button type="button" data-v="smiles">smiles</button> <button type="button" data-v="term">term structure</button>';
+    this.hint.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => this.glide(Surface3D.VIEWS[b.dataset.v])));
     mount.appendChild(this.el);
     mount.appendChild(this.hint);
     this.ctx = this.canvas.getContext('2d');
@@ -70,7 +71,20 @@ export class Surface3D {
     });
   }
 
-  reset() { this.view = { ...this.home }; this.request(); }
+  reset() { this.glide(this.home); }
+
+  // Turn to a view over 400 ms (the presets: from a corner, along maturity, along moneyness).
+  glide(to) {
+    const from = { ...this.view }, t0 = performance.now();
+    cancelAnimationFrame(this.turn);
+    const step = (now) => {
+      const t = ease(Math.min(1, (now - t0) / 400));
+      for (const k of ['az', 'el', 'zoom']) this.view[k] = from[k] + t * ((to[k] ?? from[k]) - from[k]);
+      this.request();
+      if (t < 1) this.turn = requestAnimationFrame(step);
+    };
+    this.turn = requestAnimationFrame(step);
+  }
   setView(v) { Object.assign(this.view, v); this.request(false); }
 
   resize() {
@@ -252,13 +266,16 @@ export class Surface3D {
     line([-1, Yx, 0], [1, Yx, 0]);
     line([Xy, -1, 0], [Xy, 1, 0]);
     const ox = out(0, Yx), oy = out(Xy, 0);
-    const xt = o.x.ticks, yt = o.y.ticks;
-    xt.forEach(([v, txt], n) => { const X = -1 + 2 * (d.xPos ? d.xPos(v) : v); line([X, Yx, 0], [X, Yx + 0.04 * Math.sign(Yx), 0]); if (Math.abs(X - Xy) > 0.05) label(txt, X, Yx, 0, ox[0] * 22, ox[1] * 22 + 4); });
+    // An axis seen edge on (under 140 px on screen) keeps its line but drops its labels.
+    const span = (a2, b2) => { const p = this.project(...a2), q = this.project(...b2); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+    const showX = span([-1, Yx, 0], [1, Yx, 0]) > 140, showY = span([Xy, -1, 0], [Xy, 1, 0]) > 140;
+    const xt = showX ? o.x.ticks : [], yt = showY ? o.y.ticks : [];
+    xt.forEach(([v, txt]) => { const X = -1 + 2 * (d.xPos ? d.xPos(v) : v); line([X, Yx, 0], [X, Yx + 0.04 * Math.sign(Yx), 0]); if (Math.abs(X - Xy) > 0.05) label(txt, X, Yx, 0, ox[0] * 22, ox[1] * 22 + 4); });
     yt.forEach(([v, txt]) => { const Y = -1 + 2 * (d.yPos ? d.yPos(v) : v); line([Xy, Y, 0], [Xy + 0.04 * Math.sign(Xy), Y, 0]); if (Math.abs(Y - Yx) > 0.05) label(txt, Xy, Y, 0, oy[0] * 24, oy[1] * 24 + 4); });
     ctx.fillStyle = '#6B6B6B';
     ctx.font = '12px "JetBrains Mono", monospace';
-    label(o.x.title, 0, Yx, 0, ox[0] * 64, ox[1] * 64 + 10);
-    label(o.y.title, Xy, 0, 0, oy[0] * 68, oy[1] * 68 + 10);
+    if (showX) label(o.x.title, 0, Yx, 0, ox[0] * 64, ox[1] * 64 + 10);
+    if (showY) label(o.y.title, Xy, 0, 0, oy[0] * 68, oy[1] * 68 + 10);
   }
 
   // The vertical axis, at the corner furthest from the reader, behind the surface.
@@ -333,6 +350,12 @@ export class Surface3D {
     if (this.hoverNode) { this.hoverNode = null; this.request(); }
   }
 }
+
+Surface3D.VIEWS = {
+  corner: { az: -0.6, el: 0.5, zoom: 1 },
+  smiles: { az: 0, el: 0.12, zoom: 1.1 },          // along maturity: every smile edge on
+  term: { az: -Math.PI / 2, el: 0.12, zoom: 1.1 }, // along moneyness: the term structure
+};
 
 const cache = new Map();
 function rgbOf(css) {
