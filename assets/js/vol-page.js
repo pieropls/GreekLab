@@ -1,13 +1,13 @@
 // Build a volatility surface from scratch (volatility/surface.html): the page. Loads a day's
 // quotes, runs the pipeline of vol.js in a worker (vol-worker.js) from the first stage a
-// change affects, and redraws the steps from that stage on. The 3D view is surface3d.js.
+// change affects, and redraws the steps from that stage on. The 3D view is vol-surface3d.js.
 // Charts: VChart, the site's chart frame (the Plot class of charts.js: margins, gridlines,
 // axis titles, hover readout) with the marks this page needs (bid-ask bars, dots, rings,
 // areas, lines), keyed so that a change of day morphs them over 600 ms.
 
 import { injectHeader, renderMath, toc, controlRow } from './ui.js';
 import * as V from './vol.js';
-import { Surface3D } from './surface3d.js';
+import { Surface3D } from './vol-surface3d.js';
 
 const d3 = window.d3;
 const $ = (s, r = document) => r.querySelector(s);

@@ -79,7 +79,7 @@ trade/index.html           Trade, the guide: six steps from the underlying to th
 trade/builder.html         Trade, the strategy builder (advanced): every input, the shelf, the search (trade.js)
 trade/pnl-distribution.html  Isabella Lai's note: kernel density estimation of option P&L (notes.js, kde.js)
 volatility/box-spreads.html  Isabella Lai's note: recovering many objects from box spreads (notes.js, box.js)
-volatility/surface.html    Build a volatility surface from scratch (vol-page.js; pipeline vol.js in vol-worker.js, 3D view surface3d.js, vol.css); vol.js matches scripts/vol/surface.py on _gen/vol/ bit for bit (node tests/vol.test.mjs); price/ is a placeholder
+volatility/surface.html    Build a volatility surface from scratch (vol-page.js; pipeline vol.js in vol-worker.js, 3D view vol-surface3d.js, vol.css); vol.js matches scripts/vol/surface.py on _gen/vol/ bit for bit (node tests/vol.test.mjs); price/ is a placeholder
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales

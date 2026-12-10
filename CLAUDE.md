@@ -123,7 +123,7 @@
   kde.js and box.js (pure).
 
 ## Volatility page
-- volatility/surface.html builds the SPX surface live (vol-page.js; pipeline vol.js in vol-worker.js, bit for bit with scripts/vol/surface.py on _gen/vol/; 3D surface3d.js; vol.css: the only page with colour: viridis, --call, --put).
+- volatility/surface.html builds the SPX surface live (vol-page.js; pipeline vol.js in vol-worker.js, bit for bit with scripts/vol/surface.py on _gen/vol/; 3D vol-surface3d.js; vol.css: the only page with colour: viridis, --call, --put).
 
 ## Tests
 - node tests/bs.test.mjs, tests/barrier-mc.mjs, tests/backtest.test.mjs, tests/notes.test.mjs and tests/vol.test.mjs pass. Every formula in code is covered (finite differences,
