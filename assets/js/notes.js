@@ -322,7 +322,7 @@ export function boxPage() {
   figPrepaidSpotForward(figs['prepaid-spot-forward'], e, EXAMPLE);
   renderNoteMath(q1('main'));
   onBoxData(q1('[data-mount="on-data"]')).catch((err) => {
-    q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}).</p>`;
+    q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}). Reload the page to try again.</p>`;
   });
 }
 
@@ -578,6 +578,6 @@ export function pnlPage() {
   noteToc();
   renderNoteMath(q1('main'));
   onPnlData(q1('[data-mount="on-data"]')).catch((err) => {
-    q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}).</p>`;
+    q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}). Reload the page to try again.</p>`;
   });
 }

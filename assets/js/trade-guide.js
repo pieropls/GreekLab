@@ -974,7 +974,10 @@ async function start() {
   try {
     await loadUnderlying();
   } catch (e) {
-    q1('[data-loading]').textContent = `The ${U().label} data could not be loaded (${e.message}).`;
+    // An error, no longer a loading message (stall.js leaves it alone).
+    const msg = q1('[data-loading]');
+    msg.removeAttribute('data-loading');
+    msg.textContent = `The ${U().label} data could not be loaded (${e.message}). Reload the page to try again.`;
     return;
   }
   stripMount(q1('[data-mount="strip"]'));
