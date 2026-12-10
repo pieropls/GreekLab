@@ -280,10 +280,14 @@ function paintBars(items, kind) {
     f.style.width = `${100 * w}%`;
     b.querySelector('.zero').style.left = `${100 * z}%`;
     b.querySelector('.v').textContent = `Sharpe ${fmt(m.sharpe, 2)}`;
-    b.querySelector('.sub').textContent = subText(m, kind) + (m.refused ? ` · ${plural(m.refused, 'entry', 'entries')} refused` : '');
-    b.title = m.refused ? `${plural(m.refused, 'entry', 'entries')} of ${(m.entries + m.refused).toLocaleString('en-US')} could not be made (a strike outside the data that day); the strategy stayed in cash until the next entry.` : '';
+    b.querySelector('.sub').textContent = subText(m, kind) + (manyRefused(m.refused, m.entries) ? ` · ${plural(m.refused, 'entry', 'entries')} refused` : '');
+    b.title = m.refused ? refusedText(m.refused, m.entries) : '';
   }
 }
+// Refused entries (a strike outside the data that day) are shown when they exceed 5% of the
+// entries tried; fewer stay in the hover text.
+const manyRefused = (refused, made) => refused > 0.05 * (refused + made);
+const refusedText = (refused, made, first) => `${plural(refused, 'entry', 'entries')} of ${(made + refused).toLocaleString('en-US')} could not be made (${first ? `the first on ${fmtDate(first)}: ` : ''}a strike outside the data that day); the strategy stayed in cash until the next entry.`;
 // Runs every choice of a group (holding the other choices fixed), paints the bars as they
 // come, then stars the best. items: [{g, bar, card}].
 async function evaluate(job, items, kind = 'plain', star = true) {
@@ -917,7 +921,9 @@ async function renderResults() {
   const fall = m.maxDrawdown < 0 ? ` and a worst fall of ${pct(-100 * m.maxDrawdown)} in ${FULL_MONTHS[+trough.slice(5, 7) - 1]} ${trough.slice(0, 4)}` : ' and no fall from a peak';
   R.sentence.innerHTML = `From ${shortDate(p.start)} to ${shortDate(p.end)}, ${phrase(state, u)} ${ret} against ${pct(100 * sh.cash.annual)} for cash, with a Sharpe ratio of ${num(m.sharpe)}${fall}.`;
   const nRef = res.refused.length;
-  R.refused.textContent = nRef ? `${plural(nRef, 'entry', 'entries')} of ${(res.entries.length + nRef).toLocaleString('en-US')} could not be made (the first on ${fmtDate(res.refused[0].date)}: a strike outside the data that day); the strategy stayed in cash until the next entry.` : '';
+  const refText = nRef ? refusedText(nRef, res.entries.length, res.refused[0].date) : '';
+  R.refused.textContent = manyRefused(nRef, res.entries.length) ? refText : '';
+  R.sentence.title = refText; // a few refusals stay in the hover text
   R.kpis.innerHTML = METRICS.map((k) => `<div class="kpi"><span class="v ${k.id === 'annual' ? signCls(m.annual) : ''}">${k.f(m)}</span><span class="vs">index ${k.f(sh.index)}</span><span class="l">${k.name}</span><span class="d">${k.def}</span></div>`).join('');
   const ev = eventsOf(surf, res, u.events);
   R.events.replaceChildren(...ev.map((e) => {
