@@ -385,8 +385,16 @@ RENDER[1] = (job) => {
       name: u.label, text: LINES[u.key], on: state.u === u.key, bar: false, facts: '<span class="wait">computing…</span>',
       onClick: async () => {
         if (state.u === u.key) return;
+        const prev = state.u;
         state.u = u.key;
-        await loadUnderlying();
+        try {
+          await loadUnderlying();
+        } catch (e) {
+          // The underlying shown stays; the loading line says what failed.
+          state.u = prev;
+          q1('[data-loading]').textContent = `The ${u.label} data could not be loaded (${e.message}). Reload the page to try again.`;
+          return;
+        }
         choose({});
       },
     });
@@ -398,6 +406,8 @@ RENDER[1] = (job) => {
       c.el.querySelector('.facts').innerHTML = `Data: <b>${shortDate(inf.first)} to ${shortDate(inf.last)}</b>, ${plural(inf.days, 'trading day')}.<br>Average 30-day implied volatility: <b>${pct(100 * inf.iv)}</b>.`;
       c.el.querySelector('.spark').outerHTML = sparkSeries(inf.tr);
       c.el.querySelector('.facts').insertAdjacentHTML('beforeend', `<br>The line: the ${u.name} with dividends reinvested, month by month.`);
+    }).catch((e) => {
+      if (live(job)) c.el.querySelector('.facts').textContent = `The data could not be loaded (${e.message}).`;
     });
   }
 };
