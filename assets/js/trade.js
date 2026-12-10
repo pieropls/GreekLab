@@ -14,6 +14,7 @@ import {
 import {
   GREY, MONTHS, clone, q1, na, pctS, pct, num, signCls, monthText, shortDate, plural, pts, level, parseDate, dateTicks, xsOf, snapper, yRange, logTicks, table, legend, select, numberInput, foldBox, loadSearch, monthlyMetrics, monthsIn, METRICS, GEN, timelineText, drawTimeline,
 } from './trade-ui.js';
+import { tradePanel } from './notes.js';
 import { SHELF, FAMILIES, sentence, rulebook, encode, decode, fromVanilla, strikeWords } from './trade-strategies.js';
 
 const d3 = window.d3;
@@ -573,6 +574,8 @@ function factsheetMount(mount) {
   F.dd = new Plot(fig, { height: 170, highlight: false, onZoom: (z) => zoom(z), ariaLabel: 'Drawdown of the strategy' });
   F.caption = el('p', 'muted small plot-caption');
   fig.appendChild(F.caption);
+  mount.append(el('h3', null, 'What one trade looks like'));
+  F.trades = tradePanel(mount);
   mount.append(el('h3', null, 'Calendar years'));
   F.years = el('div');
   mount.appendChild(F.years);
@@ -650,6 +653,10 @@ function renderFactsheet() {
   F.zoom = null;
   F.reset.hidden = true;
   drawValue();
+  // A capped payoff (spreads, collars): flat at expiry far below and far above the strikes.
+  const units = (L) => L.side * (L.qty === 'pays' ? 1 : L.qty);
+  const slope = (type) => state.st.legs.reduce((v, L) => v + (L.type === 'index' ? units(L) : L.type === type ? (type === 'put' ? -1 : 1) * units(L) : 0), 0);
+  F.trades.draw(res.perTrade, { capped: Math.abs(slope('put')) < 1e-9 && Math.abs(slope('call')) < 1e-9, ladder: res.ladder });
   F.caption.textContent = `All three start at 100. Ticks mark the five largest daily moves of the ${u.label} in the period; hover one for that day. Drag across a chart to zoom, double-click to reset.`;
   // Calendar years.
   const yrs = sh.calendar;

@@ -11,6 +11,7 @@ import { Plot, C, el, chip, setOn } from './charts.js';
 import { UNDERLYINGS } from './trade-underlyings.js';
 import { loadSurface, withCash, fmtDate, dayNumber, isoOf, atmVol, forward, vol, option, strikeOf, calendar, listedExpiry, rollDates, DAYS_PER_YEAR, events as eventsOf, moves, impliedRealised, halfSpread, PARTS as PART_IDS } from './backtest.js';
 import { normCdf } from './bs.js';
+import { tradePanel } from './notes.js';
 import { GOALS, TEMPLATES, GUIDE_EXPIRIES, GUIDE_SCHEDULES, GUIDE_SIZES, templateOf, guideStrategy, guideOf, encode, rulebook, strikeWords } from './trade-strategies.js';
 import { GEN, GREY, MONTHS, q1, na, pctS, pct, num, signCls, shortDate, plural, pts, level, parseDate, dateTicks, xsOf, snapper, yRange, logTicks, table, legend, foldBox, loadSearch, monthlyMetrics, monthsIn, METRICS, timelineText, drawTimeline } from './trade-ui.js';
 
@@ -708,13 +709,249 @@ RENDER[6] = (job) => {
 // ---------------------------------------------------------------------------
 // Results
 
-function renderResults() {}
+// The strategy in words, for the result's sentence: "selling monthly 90% puts on the S&P
+// 500", with the schedule, size and hedge in brackets when they are not the plainest.
+function phrase(g, u) {
+  const T = templateOf(g.t);
+  const adj = g.r === 'fridays' ? '' : `${GUIDE_EXPIRIES[g.e].adj} `;
+  const [a, b] = g.k.split('/');
+  const core = {
+    'put-write': `selling ${adj}${g.k}% puts`, 'short-strangle': `selling ${adj}${g.k}-delta strangles`, 'short-straddle': `selling ${adj}at-the-money straddles`,
+    'put-spread-sale': `selling ${adj}${a}/${b}% put spreads`, 'buy-write': `holding the index and selling ${adj}${g.k}% calls`, collar: `holding the index with ${adj}${a}/${b}% collars`,
+    'tail-hedge': `buying ${adj}${g.k}% puts`, 'put-spread': `buying ${adj}${a}/${b}% put spreads`, 'call-spread': `buying ${adj}${a}/${b}% call spreads`,
+    'risk-reversal': `buying ${adj}${g.k}-delta risk reversals`, 'sell-vol': `selling ${adj}at-the-money straddles`, 'buy-vol': `buying ${adj}at-the-money straddles`,
+  }[T.id];
+  const mods = [];
+  if (g.r === 'month') mods.push('re-struck every month');
+  if (g.r === 'ladder') mods.push('in daily slices');
+  if (g.r === 'fridays') mods.push('re-struck on the 2nd and last Friday, each option expiring at the next roll');
+  if (g.x > 1) mods.push(`${g.x}× the strategy's value`);
+  if (g.h) mods.push('delta hedged daily');
+  return `${core} on the ${u.name}${mods.length ? ` (${mods.join(', ')})` : ''}`;
+}
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+const R = {};
+const PARTS = [
+  { id: 'delta', label: 'delta', color: C.ink, width: 2, what: 'direction: delta times the move of the index' },
+  { id: 'gamma', label: 'gamma', color: '#2F5BEA', width: 2, what: 'half gamma times the move squared' },
+  { id: 'vega', label: 'vega', color: '#7490E8', width: 2, dash: '6 4', what: 'vega times the change of each option\'s implied vol' },
+  { id: 'theta', label: 'theta', color: '#0B1F66', width: 2, dash: '2 3', what: 'time: theta times the days passed, with the interest on cash and the dividends' },
+  { id: 'costs', label: 'costs', color: C.neg, width: 2, what: 'half the bid-ask spread, paid on every trade' },
+  { id: 'residual', label: 'residual', color: GREY, width: 2, what: 'the rest: large moves, the smile and the curve moving' },
+];
+function resultsMount(mount) {
+  const h = (t) => el('h3', null, t);
+  R.head = el('h2', null, 'The result');
+  R.busy = el('p', 'g-busy');
+  R.sentence = el('p', 'g-sentence');
+  R.refused = el('p', 'muted small refused');
+  R.kpis = el('div', 'kpis five');
+  // Value: strategy against cash; the index on demand; log scale; events; drawdown.
+  R.shown = { strategy: true, cash: true, index: false };
+  R.log = null;
+  const ctl = el('div', 'ctl-chips');
+  const mkChip = (id, label, style, title) => {
+    const b = chip(label, R.shown[id], () => { R.shown[id] = !R.shown[id]; setOn(b, R.shown[id]); drawValue(); }, style);
+    b.title = title;
+    return b;
+  };
+  ctl.append(
+    mkChip('strategy', 'strategy', { color: C.ink, width: 2 }, 'The strategy\'s value, 100 at the start'),
+    mkChip('cash', 'cash (T-bills)', { color: GREY, width: 1.5, dash: '5 4' }, 'Cash in 3-month T-bills, 100 at the start'),
+    mkChip('index', '+ index', { color: GREY, width: 2 }, 'The index with its dividends reinvested, 100 at the start'),
+  );
+  R.logChip = chip('log scale', false, () => { R.log = !logOn(); drawValue(); });
+  R.logChip.title = 'Equal distances for equal percentage changes: compare growth over a long period';
+  R.logChip.classList.add('group');
+  R.events = el('span', 'events');
+  R.reset = chip('reset zoom', false, () => zoom(null));
+  R.reset.title = 'Show the whole period again';
+  R.reset.hidden = true;
+  ctl.append(R.logChip, R.events, R.reset);
+  const fig = el('figure', 'chart equity');
+  R.value = new Plot(fig, { height: 360, highlight: false, onZoom: (z) => zoom(z), ariaLabel: 'Value of the strategy and of cash' });
+  R.dd = new Plot(fig, { height: 160, highlight: false, onZoom: (z) => zoom(z), ariaLabel: 'Drawdown of the strategy' });
+  R.caption = el('p', 'muted small plot-caption');
+  fig.appendChild(R.caption);
+  // What one trade looks like.
+  R.pnl = el('div');
+  R.trades = tradePanel(R.pnl);
+  R.years = el('div');
+  R.why = el('p');
+  R.shownParts = Object.fromEntries(PARTS.map((p) => [p.id, true]));
+  const partsLegend = legend(PARTS.map((p) => ({ ...p, title: `Show or hide the part from ${p.label}` })), R.shownParts, () => drawGreeks());
+  const fig2 = el('figure', 'chart');
+  R.greeks = new Plot(fig2, { height: 300, highlight: true, ariaLabel: 'Summed daily return by Greek' });
+  R.partsTable = el('div');
+  R.rules = el('ol', 'rules');
+  R.logBody = el('div');
+  R.method = el('div');
+  const ends = el('div', 'g-ends');
+  const change = chip('Change a step', false, () => q1('[data-mount="strip"]').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  change.title = 'Back to the summary strip: each of its chips reopens its step, and the result updates with every change';
+  const open = el('a', 'chip go', 'Open in the strategy builder');
+  open.dataset.link = 'builder';
+  open.title = 'The same strategy in the advanced builder, where every input can be changed';
+  ends.append(change, open);
+  mount.append(R.head, R.busy, R.sentence, R.refused, R.kpis, h('Value'), ctl, fig, h('What one trade looks like'), R.pnl, h('Year by year'), R.years,
+    h('Where the money came from'), R.why, partsLegend, fig2, R.partsTable,
+    foldBox('Rules', R.rules), foldBox('Trade log', R.logBody, () => renderLog()), foldBox('Data and method', R.method, () => renderMethod()), ends);
+}
+const logOn = () => R.log ?? (R.bt && R.bt.sheet.years > 5);
+function zoom(z) {
+  R.zoom = z;
+  R.reset.hidden = !z;
+  for (const c of R.events.children) setOn(c, !!z && Math.abs(dayNumber(c.dataset.from) - z[0]) < 1e-9);
+  drawValue();
+}
+function drawValue() {
+  const res = R.bt.main;
+  const xs = xsOf(res.dates);
+  const dom = R.zoom || [xs[0], xs.at(-1)];
+  const series = [];
+  if (R.shown.cash) series.push({ id: 'cash', label: 'cash (T-bills)', color: GREY, width: 1.5, dash: '5 4', points: xs.map((x, k) => [x, res.cash[k]]) });
+  if (R.shown.index) series.push({ id: 'index', label: 'index with dividends', color: GREY, width: 2, points: xs.map((x, k) => [x, res.index[k]]) });
+  if (R.shown.strategy) series.push({ id: 'strategy', label: 'strategy', color: C.ink, width: 2, points: xs.map((x, k) => [x, res.nav[k]]) });
+  const t = dateTicks(dom);
+  let range = series.length ? yRange(series, dom) : [99, 101];
+  if (range[0] == null) range = [99, 101];
+  const log = logOn();
+  setOn(R.logChip, log);
+  const lo = Math.min(range[0], 100) / 1.03, hi = Math.max(range[1], 100) * 1.03;
+  R.value.render({
+    x: { domain: dom, label: '', ticks: t.ticks, format: t.format, snap: snapper(xs) },
+    y: log ? { domain: [lo, hi], log: true, ticks: logTicks([lo, hi]), format: (v) => String(v), label: 'value (100 = start, log scale)' } : { domain: range, label: 'value (100 = start)' },
+    base: 100,
+    tip: { head: (v) => fmtDate(isoOf(v)), val: (v) => fmt(v, 1), order: ['strategy', 'index', 'cash'] },
+    series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[dom[0], 100], [dom[1], 100]], noTip: true }],
+  });
+  const dd = { id: 'dd', label: 'drawdown', color: C.neg, width: 1.5, points: xs.map((x, k) => [x, 100 * R.bt.sheet.drawdown[k]]) };
+  const ddr = yRange([dd], dom);
+  R.dd.render({
+    x: { domain: dom, label: 'date', ticks: t.ticks, format: t.format, snap: snapper(xs) },
+    y: { domain: [Math.min(ddr[0] ?? 0, -0.1), 0], label: 'drawdown (%)' },
+    tip: { head: (v) => fmtDate(isoOf(v)), val: (v) => pctS(v) },
+    series: [dd], fill: 'dd',
+  });
+}
+function drawGreeks() {
+  const res = R.bt.main;
+  const xs = xsOf(res.dates);
+  const series = PARTS.filter((p) => R.shownParts[p.id]).map((p) => {
+    let c = 0;
+    return { ...p, points: xs.map((x, k) => [x, (c += res.parts[p.id][k])]) };
+  });
+  const dom = [xs[0], xs.at(-1)];
+  const t = dateTicks(dom);
+  R.greeks.render({
+    x: { domain: dom, label: 'date', ticks: t.ticks, format: t.format, snap: snapper(xs) },
+    y: { domain: series.length ? yRange(series, dom) : [-1, 1], label: 'summed daily return (% of value)' },
+    tip: { head: (v) => `summed to ${fmtDate(isoOf(v))}`, val: (v) => pctS(v), order: PARTS.map((p) => p.id) },
+    series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[dom[0], 0], [dom[1], 0]], noTip: true }],
+  });
+}
+function renderMethod() {
+  const u = U(), m = surf.meta, tb = data.tbill;
+  R.method.innerHTML = `<h3>Sources</h3><ul><li><em>${u.label} options</em>: Databento OPRA (${m.dataset}, the best bid and offer across exchanges, one record a minute), ${m.roots.join(' and ')}, from ${fmtDate(m.range[0])} to ${fmtDate(m.range[1])}, ${plural(m.dates.length, 'trading day')}. One snapshot a day at ${m.snapshot}.</li>` +
+    (surf.cash === 'tbill' ? `<li><em>T-bills</em>: FRED, series DTB3 (3-month Treasury bill, secondary market, discount basis), daily from ${fmtDate(tb.dates[0])} to ${fmtDate(tb.dates.at(-1))}.</li>` : '<li><em>Cash</em>: the short rate implied by put-call parity on the surface (the T-bill file could not be loaded).</li>') +
+    '<li><em>Dividends</em>: implied from the option forwards and discount factors of each day.</li></ul>' +
+    '<h3>Method</h3><p>Each expiry\'s forward and discount factor are read from put–call parity, the method of <a href="../volatility/box-spreads.html">Recovering many objects from box spreads</a>.</p>' +
+    '<ul><li><em>Implied vols</em> from the mid of the out-of-the-money options, with Black\'s formula on the forward, on a grid of tenors and strikes every day; every option of the backtest is priced from that grid.</li>' +
+    '<li><em>Like an index</em>: the strategy starts at 100; each entry is sized on its value that day, so returns compound; cash earns the T-bill; the index and the hedge earn their dividends.</li>' +
+    '<li><em>Costs</em>: every opening and closing trade pays half the bid-ask spread measured that day.</li></ul>' +
+    '<h3>Simplifications</h3><ul><li>Prices are mids from a fitted surface at 15:45 New York time, not traded prices.</li><li>AM-settled monthly options settle on the morning print of their expiry date; the backtest settles every option on the 15:45 snapshot.</li><li>The index and the delta hedge trade at no cost.</li><li>★ and Best on this period are in-sample: the best over a period already known.</li></ul>' +
+    '<p>Every input, the trade log, the validation of the surface and the search: <a data-link="builder" href="' + builderURL() + '">the strategy builder</a>.</p>';
+}
+let logYear = null;
+function renderLog() {
+  const res = R.bt.main;
+  const legs = guideStrategy(state).legs;
+  const years = [...new Set(res.trades.map((t) => t.date.slice(0, 4)))];
+  if (!years.includes(logYear)) logYear = years[0];
+  const chips = el('div', 'ctl-chips');
+  for (const y of years) chips.appendChild(chip(y, y === logYear, () => { logYear = y; renderLog(); }));
+  const verb = (t) => (t.what === 'settle' ? 'settles' : t.what === 'open' ? (t.side > 0 ? 'buys' : 'sells') : t.side > 0 ? 'sells' : 'buys back');
+  const rows = res.trades.filter((t) => t.date.startsWith(logYear)).map((t) => {
+    const L = legs[t.leg];
+    const what = t.type === 'index' ? 'the index' : `${t.type} ${L && L.strike ? strikeWords(L) : ''}`;
+    return [fmtDate(t.date), String(t.slice), verb(t), what, t.K == null ? na('The index has no strike') : level(t.K), t.expiry ? fmtDate(t.expiry) : na('The index has no expiry'), pct(Math.abs(t.notional)), pts(t.price), t.type === 'index' ? na('The index trades at no cost here') : t.what === 'settle' ? '0.00' : pts(t.cost)];
+  });
+  R.logBody.replaceChildren(el('p', 'muted small', `Every trade of ${logYear}: ${res.ladder ? 'slice' : 'position'} number, notional in % of the strategy's value that day, price and half-spread cost per option in index points.`), chips,
+    table([12, 10, 9, 15, 8, 13, 10, 11, 12], ['Date', res.ladder ? 'Slice' : 'Position', 'Trade', 'Option', 'Strike', 'Expiry', 'Notional', 'Price', 'Cost'], rows, 'log r2 r5 r7 r8 r9'));
+}
+let resultJob = 0;
+async function renderResults() {
+  if (!R.head) resultsMount(q1('#results'));
+  const job = ++resultJob;
+  R.busy.textContent = 'Computing…';
+  R.busy.hidden = false;
+  const u = U();
+  let bt;
+  try {
+    bt = await ask('full', state.u, runOf(), { step: u.strikeStep });
+  } catch (e) {
+    bt = { error: e.message };
+  }
+  if (job !== resultJob) return;
+  R.busy.hidden = true;
+  if (bt.error) {
+    R.sentence.innerHTML = `<span class="builder-error">${bt.error}</span>`;
+    return;
+  }
+  R.bt = bt;
+  const res = bt.main, sh = bt.sheet, m = sh.strategy;
+  const p = period();
+  let k0 = 0;
+  for (let k = 1; k < sh.drawdown.length; k++) if (sh.drawdown[k] < sh.drawdown[k0]) k0 = k;
+  const trough = res.dates[k0];
+  const ret = m.annual >= 0 ? `returned ${pct(100 * m.annual)} a year` : `lost ${pct(-100 * m.annual)} a year`;
+  const fall = m.maxDrawdown < 0 ? ` and a worst fall of ${pct(-100 * m.maxDrawdown)} in ${FULL_MONTHS[+trough.slice(5, 7) - 1]} ${trough.slice(0, 4)}` : ' and no fall from a peak';
+  R.sentence.innerHTML = `From ${shortDate(p.start)} to ${shortDate(p.end)}, ${phrase(state, u)} ${ret} against ${pct(100 * sh.cash.annual)} for cash, with a Sharpe ratio of ${num(m.sharpe)}${fall}.`;
+  const nRef = res.refused.length;
+  R.refused.textContent = nRef ? `${plural(nRef, 'entry', 'entries')} of ${(res.entries.length + nRef).toLocaleString('en-US')} could not be made (the first on ${fmtDate(res.refused[0].date)}: a strike outside the data that day); the strategy stayed in cash until the next entry.` : '';
+  R.kpis.innerHTML = METRICS.map((k) => `<div class="kpi"><span class="v ${k.id === 'annual' ? signCls(m.annual) : ''}">${k.f(m)}</span><span class="vs">index ${k.f(sh.index)}</span><span class="l">${k.name}</span><span class="d">${k.def}</span></div>`).join('');
+  const ev = eventsOf(surf, res, u.events);
+  R.events.replaceChildren(...ev.map((e) => {
+    const b = chip(e.name, false, () => zoom(R.zoom && Math.abs(R.zoom[0] - dayNumber(e.from)) < 1e-9 ? null : [dayNumber(e.from), dayNumber(e.to)]));
+    b.dataset.from = e.from;
+    b.title = `Zoom to ${fmtDate(e.from)} to ${fmtDate(e.to)} (click again to reset)`;
+    return b;
+  }));
+  R.zoom = null;
+  R.reset.hidden = true;
+  drawValue();
+  R.caption.textContent = 'Both start at 100. Drag across a chart to zoom, double-click to reset.';
+  R.trades.draw(res.perTrade, { capped: templateOf(state.t).kind === 'pair', ladder: res.ladder });
+  // Year by year.
+  R.years.replaceChildren(table([28, 24, 24, 24], ['Year', 'Strategy', 'Cash', `${u.label} with dividends`], sh.calendar.map((y, k) => {
+    const part = k === 0 && res.dates[0].slice(5) > '01-05' ? ` <span class="muted">from ${fmtDate(res.dates[0]).replace(/ \d{4}$/, '')}</span>`
+      : k === sh.calendar.length - 1 && res.dates.at(-1).slice(5) < '12-24' ? ` <span class="muted">to ${fmtDate(res.dates.at(-1)).replace(/ \d{4}$/, '')}</span>` : '';
+    return [`${y.key}${part}`, `<span class="${signCls(y.strategy)}">${pctS(100 * y.strategy)}</span>`, pctS(100 * y.cash), pctS(100 * y.index)];
+  }), 'years r2 r3 r4'));
+  // Where the money came from.
+  const parts = PARTS.map((q) => ({ ...q, v: sh.parts[q.id] }));
+  const main2 = parts.filter((q) => ['delta', 'gamma', 'vega', 'theta'].includes(q.id)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const did = (q) => `${q.label} ${q.v >= 0 ? 'made' : 'lost'} ${pct(Math.abs(q.v / sh.years))}`;
+  R.why.innerHTML = `The two largest parts, a year: ${did(main2[0])} of the value, ${did(main2[1])}. Each day's return, split by the Greeks of the position at the start of the day, in % of the strategy's value; summed over the period.`;
+  drawGreeks();
+  const total = parts.reduce((v, q) => v + q.v, 0);
+  R.partsTable.replaceChildren(table([16, 14, 14, 56], ['Part', 'Summed', 'A year', 'What it is'], [
+    ...parts.map((q) => [q.label, pctS(q.v), pctS(q.v / sh.years), q.what]),
+    ['<em>total</em>', pctS(total), pctS(total / sh.years), 'the daily returns summed: the parts add up to them exactly'],
+  ], 'parts r2 r3'));
+  R.rules.innerHTML = rulebook({ ...guideStrategy(state), underlying: state.u, ...p }, u, res).map((r) => `<li>${r}</li>`).join('');
+  if (!R.logBody.parentElement.hidden) renderLog();
+  if (!R.method.parentElement.hidden) renderMethod();
+  writeURL();
+}
 function showResults(scroll) {
   state.results = true;
   q1('[data-mount="step"]').hidden = true;
   q1('#results').hidden = false;
   syncStrip();
   writeURL();
+  renderResults();
   if (scroll) q1('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

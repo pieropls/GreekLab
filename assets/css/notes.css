@@ -64,3 +64,11 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; }
 .kde-panel .err { color: var(--neg); font-size: 13px; }
 .kde-panel .err:empty { display: none; }
 .kde-panel .krow .def { flex-basis: 100%; padding-left: 134px; font-size: 12px; color: var(--muted); margin-top: -2px; }
+
+/* What one trade looks like (notes.js tradePanel), on the guide and the builder. */
+.g-pnl .readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 10px 0 8px; }
+.g-pnl .r { display: flex; flex-direction: column; gap: 4px; }
+.g-pnl .r .v { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.g-pnl .r .l { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.g-pnl .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.g-pnl .note:empty { display: none; }

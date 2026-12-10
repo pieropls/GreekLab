@@ -385,6 +385,52 @@ export function pnlStats(xs, b) {
   return { n, median, mean: xs.reduce((a, c) => a + c, 0) / n, esEmp: esEmp(xs, null, 0.05), esKde: esKde(xs, null, b, 0.05), q05: sorted[Math.max(0, Math.ceil(0.05 * n) - 1)], losing: xs.filter((v) => v < 0).length / n };
 }
 
+// What one trade looks like (the Trade guide's result and the builder's factsheet): each
+// position or slice of a run, entry to exit, in % of its notional, through the note's
+// estimator; the cumulative view by default for a capped payoff (spreads, collars), where
+// the note shows the density misleads. trades: the run's perTrade.
+export function tradePanel(mount) {
+  const box = el('div', 'g-pnl');
+  const line = el('p', null, 'Each trade\'s P&amp;L, smoothed into a distribution. The left tail is the risk the Sharpe ratio hides.');
+  const chips = el('div', 'ctl-chips');
+  const chart = pnlChart(el('div'), { height: 280 });
+  const read = el('div', 'readouts');
+  const note = el('p', 'note');
+  const link = el('p', 'note', '<a href="pnl-distribution.html">Method: Kernel density estimation of option PnL →</a>');
+  box.append(line, chips, chart.fig, read, note, link);
+  mount.appendChild(box);
+  let view = null, last = null;
+  const draw = (trades, { capped = false, ladder = false } = {}) => {
+    last = { trades, capped, ladder };
+    const xs = trades.map((t) => t.pct);
+    const v = view ?? (capped ? 'cumulative' : 'density');
+    chips.replaceChildren(...['density', 'cumulative'].map((k) => {
+      const b = chip(k, k === v, () => { view = k; draw(last.trades, last); });
+      b.title = k === 'density' ? 'The kernel density estimate of the trades\' P&L' : 'The empirical CDF of the trades\' P&L against the smoothed CDF';
+      return b;
+    }));
+    if (xs.length < 5) {
+      chart.fig.hidden = true;
+      read.innerHTML = '';
+      note.textContent = `Only ${plural(xs.length, 'trade')} in the period: too few to draw a distribution.`;
+      return;
+    }
+    chart.fig.hidden = false;
+    const b0 = scott(xs);
+    const b = Number.isFinite(b0) && b0 > 0 ? b0 : 0.01;
+    chart.draw(xs, { b, view: v });
+    const st = pnlStats(xs, b);
+    const worst = trades.reduce((a, c) => (c.pct < a.pct ? c : a));
+    const card = (val, l) => `<div class="r"><span class="v">${val}</span><span class="l">${l}</span></div>`;
+    read.innerHTML = card(trades.length.toLocaleString('en-US'), `trades: each ${ladder ? 'slice' : 'position'} from entry to exit`) + card(pct(100 * st.losing, 0), 'share of trades that lost') +
+      card(pctS(worst.pct), `worst trade, opened ${fmtDate(worst.entry)}`) + card(pct(st.esEmp), 'ES 5%: the average loss of the worst 5% of trades');
+    const sorted = [...trades].sort((a, c) => (a.entry < c.entry ? -1 : 1));
+    const overlap = sorted.some((t, k) => k && sorted[k - 1].exit && t.entry < sorted[k - 1].exit);
+    note.textContent = [capped && view == null ? 'A capped payoff\'s trades bunch near its floor and its cap, which a smoothed density spills past (the note\'s section Point masses at settlement): the cumulative view shows them as they are.' : '', overlap ? 'Trades overlap in time, so they are fewer independent draws than they look.' : ''].filter(Boolean).join(' ');
+  };
+  return { draw: (trades, opts) => { view = null; draw(trades, opts); } };
+}
+
 async function onPnlData(mount) {
   const st = { u: LIVE[0].key, t: 'short-straddle', H: 5, from: '2025-01-02', to: '2025-08-15', bw: 1, view: 'density', L: null };
   const cache = {};

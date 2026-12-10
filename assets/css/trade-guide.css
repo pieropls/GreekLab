@@ -101,12 +101,6 @@ main.guide .g-results h2 { font-size: 24px; margin: 48px 0 16px; }
 .g-sentence { font-size: 19px; line-height: 1.55; letter-spacing: -0.01em; max-width: 900px; margin: 0 0 18px; }
 .g-results .refused:empty { display: none; }
 .g-ends { display: flex; gap: 8px; margin: 40px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
-.g-pnl .readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 10px 0 8px; }
-.g-pnl .r { display: flex; flex-direction: column; gap: 4px; }
-.g-pnl .r .v { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.g-pnl .r .l { font-size: 11px; color: var(--muted); line-height: 1.45; }
-.g-pnl .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
-.g-pnl .note:empty { display: none; }
 .g-busy { color: var(--muted); font-size: 13px; }
 .trade .g-results .up { color: var(--pos); }
 .trade .g-results .down { color: var(--neg); }
