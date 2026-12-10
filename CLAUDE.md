@@ -6,6 +6,9 @@
 - Desktop only: reference width 1280px and up, sanity check at 1440px. No phone-specific
   work; existing responsive CSS stays only where it costs nothing.
 - Keep the codebase small: few files, no unused code, no unnecessary abstraction.
+- Serve locally with python3 scripts/serve.py (no-store, so no stale modules). A page whose data loads
+  late shows a static [data-loading] line and loads assets/js/stall.js (a classic script: a reload
+  hint after 12 s, even when the page's module failed). Check pages in Chromium and WebKit (Safari).
 
 ## Content
 - Educational content (text, formulas, derivations) is authored by the team. Never add,
