@@ -759,7 +759,7 @@ STEPS[2] = (dur) => {
   const ro = $('.readouts', f);
   if (!p || p.D === undefined) {
     const why = p ? p.reason : 'step 2 removed every one of its quotes';
-    ro.innerHTML = `<span>${expiryLabel(x)}: no forward</span>`;
+    ro.innerHTML = '<span>no forward</span>';
     parityChart.message(`No line to fit for ${expiryLabel(x)}: ${why}. The steps after this one leave it out.`);
     residChart.message('');
     residChart.note.style.minHeight = '0px';
@@ -772,7 +772,7 @@ STEPS[2] = (dur) => {
     const yOf = (q) => midOf(q.c) - midOf(q.p);
     const dots = shown.map((q) => ({ key: q.K, x: q.K, y: yOf(q), color: inBand(q.K) ? COL.ink : COL.removed, r: 2.5,
       tip: tipHTML(`Strike ${kFmt(q.K)}`, [[COL.call, 'call mid', pts(midOf(q.c))], [COL.put, 'put mid', pts(midOf(q.p))], [null, 'C − P', pts(yOf(q))], [null, 'the line', pts(p.a + p.b * q.K)], [null, 'in the fit', inBand(q.K) ? 'yes, within 10% of F' : 'no']]) }));
-    ro.innerHTML = `<span>${expiryLabel(x)}</span><span>D <b>${p.D.toFixed(5)}</b></span><span>F <b>${pts(p.F)}</b></span><span>r = −ln D / τ <b>${pct(p.r, 2)}</b></span><span>carry ln(F/S) / τ <b>${pct(p.carry, 2)}</b></span><span>fitted on <b>${int(p.band)}</b> strikes</span>`;
+    ro.innerHTML = `<span>D <b>${p.D.toFixed(5)}</b></span><span>F <b>${pts(p.F)}</b></span><span>r = −ln D / τ <b>${pct(p.r, 2)}</b></span><span>carry ln(F/S) / τ <b>${pct(p.carry, 2)}</b></span><span>fitted on <b>${int(p.band)}</b> strikes</span>`;
     parityChart.render({
       x: { domain: [lo, hi], title: 'strike', format: kFmt },
       y: { domain: d3.extent(dots, (d) => d.y), title: 'call minus put, index points' },
