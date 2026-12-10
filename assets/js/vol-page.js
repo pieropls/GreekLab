@@ -139,7 +139,8 @@ class VChart {
     const showZero = !s.y.log && s.zero !== false && y0 < 0 && y1 > 0;
     this.zero.style('display', showZero ? null : 'none');
     const yz = s.y.log ? ih : y(0);
-    tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', yz).attr('y2', yz);
+    // An empty chart has no y domain: its hidden zero line keeps its last position.
+    if (Number.isFinite(yz)) tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', yz).attr('y2', yz);
     const tickW = d3.max(yVals.map(yFormat), (v) => String(v).length) * 11 * 0.6;
     this.yTitle.text(s.y.title || '').style('left', `${Math.max(0, m.left - 8 - tickW)}px`).style('top', `${m.top - 17}px`).style('transform', 'translateY(-100%)');
     this.xTitle.text(s.x.title || '').style('right', `${m.right}px`).style('top', `${m.top + ih + 33}px`);
@@ -842,6 +843,8 @@ function drawSolve(dur) {
     const j0 = d3.minIndex(cands, (i) => Math.abs(S.Q.K[i] - 0.97 * F));
     solveState = { e, j: j0, sigma: 30 };
   }
+  // A filter can leave fewer options on the same expiry: the index stays inside the list.
+  solveState.j = Math.min(solveState.j, cands.length - 1);
   if (!solveChart) {
     f.innerHTML = '';
     const ctl = document.createElement('div');
