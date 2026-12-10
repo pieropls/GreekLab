@@ -381,7 +381,7 @@ RENDER[1] = (job) => {
   STEP.body.appendChild(grid);
   for (const u of LIVE) {
     const c = card({
-      name: u.label, text: LINES[u.key], on: state.u === u.key, bar: false, facts: 'computing…',
+      name: u.label, text: LINES[u.key], on: state.u === u.key, bar: false, facts: '<span class="wait">computing…</span>',
       onClick: async () => {
         if (state.u === u.key) return;
         state.u = u.key;
@@ -390,10 +390,12 @@ RENDER[1] = (job) => {
       },
     });
     grid.appendChild(c.el);
+    // The line and the facts keep their place while they compute, so the cards never grow.
+    c.el.querySelector('.name').insertAdjacentHTML('afterend', '<span class="spark"></span>');
     ask('info', u.key).then((inf) => {
       if (!live(job)) return;
       c.el.querySelector('.facts').innerHTML = `Data: <b>${shortDate(inf.first)} to ${shortDate(inf.last)}</b>, ${plural(inf.days, 'trading day')}.<br>Average 30-day implied volatility: <b>${pct(100 * inf.iv)}</b>.`;
-      c.el.querySelector('.name').insertAdjacentHTML('afterend', sparkSeries(inf.tr));
+      c.el.querySelector('.spark').outerHTML = sparkSeries(inf.tr);
       c.el.querySelector('.facts').insertAdjacentHTML('beforeend', `<br>The line: the ${u.name} with dividends reinvested, month by month.`);
     });
   }
@@ -735,7 +737,9 @@ const PARTS = [
 function resultsMount(mount) {
   const h = (t) => el('h3', null, t);
   R.head = el('h2', null, 'The result');
-  R.busy = el('p', 'g-busy');
+  // Computing… sits on the heading's line, so nothing moves when it shows or hides.
+  R.busy = el('span', 'g-busy');
+  R.head.append(R.busy);
   R.sentence = el('p', 'g-sentence');
   R.refused = el('p', 'muted small refused');
   R.kpis = el('div', 'kpis five');
@@ -783,7 +787,7 @@ function resultsMount(mount) {
   const change = chip('Change a step', false, () => q1('[data-mount="strip"]').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   change.title = 'Back to the summary strip: each of its chips reopens its step, and the result updates with every change';
   ends.append(change);
-  mount.append(R.head, R.busy, R.sentence, R.refused, R.kpis, h('Value'), ctl, fig, h('What one trade looks like'), R.pnl, h('Year by year'), R.years,
+  mount.append(R.head, R.sentence, R.refused, R.kpis, h('Value'), ctl, fig, h('What one trade looks like'), R.pnl, h('Year by year'), R.years,
     h('Where the money came from'), R.why, partsLegend, fig2, R.partsTable,
     foldBox('Rules', R.rules), foldBox('Trade log', R.logBody, () => renderLog()), foldBox('Data and method', R.method, () => renderMethod()), ends);
 }

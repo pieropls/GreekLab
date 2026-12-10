@@ -43,6 +43,7 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-card .text { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .g-card .facts { font-size: 11px; color: var(--muted); line-height: 1.5; }
 .g-card .facts b { font-weight: 400; color: var(--ink); }
+.g-card .facts .wait { display: block; min-height: 82px; }
 .g-card .spark { width: 100%; height: 40px; display: block; }
 .g-card .spark path { fill: none; stroke: var(--ink); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
 .g-card .spark path.bench { stroke: #C9C9C4; }
@@ -99,6 +100,9 @@ main.guide .g-results h2 { font-size: 24px; margin: 48px 0 16px; }
 .g-sentence { font-size: 19px; line-height: 1.55; letter-spacing: -0.01em; max-width: 900px; margin: 0 0 18px; }
 .g-results .refused:empty { display: none; }
 .g-ends { display: flex; gap: 8px; margin: 40px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
-.g-busy { color: var(--muted); font-size: 13px; }
+.g-busy { color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; margin-left: 14px; }
+/* Before the first result, its sentence and five numbers keep their height. */
+.g-sentence:empty { min-height: 88px; }
+.g-results .kpis.five:empty { min-height: 157px; }
 .trade .g-results .up { color: var(--pos); }
 .trade .g-results .down { color: var(--neg); }
