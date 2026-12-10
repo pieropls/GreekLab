@@ -1198,7 +1198,7 @@ STEPS[7] = (dur) => {
   const vals = Z.flat().filter(Number.isFinite);
   const lo = Math.floor(20 * d3.min(vals)) / 20, hi = Math.ceil(20 * d3.max(vals)) / 20;
   surfaceLegend(leg, lo, hi, 'implied vol');
-  leg.insertAdjacentHTML('beforeend', `<span>${S.ui.view === '3d' ? 'maturity on a square-root scale' : 'contour lines every 5 vol points; maturity on a square-root scale'}</span>`);
+  leg.insertAdjacentHTML('beforeend', `<span>${S.ui.view === '3d' ? 'maturity on a square-root scale' : `contour lines every ${(mapZ = Z, +(100 * mapStep()).toFixed(1))} vol points; maturity on a square-root scale`}</span>`);
   box3.hidden = S.ui.view !== '3d';
   boxMap.hidden = S.ui.view !== 'map';
   s3.showGrid = S.ui.grid;
@@ -1210,6 +1210,13 @@ STEPS[7] = (dur) => {
   notice('surface', `${S.dayKey === 'stress' ? 'Very high everywhere, the short end above the long end, and the smirk steepest at the shortest expiries.' : 'Low and gently rising with maturity, with the smirk at every expiry.'} At-the-money one-month volatility: ${(100 * v1m).toFixed(1)}%.`);
 };
 
+// Contour spacing: about twelve lines across the middle 90% of the surface's values
+let mapZ = null;
+const mapStep = () => {
+  const v = mapZ.flat().filter(Number.isFinite).sort(d3.ascending);
+  const span = (d3.quantile(v, 0.95) - d3.quantile(v, 0.05)) / 12;
+  return [0.01, 0.02, 0.025, 0.05, 0.1].find((x) => x >= span) || 0.1;
+};
 function drawMap(box, Z, lo, hi) {
   const W = box.clientWidth || 1000, H = 440, m = { top: 40, right: 16, bottom: 56, left: 64 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
@@ -1217,31 +1224,51 @@ function drawMap(box, Z, lo, hi) {
   const X = (gx) => m.left + (gx / (nx - 1)) * iw, Y = (gy) => m.top + (1 - gy / (ny - 1)) * ih;
   const flat = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) flat.push(Z[j][i]);
-  const levels = d3.range(Math.ceil(lo * 20) / 20, hi, 0.05);
+  mapZ = Z;
+  const stepV = mapStep();
+  const levels = d3.range(Math.ceil(lo / stepV) * stepV, hi, stepV);
   const contours = d3.contours().size([nx, ny]).thresholds(levels)(flat);
   const path = d3.geoPath(d3.geoTransform({ point(x, y) { this.stream.point(X(x - 0.5), Y(y - 0.5)); } }));
   const t = (v) => (v - lo) / (hi - lo);
-  let cells = '';
+  // The grid as a small image, one pixel per node, stretched with smoothing: a continuous map
+  const cv = document.createElement('canvas');
+  cv.width = nx; cv.height = ny;
+  const cx = cv.getContext('2d'), img = cx.createImageData(nx, ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const x0 = X(Math.max(0, i - 0.5)), x1 = X(Math.min(nx - 1, i + 0.5)), y0 = Y(Math.min(ny - 1, j + 0.5)), y1 = Y(Math.max(0, j - 0.5));
-    cells += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0 + 0.6).toFixed(1)}" height="${(y1 - y0 + 0.6).toFixed(1)}" fill="${viridis(t(Z[j][i]))}" data-i="${i}" data-j="${j}"/>`;
+    const c = d3.rgb(viridis(Math.max(0, Math.min(1, t(Z[j][i]))))), o = 4 * ((ny - 1 - j) * nx + i);
+    img.data[o] = c.r; img.data[o + 1] = c.g; img.data[o + 2] = c.b; img.data[o + 3] = 255;
   }
+  cx.putImageData(img, 0, 0);
+  const cells = `<image href="${cv.toDataURL()}" x="${X(-0.5)}" y="${Y(ny - 0.5)}" width="${X(nx - 0.5) - X(-0.5)}" height="${Y(-0.5) - Y(ny - 0.5)}" preserveAspectRatio="none" clip-path="url(#mapclip)" style="image-rendering:auto"/>`;
+  // A label on each contour line, at the middle of its longest ring, inside the plot
+  const placed = [];
+  const labels = contours.map((c) => {
+    const rings = c.coordinates.flatMap((poly) => poly).filter((r) => r.length > 8);
+    if (!rings.length) return '';
+    const ring = rings.reduce((a, b) => (b.length > a.length ? b : a));
+    const inner = ring.filter(([gx, gy]) => gx > 1.5 && gx < nx - 2.5 && gy > 1.5 && gy < ny - 2.5).map(([gx, gy]) => [X(gx - 0.5), Y(gy - 0.5)]);
+    // the point nearest the middle of the ring that keeps 36px from every label already placed
+    const order = d3.range(inner.length).sort((a, b) => Math.abs(a - inner.length / 2) - Math.abs(b - inner.length / 2));
+    const k = order.find((q) => placed.every(([x, y]) => Math.hypot(x - inner[q][0], y - inner[q][1]) > 36));
+    if (k === undefined) return '';
+    placed.push(inner[k]);
+    return `<text class="contour-label" x="${inner[k][0].toFixed(1)}" y="${inner[k][1].toFixed(1)}" dy="0.32em" text-anchor="middle">${+(100 * c.value).toFixed(1)}%</text>`;
+  }).join('');
   const xt = M_TICKS.map(([v, l]) => { const x = m.left + mPos(v) * iw; return `<g class="tick" transform="translate(${x},${m.top + ih})"><line y2="4" stroke="#E4E4E0"/><text y="17" text-anchor="middle">${l}</text></g>`; }).join('');
   const yt = T_TICKS.map(([v, l]) => { const y = m.top + (1 - tPos(v)) * ih; return `<g class="tick" transform="translate(${m.left},${y})"><line x2="-4" stroke="#E4E4E0"/><text x="-8" dy="0.32em" text-anchor="end">${l}</text></g>`; }).join('');
   box.innerHTML = `<div class="plot"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The implied-volatility surface as a map with contour lines">${cells}
     <defs><clipPath id="mapclip"><rect x="${X(0)}" y="${Y(ny - 1)}" width="${X(nx - 1) - X(0)}" height="${Y(0) - Y(ny - 1)}"/></clipPath></defs>
-    <g fill="none" stroke="rgba(17,17,17,0.55)" stroke-width="1" clip-path="url(#mapclip)">${contours.map((c) => `<path d="${path(c)}"/>`).join('')}</g>
+    <g fill="none" stroke="rgba(17,17,17,0.55)" stroke-width="1" clip-path="url(#mapclip)">${contours.map((c) => `<path d="${path(c)}"/>`).join('')}</g><g>${labels}</g>
     <g class="axis">${xt}${yt}</g></svg><div class="tip"></div>
     <div class="axis-title" style="left:${m.left - 40}px;top:${m.top - 17}px;transform:translateY(-100%)">maturity (square-root scale)</div>
     <div class="axis-title" style="right:${m.right}px;top:${m.top + ih + 33}px">moneyness, % of forward</div></div>`;
   const svg = $('svg', box), tip = $('.tip', box);
   svg.addEventListener('pointermove', (e) => {
-    const r = e.target.closest('rect');
-    if (!r) { tip.classList.remove('show'); return; }
-    const i = +r.dataset.i, j = +r.dataset.j;
-    tip.innerHTML = surfaceTip(null, 'implied vol')({ i, j, value: Z[j][i] });
     const bx = svg.getBoundingClientRect();
-    const px = e.clientX - bx.left;
+    const px = e.clientX - bx.left, py = e.clientY - bx.top;
+    const i = Math.round((px - m.left) / iw * (nx - 1)), j = Math.round((1 - (py - m.top) / ih) * (ny - 1));
+    if (i < 0 || i >= nx || j < 0 || j >= ny) { tip.classList.remove('show'); return; }
+    tip.innerHTML = surfaceTip(null, 'implied vol')({ i, j, value: Z[j][i] });
     tip.style.left = `${px < W / 2 ? px + 14 : px - 14 - tip.offsetWidth}px`;
     tip.style.top = `${m.top + 8}px`;
     tip.classList.add('show');
@@ -1276,6 +1303,10 @@ STEPS[8] = (dur) => {
     localCtl = { ch, leg, pair, a: new Surface3D(one, opts('local volatility, %')), b: new Surface3D(two, opts('implied volatility, %')) };
     localCtl.a.o.tip = surfaceTip(null, 'local vol');
     localCtl.b.o.tip = surfaceTip(null, 'implied vol');
+    // Side by side, the two views turn together; one hint for both
+    localCtl.a.onView = (v) => { if (S.ui.local === 'both') localCtl.b.setView(v); };
+    localCtl.b.onView = (v) => { if (S.ui.local === 'both') localCtl.a.setView(v); };
+    localCtl.b.hint.hidden = true;
   }
   const { ch, leg, pair, a, b } = localCtl;
   $$('button', ch).forEach((x) => setChip(x, x.dataset.k === S.ui.local));

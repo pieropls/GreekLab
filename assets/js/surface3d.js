@@ -71,7 +71,7 @@ export class Surface3D {
   }
 
   reset() { this.view = { ...this.home }; this.request(); }
-  setView(v) { Object.assign(this.view, v); this.request(); }
+  setView(v) { Object.assign(this.view, v); this.request(false); }
 
   resize() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
@@ -109,7 +109,9 @@ export class Surface3D {
     }
   }
 
-  request() {
+  // Redraw on the next frame; a change of view is passed on to a linked view (onView).
+  request(tell = true) {
+    if (tell && this.onView) this.onView(this.view);
     if (this.pending) return;
     this.pending = requestAnimationFrame(() => { this.pending = null; this.draw(); });
   }
