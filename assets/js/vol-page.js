@@ -7,6 +7,7 @@
 
 import { injectHeader, renderMath, toc } from './ui.js';
 import * as V from './vol.js';
+import { Surface3D } from './surface3d.js';
 
 const d3 = window.d3;
 const $ = (s, r = document) => r.querySelector(s);
@@ -1092,6 +1093,113 @@ STEPS[6] = (dur) => {
   notice('arbitrage', `${dipText} ${crossText}${A.af.calendar.length || A.af.butterfly.length ? ` <span style="color:var(--neg)">(${A.af.calendar.length + A.af.butterfly.length} left: see step 8.)</span>` : ''}<span class="muted"> (Densities: ${expiryLabel(sel())}; the checks run where the market quotes.)</span>`);
 };
 SELECTED.add(6);
+
+// ---------------------------------------------------------------------------
+// Step 8: the surface (3D, or a map with contour lines)
+
+const T_LO = Math.sqrt(V.SURF_T[0]), T_HI = Math.sqrt(V.SURF_T[V.SURF_T.length - 1]);
+const tPos = (T) => (Math.sqrt(T) - T_LO) / (T_HI - T_LO);
+const mPos = (m) => (m - V.SURF_M[0]) / (V.SURF_M[V.SURF_M.length - 1] - V.SURF_M[0]);
+const M_TICKS = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3].map((m) => [m, `${Math.round(100 * m)}%`]);
+const T_TICKS = [[7, '7d'], [30, '1m'], [91, '3m'], [182, '6m'], [365, '1y'], [730, '2y']].map(([d, l]) => [d / 365, l]);
+const viridis = (t) => d3.interpolateViridis(t);
+const volFmt = (v) => `${Math.round(100 * v)}%`;
+function surfaceTip(z, kind) {
+  return ({ i, j, value }) => {
+    const T = V.SURF_T[j], m = V.SURF_M[i];
+    return tipHTML(`${fmtDays(T)} · strike ${Math.round(1000 * m) / 10}% of the forward`, [[viridis(0.5), kind, Number.isFinite(value) ? pct(value, 2) : 'not defined here']]);
+  };
+}
+function quotePoints() {
+  const IV = S.R.iv, out = [];
+  for (const r of S.R.smiles.list) for (const i of r.idx) {
+    const m = Math.exp(IV.k[i]);
+    if (m < 0.7 || m > 1.3 || r.tau < V.SURF_T[0] || r.tau > V.SURF_T[V.SURF_T.length - 1]) continue;
+    out.push({ fx: mPos(m), fy: tPos(r.tau), z: IV.mid[i] });
+  }
+  return out;
+}
+function surfaceLegend(mount, lo, hi, label) {
+  mount.replaceChildren(colorBar(lo, hi, label, [volFmt(lo), volFmt(hi)], viridis));
+}
+let surfCtl;
+STEPS[7] = (dur) => {
+  const f = figure('surface');
+  const Z = S.R.surface;
+  if (!Z) { surfCtl = null; plain(f, 'No expiry is fitted, so there is no surface: keep more quotes in step 2.'); return; }
+  if (!surfCtl) {
+    f.innerHTML = '';
+    const ch = chips(f, [{ k: 'quotes', label: 'market quotes', on: S.ui.quotes }, { k: 'grid', label: 'grid lines', on: S.ui.grid }, { k: '3d', label: '3D', on: S.ui.view === '3d' }, { k: 'map', label: 'map', on: S.ui.view === 'map' }], (k) => {
+      if (k === 'quotes') S.ui.quotes = !S.ui.quotes;
+      else if (k === 'grid') S.ui.grid = !S.ui.grid;
+      else S.ui.view = k;
+      STEPS[7](0);
+    });
+    $$('button', ch)[2].classList.add('group');
+    const leg = document.createElement('div');
+    leg.className = 'legend-row';
+    f.appendChild(leg);
+    const box3 = document.createElement('div');
+    const boxMap = document.createElement('div');
+    f.append(box3, boxMap);
+    const s3 = new Surface3D(box3, { color: viridis, x: { title: 'moneyness, % of forward', ticks: M_TICKS }, y: { title: 'maturity', ticks: T_TICKS }, z: { title: 'implied volatility, %', format: volFmt }, tip: surfaceTip(null, 'implied vol'), aria: 'The implied-volatility surface in 3D: moneyness, maturity, implied vol' });
+    surfCtl = { ch, leg, box3, boxMap, s3 };
+  }
+  const { ch, leg, box3, boxMap, s3 } = surfCtl;
+  $$('button', ch).forEach((b) => setChip(b, b.dataset.k === 'quotes' ? S.ui.quotes : b.dataset.k === 'grid' ? S.ui.grid : S.ui.view === b.dataset.k));
+  const vals = Z.flat().filter(Number.isFinite);
+  const lo = Math.floor(20 * d3.min(vals)) / 20, hi = Math.ceil(20 * d3.max(vals)) / 20;
+  surfaceLegend(leg, lo, hi, 'implied vol');
+  leg.insertAdjacentHTML('beforeend', `<span>${S.ui.view === '3d' ? 'maturity on a square-root scale' : 'contour lines every 5 vol points; maturity on a square-root scale'}</span>`);
+  box3.hidden = S.ui.view !== '3d';
+  boxMap.hidden = S.ui.view !== 'map';
+  s3.showGrid = S.ui.grid;
+  s3.showPoints = S.ui.quotes;
+  s3.setData({ xs: V.SURF_M, ys: V.SURF_T, z: Z, zDomain: [lo, hi], xPos: mPos, yPos: tPos, points: quotePoints() }, dur >= DAY_MS ? DAY_MS : 0);
+  if (S.ui.view === 'map') drawMap(boxMap, Z, lo, hi);
+  const sl = V.slicesOf(S.R.svi);
+  const v1m = Math.sqrt(V.wAt(sl, 0, 30 / 365)[0] / (30 / 365));
+  notice('surface', `${S.dayKey === 'stress' ? 'Very high everywhere, the short end above the long end, and the smirk steepest at the shortest expiries.' : 'Low and gently rising with maturity, with the smirk at every expiry.'} At-the-money one-month volatility: ${(100 * v1m).toFixed(1)}%.`);
+};
+
+function drawMap(box, Z, lo, hi) {
+  const W = box.clientWidth || 1000, H = 440, m = { top: 40, right: 16, bottom: 56, left: 64 };
+  const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
+  const nx = V.SURF_M.length, ny = V.SURF_T.length;
+  const X = (gx) => m.left + (gx / (nx - 1)) * iw, Y = (gy) => m.top + (1 - gy / (ny - 1)) * ih;
+  const flat = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) flat.push(Z[j][i]);
+  const levels = d3.range(Math.ceil(lo * 20) / 20, hi, 0.05);
+  const contours = d3.contours().size([nx, ny]).thresholds(levels)(flat);
+  const path = d3.geoPath(d3.geoTransform({ point(x, y) { this.stream.point(X(x - 0.5), Y(y - 0.5)); } }));
+  const t = (v) => (v - lo) / (hi - lo);
+  let cells = '';
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x0 = X(Math.max(0, i - 0.5)), x1 = X(Math.min(nx - 1, i + 0.5)), y0 = Y(Math.min(ny - 1, j + 0.5)), y1 = Y(Math.max(0, j - 0.5));
+    cells += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0 + 0.6).toFixed(1)}" height="${(y1 - y0 + 0.6).toFixed(1)}" fill="${viridis(t(Z[j][i]))}" data-i="${i}" data-j="${j}"/>`;
+  }
+  const xt = M_TICKS.map(([v, l]) => { const x = m.left + mPos(v) * iw; return `<g class="tick" transform="translate(${x},${m.top + ih})"><line y2="4" stroke="#E4E4E0"/><text y="17" text-anchor="middle">${l}</text></g>`; }).join('');
+  const yt = T_TICKS.map(([v, l]) => { const y = m.top + (1 - tPos(v)) * ih; return `<g class="tick" transform="translate(${m.left},${y})"><line x2="-4" stroke="#E4E4E0"/><text x="-8" dy="0.32em" text-anchor="end">${l}</text></g>`; }).join('');
+  box.innerHTML = `<div class="plot"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The implied-volatility surface as a map with contour lines">${cells}
+    <defs><clipPath id="mapclip"><rect x="${X(0)}" y="${Y(ny - 1)}" width="${X(nx - 1) - X(0)}" height="${Y(0) - Y(ny - 1)}"/></clipPath></defs>
+    <g fill="none" stroke="rgba(17,17,17,0.55)" stroke-width="1" clip-path="url(#mapclip)">${contours.map((c) => `<path d="${path(c)}"/>`).join('')}</g>
+    <g class="axis">${xt}${yt}</g></svg><div class="tip"></div>
+    <div class="axis-title" style="left:${m.left - 40}px;top:${m.top - 17}px;transform:translateY(-100%)">maturity (square-root scale)</div>
+    <div class="axis-title" style="right:${m.right}px;top:${m.top + ih + 33}px">moneyness, % of forward</div></div>`;
+  const svg = $('svg', box), tip = $('.tip', box);
+  svg.addEventListener('pointermove', (e) => {
+    const r = e.target.closest('rect');
+    if (!r) { tip.classList.remove('show'); return; }
+    const i = +r.dataset.i, j = +r.dataset.j;
+    tip.innerHTML = surfaceTip(null, 'implied vol')({ i, j, value: Z[j][i] });
+    const bx = svg.getBoundingClientRect();
+    const px = e.clientX - bx.left;
+    tip.style.left = `${px < W / 2 ? px + 14 : px - 14 - tip.offsetWidth}px`;
+    tip.style.top = `${m.top + 8}px`;
+    tip.classList.add('show');
+  });
+  svg.addEventListener('pointerleave', () => tip.classList.remove('show'));
+}
 
 export { S, STEPS, SELECTED, figure, notice, setV, compute, COL, int, num, pct, volPts, fmtDays, plural, expiryLabel, DAY_MS, CHANGE_MS };
 init();

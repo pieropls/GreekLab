@@ -107,7 +107,7 @@
 .vol .s3d canvas { display: block; width: 100%; height: 100%; }
 .vol .s3d .tip { position: absolute; z-index: 2; pointer-events: none; width: max-content; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 6px 10px; font-size: 12px; line-height: 1.6; opacity: 0; transition: opacity 100ms; }
 .vol .s3d .tip.show { opacity: 1; }
-.vol .s3d .hint { position: absolute; left: 0; bottom: 0; font-size: 12px; color: var(--muted); pointer-events: none; }
+.vol .s3d .hint { position: absolute; right: 0; top: 0; font-size: 12px; color: var(--muted); pointer-events: none; }
 .vol .surface-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 .vol .surface-pair .s3d { height: 440px; }
 
