@@ -22,10 +22,12 @@ Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), un
 No build step, no dependencies. From the repo root:
 
 ```sh
-python3 -m http.server 8000
+python3 scripts/serve.py
 ```
 
-then open `http://localhost:8000` in your browser (ES modules do not load from `file://`, so a local server is required). The link works only while the server above is running on your machine; to browse without it, use the live site. Check pages at 1440px.
+then open `http://localhost:8000` in your browser (ES modules do not load from `file://`, so a local server is required; a port can follow, as in `python3 scripts/serve.py 8002`). The link works only while the server above is running on your machine; to browse without it, use the live site. Check pages at 1440px.
+
+A page that stays on "Loading…" after an update is a stale cache; in Safari, Option-Cmd-R reloads from the server. The live site caches for 10 minutes after a push.
 
 ## Publish
 
@@ -90,6 +92,7 @@ assets/js/strategy.js      renders every page, vanilla or exotic, from its conte
 assets/js/greek-page.js    renders every Greek page from the strategy file's <article> slot
 assets/js/charts.js        D3 charts: payoff and P&L, replication, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
+assets/js/stall.js         a reload hint under a loading message still shown after 12 s (a classic script)
 assets/js/backtest.js      Trade engine: the surface, Black on the forward, the calendar, the run, the metrics (pure functions)
 assets/js/trade-guide.js   the Trade guide: the summary strip, the six steps, the result; backtest-worker.js runs the engine off the main thread, with a cache
 assets/js/trade-ui.js      shared by the Trade guide and the notes: formats, date axes, tables, controls, metrics, the timeline
@@ -97,6 +100,7 @@ assets/js/notes.js         the two notes: math with their own delimiters, their 
 assets/js/kde.js, box.js   the notes' methods (pure): the Gaussian KDE and expected shortfall; the box-spread worked example
 assets/js/trade-strategies.js  the guide's goals and twelve templates, the search grid, the rulebook (pure)
 assets/js/trade-underlyings.js  the underlyings of the Trade page (data only, mirrors scripts/trade/config.py)
+scripts/serve.py           the local server (no-store, repo root, 127.0.0.1)
 scripts/trade/             Databento pull, T-bills, surface build (Python), search.mjs (Node); config.py holds every setting
 _gen/trade/                the built surfaces (<key>-meta.json, -surface.bin, -validation.json, -fixture.json), the search (<key>-search.json, -search.bin), tbill.json
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
