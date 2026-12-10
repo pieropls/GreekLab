@@ -103,7 +103,8 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .fold-toggle:hover { color: var(--accent); }
 
 /* SVI (step 6) */
-.vol .svi-actions { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; }
+.vol .svi-actions { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; }
+.vol .svi-how { margin: 0 0 14px; }
 .vol .chip.go { color: var(--accent); border-color: var(--accent); }
 .vol .chip.go:hover { color: var(--bg); background: var(--accent); }
 

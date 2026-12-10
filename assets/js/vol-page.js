@@ -958,6 +958,7 @@ function buildSvi(f, r) {
   actions.className = 'svi-actions';
   actions.innerHTML = '<button type="button" class="chip go" data-act="fit">Fit</button><button type="button" class="chip" data-act="reset">Reset to fit</button><button type="button" class="chip" data-act="guess">Start again</button><span class="muted small svi-valid">valid: b ≥ 0, −1 ≤ ρ ≤ 1, σ > 0, and a + bσ√(1 − ρ²) ≥ 0 (no negative variance)</span>';
   f.appendChild(actions);
+  f.insertAdjacentHTML('beforeend', '<p class="fig-caption svi-how">Fit searches from where you left m and σ (Nelder–Mead), and for each pair solves a, b and ρ exactly by weighted least squares on total variance (weights: 1 / the bid–ask width in vol).</p>');
   const ctl = document.createElement('div');
   ctl.className = 'controls';
   f.appendChild(ctl);
@@ -967,7 +968,8 @@ function buildSvi(f, r) {
   $$('[data-act]', actions).forEach((btn) => btn.addEventListener('click', () => {
     const r2 = fitOf(S.sel);
     if (!r2 || !r2.p) return;
-    if (btn.dataset.act === 'fit') animateSvi(r2.p, DAY_MS);
+    sviCtl.note = '';
+    if (btn.dataset.act === 'fit') searchSvi(r2);
     else if (btn.dataset.act === 'reset') animateSvi(r2.p, 0);
     else animateSvi(firstGuess(r2), CHANGE_MS);
   }));
@@ -976,8 +978,32 @@ function setSviControls(r, p) {
   const R = sviRanges(r);
   sviCtl.st = { a: p[0], b: p[1], rho: p[2], m: p[3], sigma: p[4] };
   sviCtl.mount.innerHTML = '';
-  sviCtl.row = controlRow(sviCtl.mount, PARAMS.map((q) => ({ ...q, min: R[q.key][0], max: R[q.key][1], step: R[q.key][2], unit: '' })), sviCtl.st, () => paintSvi(0));
+  sviCtl.row = controlRow(sviCtl.mount, PARAMS.map((q) => ({ ...q, min: R[q.key][0], max: R[q.key][1], step: R[q.key][2], unit: '' })), sviCtl.st, () => { sviCtl.note = ''; paintSvi(0); });
   for (const q of PARAMS) sviCtl.row.set(q.key, { value: roundTo(sviCtl.st[q.key], R[q.key][2] / 10) });
+}
+// Fit, live: Nelder-Mead from the reader's m and sigma, each iteration's best shown in turn
+// (a, b and rho are exact for each m and sigma); if this one search ends above the four-start
+// fit (another local minimum), the sliders then move on to the fit.
+function searchSvi(r) {
+  const st = sviCtl.st;
+  const { path, f, best } = V.sviSearch(r.F, st.m, st.sigma);
+  const worse = f > best([r.p[3], Math.sqrt(r.p[4])]) * (1 + 1e-9) + 1e-15;
+  const frames = path.length <= 45 ? path : d3.range(45).map((j) => path[Math.round(j * (path.length - 1) / 44)]);
+  const R = sviRanges(r);
+  cancelAnimationFrame(sviCtl.raf);
+  const t0 = performance.now(), ms = 1200;
+  const stepFn = (now) => {
+    const t = Math.min(1, (now - t0) / ms);
+    const q = frames[Math.min(frames.length - 1, Math.floor(d3.easeCubicOut(t) * frames.length))];
+    PARAMS.forEach((p, j) => { sviCtl.st[p.key] = q[j]; sviCtl.row.set(p.key, { value: roundTo(q[j], R[p.key][2] / 10) }); });
+    const end = path[path.length - 1];
+    const apart = end.some((v, j) => Math.abs(v - r.p[j]) > 1e-6 * (1 + Math.abs(r.p[j])));
+    const steps = `Nelder–Mead: ${plural(path.length, 'step', 'steps')} from your m and σ`;
+    if (t < 1) { sviCtl.note = steps; paintSvi(0); sviCtl.raf = requestAnimationFrame(stepFn); return; }
+    sviCtl.note = `${steps}; ${!apart ? 'the same minimum as the fit' : worse ? 'it stopped in a shallower minimum, so the fit (four starting points) takes over' : 'as deep as the fit, a hair away along a flat valley: the sliders settle on the fit'}`;
+    if (apart) { paintSvi(0); setTimeout(() => animateSvi(r.p, CHANGE_MS), 250); } else animateSvi(r.p, 0);
+  };
+  sviCtl.raf = requestAnimationFrame(stepFn);
 }
 function animateSvi(target, ms) {
   const from = PARAMS.map((q) => sviCtl.st[q.key]);
@@ -1017,7 +1043,7 @@ function paintSvi(dur) {
     ],
     markers: [{ id: 'atm', axis: 'x', value: 0, label: 'at the money', cls: 'strike' }],
   }, dur);
-  $('.svi-read', sviChart.box.parentNode).innerHTML = `<span>${expiryLabel(sel())}</span><span>RMSE <b>${volPts(st.rmse)}</b> vol pts</span><span>inside the bid–ask <b>${Math.round(100 * st.inside)}%</b> of ${int(F.k.length)} quotes</span>${minvar < 0 ? '<span style="color:var(--neg)">negative variance somewhere: not a valid smile</span>' : ''}${same ? '<span>= the fit</span>' : `<span class="muted">dashed: the fit (RMSE ${volPts(r.rmse)})</span>`}`;
+  $('.svi-read', sviChart.box.parentNode).innerHTML = `${sviCtl.note ? `<span>${sviCtl.note}</span>` : ''}<span>RMSE <b>${volPts(st.rmse)}</b> vol pts</span><span>inside the bid–ask <b>${Math.round(100 * st.inside)}%</b> of ${int(F.k.length)} quotes</span>${minvar < 0 ? '<span style="color:var(--neg)">negative variance somewhere: not a valid smile</span>' : ''}${same ? '<span>= the fit</span>' : `<span class="muted">dashed: the fit (RMSE ${volPts(r.rmse)})</span>`}`;
 }
 function sviTable() {
   const f = figure('svi-table');

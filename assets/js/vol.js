@@ -348,7 +348,8 @@ export function sviDensity(p, k, F) {
   return gFn(p, k) * normPdf(d2) / Math.sqrt(w) / (F * xexp(k));
 }
 
-export function nelderMead(f, x0, step, maxIter, ftol = 1e-12, xtol = 1e-10) {
+// onIter(x, f), when given, sees the best vertex after each iteration (the page animates the search).
+export function nelderMead(f, x0, step, maxIter, ftol = 1e-12, xtol = 1e-10, onIter = null) {
   const n = x0.length;
   let xs = [x0.slice()];
   for (let i = 0; i < n; i++) xs.push(x0.map((v, j) => v + (j === i ? step[j] : 0)));
@@ -361,6 +362,7 @@ export function nelderMead(f, x0, step, maxIter, ftol = 1e-12, xtol = 1e-10) {
     fs = order.map((i) => fs[i]);
     let spread = 0;
     for (let i = 1; i <= n; i++) for (let j = 0; j < n; j++) spread = Math.max(spread, Math.abs(xs[i][j] - xs[0][j]));
+    if (onIter) onIter(xs[0], fs[0]);
     if (fs[n] - fs[0] <= ftol * Math.abs(fs[0]) + 1e-300 && spread <= xtol) break;
     const c = new Array(n).fill(0);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c[j] += xs[i][j];
@@ -464,7 +466,7 @@ function fitAtm(F) {
 // Weighted least squares on total variance (weights 1 / bid-ask width in vol): Nelder-Mead on
 // (m, sqrt sigma) from four starts, (a, b, rho) solved exactly inside. Only +, -, *, / and sqrt
 // in the objective: correctly rounded everywhere, so Python and JavaScript take the same path.
-export function sviRaw(F) {
+function sviObjective(F) {
   const { k, W, om, tau } = F;
   let sw = 0;
   for (let i = 0; i < om.length; i++) sw += om[i];
@@ -477,14 +479,27 @@ export function sviRaw(F) {
     const minvar = a + s * Math.sqrt(Math.max(d * d - c * c, 0));
     return v + (minvar < 0 ? 100 * sw * minvar * minvar : 0);
   };
+  const params = (x) => { const m = x[0], s = x[1] * x[1]; const [, a, c, d] = inner(k, W, om, m, s); return [a, d, d > 0 ? c / d : 0, m, s]; };
+  return { obj, params, sk, smin };
+}
+
+export function sviRaw(F) {
+  const { obj, params, sk } = sviObjective(F);
   let best = null;
   for (const [m0, s0] of [[0, sk], [-sk, sk], [sk, sk], [0, 0.3 * sk]]) {
     const r = nelderMead(obj, [m0, Math.sqrt(s0)], [0.5 * sk, 0.3 * Math.sqrt(sk)], 400);
     if (best === null || r.f < best.f) best = r;
   }
-  const m = best.x[0], s = best.x[1] * best.x[1];
-  const [, a, c, d] = inner(k, W, om, m, s);
-  return [a, d, d > 0 ? c / d : 0, m, s];
+  return params(best.x);
+}
+
+// One search from the reader's own m and sigma (step 6's Fit): the parameters after each
+// Nelder-Mead iteration, and the objective at the end (to compare with the four-start fit).
+export function sviSearch(F, m0, s0) {
+  const { obj, params, sk, smin } = sviObjective(F);
+  const path = [];
+  const r = nelderMead(obj, [Math.min(Math.max(m0, -2), 2), Math.sqrt(Math.min(Math.max(s0, smin * 1.01), 10))], [0.5 * sk, 0.3 * Math.sqrt(sk)], 400, 1e-12, 1e-10, (x) => path.push(params(x)));
+  return { path, f: r.f, best: obj };
 }
 
 export function fitStats(p, F) {
