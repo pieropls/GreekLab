@@ -76,7 +76,7 @@ class VChart {
     this.xTitle = d3.select(this.box).append('div').attr('class', 'axis-title');
     this.overlay.on('pointermove pointerdown', (e) => this.hover(d3.pointer(e, this.g.node()))).on('pointerleave', () => this.unhover());
     this.width = 0;
-    new ResizeObserver(() => this.resize()).observe(this.box);
+    new ResizeObserver(() => requestAnimationFrame(() => this.resize())).observe(this.box); // next frame: no loop error in Safari
   }
 
   resize() {

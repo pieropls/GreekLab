@@ -38,7 +38,7 @@ export class Surface3D {
     this.showGrid = true;
     this.points = [];
     this.bind();
-    new ResizeObserver(() => this.resize()).observe(this.el);
+    new ResizeObserver(() => requestAnimationFrame(() => this.resize())).observe(this.el); // next frame: no loop error in Safari
   }
 
   bind() {
