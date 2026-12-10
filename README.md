@@ -47,6 +47,8 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 `node tests/barrier-mc.mjs` (not in the suite, about a second) checks the 16 barrier cases against a Brownian-bridge Monte Carlo, 300,000 paths, seed 7.
 
+`node tests/price.test.mjs` checks the four engines of the Price page against the closed forms of `bs.js` and the references in `_gen/price/`: finite differences (accuracy, orders of convergence of Crank-Nicolson with Rannacher and of the implicit scheme, Greeks, parity, explicit stability, every θ, the American put by Brennan-Schwartz and projection, the exercise boundary); binomial trees (CRR, Leisen-Reimer and its order, CRR averaged over N and N + 1, the extended tree's Greeks, the American put, q outside (0, 1)); Monte Carlo (the standard error checked on 200 seeds, antithetic and control variates, surfaces, Longstaff-Schwartz, Greeks by bumping, pathwise and likelihood ratio, Heston paths by QE and Euler); Fourier (COS against Black-Scholes and against Heston P1/P2, the small vol-of-vol limit, the Heston cumulants, the two forms of the characteristic function, implied volatility); and the projection of the 3D surfaces. `node scripts/price/bench.mjs` times every engine call the page makes against its target.
+
 `node tests/backtest.test.mjs` checks the Trade engine on synthetic surfaces and calendars: a call held to expiry, the synthetic forward, lines that pay for the others, the P&L by Greek adding up, the roll rules, a delta-hedged straddle at the surface's vol, delta strikes; cash alone against the T-bill index, the index alone against the total-return index, listed expiries and roll calendars around holidays, the next roll date, ladders, compounding, the five metrics against hand computations; and the JavaScript interpolation against the Python one on each underlying's `_gen/trade/<key>-fixture.json`.
 
 ## Trade data
@@ -76,7 +78,8 @@ vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>
 exotics/                   the same for the exotic products (index, pages, _template.html, greek.html)
 exotics/barriers.html      How barriers work: the eight barriers, the pricing rule, regular and reverse
 trade/index.html           Trade: systematic option strategies on index options, tested on real prices (trade.js)
-price/ volatility/         placeholders with the chapter plan
+price/index.html           Price, page 1: one option priced by every method, next to a reference (price.js)
+volatility/                placeholder with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales
@@ -92,13 +95,23 @@ assets/js/backtest.js      Trade engine: the surface, Black on the forward, the 
 assets/js/trade.js         the Trade page: shelf, builder, factsheet, charts, tables, the ranking
 assets/js/trade-strategies.js  the shelf, the search grid, the strategy's sentence and rulebook, the URL (pure)
 assets/js/trade-underlyings.js  the underlyings of the Trade page (data only, mirrors scripts/trade/config.py)
+assets/js/price.js         the Price page: model bar, compute tiers, worker jobs, sections, line charts
+assets/js/price-pde.js     finite differences: θ-scheme, Rannacher, cell-averaged payoff, American put (pure)
+assets/js/price-tree.js    binomial trees: CRR, extended CRR Greeks, Leisen-Reimer, American put (pure)
+assets/js/price-mc.js      Monte Carlo: European, variance reduction, surfaces, Longstaff-Schwartz, Greeks, Heston paths (pure)
+assets/js/price-fourier.js characteristic functions (Black-Scholes, Heston in two forms), COS, Heston P1/P2, implied volatility (pure)
+assets/js/surface3d.js     3D surface component (D3 and SVG, painter's algorithm, rotation, readout)
+assets/js/price-worker.js  Web Worker for the Price page's heavy jobs
 scripts/trade/             Databento pull, T-bills, surface build (Python), search.mjs (Node); config.py holds every setting
 _gen/trade/                the built surfaces (<key>-meta.json, -surface.bin, -validation.json, -fixture.json), the search (<key>-search.json, -search.bin), tbill.json
+scripts/price/             build_reference.mjs (the files of _gen/price), bench.mjs (timings), check-pages.mjs (pages in headless Chrome)
+_gen/price/                american-put-reference.json (PDE 8000 x 8000, LR cross-check), heston-reference.json (COS 1024, the trap preset)
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
 tests/barrier-mc.mjs       barrier Monte Carlo check (run by hand)
 tests/backtest.test.mjs    Trade engine tests
+tests/price.test.mjs       Price engine tests
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
 docs/screenshots/<batch>/  visual checks per batch, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents

@@ -1,0 +1,40 @@
+price-07: sections 04 (risk-neutral pricing) and 05 (binomial trees)
+
+Done:
+- Section 04 Explore (assets/js/price.js, tier 1): mu slider (-20% to +40%, default 10%);
+  20 paths under P (drift mu) and 20 under Q (drift r) from the same normals (pathsPQ of
+  price-mc.js), side by side, with the strike as a guide line and a label giving the bar
+  product's price (which does not move with mu); the density of S(T) under Q, the strike
+  line and the exercise region shaded, labelled N(d2) = ..., and a chip switching to the
+  stock measure Q^S (drift r + sigma^2), where the shaded area is N(d1).
+- Section 05 Explore: N slider (2 to 2000), method chips CRR / Leisen-Reimer, chip "average N
+  and N + 1" (CRR only, disabled under LR); the tree with four steps (SVG, S and V at every
+  node, exercised nodes outlined in red for the American put, u, d, q under it); price and
+  error surfaces on the tree's cone (NaN outside), with the exercise boundary on the American
+  surface; status line with q and the warning when q is outside (0, 1); readout line (price,
+  delta, gamma, theta per day against the reference); the zigzag chart (signed error, N = 10
+  to 300, every N for CRR and the average, odd N for LR; chip for log |error|; on release).
+  Tier 1 up to N = 1000, above that on release (tier 2).
+- "Where it breaks" for trees: a chip "q outside (0, 1)" (sigma 5%, r 15%, T 730 days, N = 2).
+- CSS: the four-step tree.
+
+Checks:
+- node tests/price.test.mjs: 272 passed, 0 failed
+- node tests/bs.test.mjs: 42241 passed, 0 failed
+- node tests/backtest.test.mjs: 5256 passed, 0 failed
+- Headless Chrome on /price/: no console error over the 3 products x 6 cases; the zigzag is
+  visible for CRR and flat for LR at the Reference case (CRR N = 100: 4.4685 against 4.4784;
+  LR N = 101: 4.4784); the American put marks 5 exercised nodes on the four-step tree; the
+  q hook gives q = 2.105 and the warning.
+
+Deviations:
+- The density panel shades the exercise region of the bar's product: S(T) > K for the call
+  (N(d2) or N(d1)), S(T) < K for the puts (N(-d2) or N(-d1)); the spec describes the call's.
+- The price label of section 04 shows the bar's product price (for the American put, the
+  reference) rather than always the call's Black-Scholes price.
+- Under "average N and N + 1" the surface, the price and the Greeks are the averages of the
+  two trees.
+
+Flags:
+- The q warning in the status line reads "outside (0, 1): the tree allows an arbitrage"; it is
+  UI text, change it if you prefer other wording.

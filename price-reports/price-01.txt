@@ -1,0 +1,45 @@
+price-01: PDE engine (theta-scheme, Rannacher, American put), tests, American reference
+
+Done:
+- assets/js/price-pde.js: solvePDE(p, opts) as in price-spec.md 5.1. Grid in x = ln S with
+  the strike on a node, theta-scheme with the boundary vector, Thomas algorithm, Rannacher
+  (R implicit half-step pairs, theta = 1/2 only), cell-averaged payoff, Dirichlet boundaries
+  (European call and put, American put), American put by Brennan-Schwartz (default for
+  theta > 0) or projection (always for theta = 0), exercise boundary per level, node Greeks
+  (delta, gamma; theta in calendar time from the last two levels), 4-point Lagrange
+  interpolation at S, resampling to a display grid (cubic in x, linear in tau), stability
+  diagnostics (stabilityRatio, positive, stable), elapsed ms. Also exported: pdeGrid,
+  pdeValueAt (one level at one spot), explicitSteps (N for a given multiple of the
+  explicit stability limit, used by the tests and by the section's convergence chart).
+- tests/price.test.mjs: harness in the style of tests/bs.test.mjs (ok / FAIL / SKIP per
+  group, final count, exit 1 on failure) and the PDE group of price-spec.md 8.
+- scripts/price/build_reference.mjs: American part. _gen/price/american-put-reference.json:
+  reference case price 3.57181398, high-rate case 3.07010313 (PDE 8000 x 8000), curve over
+  S in [60, 140] (81 points), boundary over tau (101 points). LR cross-check: price-02.
+- scripts/price/bench.mjs: started with the PDE target (completed in price-10).
+
+Checks:
+- node tests/price.test.mjs: 39 passed, 0 failed (11 groups, all ok)
+- node tests/bs.test.mjs: 42227 passed, 0 failed
+- node tests/backtest.test.mjs: 5256 passed, 0 failed
+- node scripts/price/build_reference.mjs: exit 0, 1.7 s and 1.8 s per case
+- node scripts/price/bench.mjs: solvePDE M = 200, N = 100 with a 41 x 31 display grid,
+  1.19 ms (target < 15 ms)
+- Run on the VM with ..\node.ps1 (Node 20.18.1, the Node bundled with VS Code).
+
+Deviations:
+- Strike on a node: the spec says "shift x_min down by the fractional part". The code
+  shifts x_min down by (ceil(j) - j) dx, j = (ln K - x_min)/dx, which is the amount that
+  makes j an integer (the complement of the fractional part).
+- The domain is built around the display grid's S range when one is given (default
+  0.6 K to 1.4 K), widened to contain S, as 5.1 describes.
+- Exercise boundary: node 0 is excluded from the scan (it is at the exercise value by
+  its Dirichlet condition), so a level with no interior exercise gives NaN.
+- Test "American put >= K - S on the whole grid": checked from the first time step on.
+  Level 0 is the cell-averaged payoff, which is just below K - S where the payoff is
+  convex (by construction of the smoothing); the constraint applies from step 1.
+
+Flags:
+- solvePDE keeps the full grid V ((N+1)(M+1) doubles), as the API in 5.1 asks. At
+  M = N = 8000 in build_reference.mjs that is 512 MB per run. It runs fine on the VM; an
+  option to keep only the last levels would be needed if that ever matters.

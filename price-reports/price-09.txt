@@ -1,0 +1,51 @@
+price-09: section 08 (Fourier and Heston)
+
+Done:
+- Section 08 Explore (assets/js/price.js):
+  - Heston controls v0, kappa, theta, xi, rho and log2 N (COS terms, 16 to 512, default
+    128), each with a one-line definition; the Feller indicator (2 kappa theta against xi^2,
+    satisfied or violated); S, r and T from the bar.
+  - Implied volatility surface on (K, T), K from 0.7 S to 1.3 S (25 points), T from 1 month
+    to 2 years (20 points): COS, then impliedVol on the out-of-the-money option (puts below
+    the forward, calls above); chip "Black-Scholes at sigma_eff" for the flat contrast.
+    Tier 1.
+  - Price surface on (S, tau) under Heston (cosGrid over spots, phi once per maturity), chip
+    "Heston - BS(sigma_eff)" (diverging). Tier 1.
+  - COS convergence (|error| against N terms, log-log: Black-Scholes against the closed form,
+    Heston against COS 1024) next to the Monte Carlo standard error sd/sqrt(N) of the same
+    option. Tier 1.
+  - The trap: price against T (0.1 to 10 years) for the original and corrected
+    characteristic functions at the current parameters, with the largest gap in % of the
+    price; chip "trap case" loads the preset of _gen/price/heston-reference.json (and the
+    Reference case: S = K = 100, r = 4%); chip "Heston defaults".
+  - "Check with Monte Carlo": mcHeston (QE, 200,000 paths, 100 steps per year) in the worker,
+    COS against MC +- 1.96 se, inside or outside the band.
+- The page loads heston-reference.json with the American file at start.
+
+Checks:
+- node tests/price.test.mjs: 272 passed, 0 failed; tests/bs.test.mjs 42241 passed;
+  tests/backtest.test.mjs 5256 passed.
+- Headless Chrome on /price/, no console error:
+  - skew and smile (T = 0.5, implied vols at K = 80 / 100 / 120): rho -0.7: 25.39 / 19.02 /
+    14.47; rho 0: 21.65 / 18.86 / 20.35; rho 0.5: 17.46 / 18.51 / 23.01 (rho tilts the
+    surface); at rho 0, xi 0.05: 20.03 / 19.99 / 20.00 and xi 1.5: 24.03 / 14.93 / 20.61
+    (xi curves it);
+  - trap chart on the preset: the original form jumps, largest gap 110.75% of the price;
+  - Monte Carlo check at the defaults (Reference case): COS 4.3436, MC 4.3331 +- 0.0225
+    (z = -0.91, inside the band), 0.7 s in the worker.
+
+Deviations:
+- The trap chart is computed on release (tier 2), not on every input: it prices 100
+  maturities with both forms.
+- The Monte Carlo panel of the convergence pair draws the standard error sd/sqrt(N), with sd
+  of the payoff from 20,000 Black-Scholes draws at sigma_eff(T), rather than Heston paths
+  (those would not fit the tier 1 budget); the actual Heston Monte Carlo is the check button.
+- The American put is priced as its European twin in this section (the status line says
+  so).
+
+Flags:
+- COS accuracy with 128 terms (and the wider interval with c4, see price-04): the implied
+  volatility surface is within 0.11 vol point of COS 2048 at the defaults, but on the trap
+  preset the short, far out-of-the-money cells are off by up to 6.5 vol points (13 cells NaN)
+  at N = 128, 2.1 at 256, 0.001 at 512. The N slider shows it; it fits "the parameters
+  where COS needs many terms" of the "Where it breaks" placeholder.

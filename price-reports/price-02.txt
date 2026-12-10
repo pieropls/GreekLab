@@ -1,0 +1,37 @@
+price-02: tree engine (CRR, extended CRR Greeks, Leisen-Reimer, American put), LR cross-check
+
+Done:
+- assets/js/price-tree.js: tree(p, opts) as in price-spec.md 5.2. CRR with q validity flag
+  (price still computed when q is outside (0, 1)), extended CRR (default for CRR: N + 2
+  steps from t = -2 dt, price, delta, gamma, theta from steps 2 and 4), Leisen-Reimer
+  (Peizer-Pratt method 2, odd N, nUsed; Greeks from steps 1 and 2 of the plain tree),
+  American put at every node, exercise boundary per step from t = 0 (highest exercised node,
+  NaN if none), nodes for display (keepNodes: S, V and exercised flags per level from
+  t = 0), surface resampled on the cone (nearest step, linear in ln S, NaN outside),
+  filled during the backward induction (O(N) memory). treeConvergence(p, {Ns, methods})
+  with crr, crr-avg and lr. Also exported: treeParams.
+- Trees test group in tests/price.test.mjs.
+- scripts/price/build_reference.mjs: LR N = 10001 cross-check, exit 1 above 2e-4. The JSON
+  now carries both values: reference PDE 3.57181398 / LR 3.57182265 (diff 8.7e-6),
+  high rate PDE 3.07010313 / LR 3.07009542 (diff 7.7e-6).
+
+Checks:
+- node tests/price.test.mjs: 67 passed, 0 failed (PDE and Trees groups all ok)
+- node tests/bs.test.mjs: 42227 passed, 0 failed
+- node tests/backtest.test.mjs: 5256 passed, 0 failed
+- node scripts/price/build_reference.mjs: exit 0 (6.6 s in all)
+- node scripts/price/bench.mjs: tree CRR N = 1000 3.73 ms (target < 20 ms); tree with
+  nodes N = 200 resampled to 41 x 31 2.02 ms (target < 20 ms); solvePDE 1.29 ms (< 15 ms)
+
+Deviations:
+- The American call takes the same rule as the put (V = max(continuation, S - K)); it never
+  binds, so the tree returns the European value (tested to 1e-12).
+- A terminal node exactly at K is not marked as exercised (payoff 0 up to rounding).
+- Plain tree with a single step (N = 1, extended off): delta from step 1, gamma and theta NaN
+  (they need two steps).
+- An extra test checks the tree's exercise boundary: non-decreasing in t up to one node
+  (consecutive levels interleave, so the highest exercised node can step back by a factor d)
+  and below K.
+
+Flags:
+- none

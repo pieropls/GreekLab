@@ -7,31 +7,159 @@
 <meta name="description" content="One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
 </head>
 <body>
-<main class="container">
-  <div class="page-head">
-    <div class="num">03</div>
-    <h1>Price</h1>
-    <p>One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier.</p>
-    <span class="tag">in progress</span>
-  </div>
-  <p class="muted small">Planned chapters</p>
-  <ol class="chapters">
-    <li><span class="n">01</span><span>Black-Scholes from the PDE</span></li>
-    <li><span class="n">02</span><span>Risk-neutral pricing</span></li>
-    <li><span class="n">03</span><span>Binomial trees and convergence</span></li>
-    <li><span class="n">04</span><span>Finite differences (explicit, implicit, Crank-Nicolson, stability)</span></li>
-    <li><span class="n">05</span><span>Monte Carlo (convergence, antithetic and control variates)</span></li>
-    <li><span class="n">06</span><span>Greeks by simulation (finite differences, pathwise, likelihood ratio)</span></li>
-    <li><span class="n">07</span><span>Fourier pricing and the Heston model</span></li>
-    <li><span class="n">08</span><span>Exotics: digitals, barriers, Asians</span></li>
-  </ol>
-</main>
-<script type="module">
-  import { injectHeader } from '../assets/js/ui.js';
-  injectHeader();
-</script>
+<!-- Page 1 of Price (theory and vanillas). Interactive parts come from assets/js/price.js
+     (engines: price-pde.js, price-tree.js, price-mc.js, price-fourier.js; 3D surfaces:
+     surface3d.js; heavy jobs: price-worker.js; references: _gen/price/). Elements with
+     data-mount are filled by price.js. Each div.todo marks content Romain writes. -->
+<div class="container doc">
+  <nav class="toc" aria-label="On this page"></nav>
+  <main class="doc-main price">
+    <header class="strat-head">
+      <h1>Price</h1>
+      <div class="todo" data-todo="price-lede">Romain: the lede of the page, one sentence.</div>
+    </header>
+    <div class="price-bar" data-mount="bar"></div>
+
+<section id="overview">
+<h2><span class="n">01</span>Overview</h2>
+<h3>Two routes to a price</h3>
+<div class="todo" data-todo="overview-routes">Romain: the two routes to a price (solve a PDE, or take an expectation) and Feynman-Kac, which says they agree.</div>
+<h3>The map of methods</h3>
+<div class="todo" data-todo="overview-map">Romain: the map of methods, which route each one takes and what it is good at.</div>
+<div data-mount="overview-figure"></div>
+</section>
+
+<section id="pde">
+<h2><span class="n">02</span>The Black-Scholes PDE</h2>
+<h3>The hedging argument</h3>
+<div class="todo" data-todo="pde-hedging">Romain: the hedging argument (a hedged option earns the risk-free rate) and theta paying for gamma, with the link to <a href="../basics/index.html#greeks">the Greeks in Basics</a>.</div>
+<details class="derivation"><summary>Derivation: the Black-Scholes PDE</summary><div class="todo" data-todo="pde-derivation">Romain: the derivation of the PDE from the self-financing hedged portfolio.</div></details>
+<h3>Terminal and boundary conditions</h3>
+<div class="todo" data-todo="pde-conditions">Romain: the payoff at expiry, and the boundary values at low and high spot for the call and the put.</div>
+<h3>The PDE in τ and in ln S</h3>
+<div class="todo" data-todo="pde-transform">Romain: the change of variables to time to expiry and log spot, and why it gives constant coefficients.</div>
+<details class="derivation"><summary>Derivation: the PDE in τ and x = ln S</summary><div class="todo" data-todo="pde-transform-derivation">Romain: the derivation of the transformed equation.</div></details>
+<h3>The American put</h3>
+<div class="todo" data-todo="pde-american">Romain: the American put as a free-boundary problem, the exercise boundary and the constraint V ≥ K − S.</div>
+<h3>Explore</h3>
+<div data-mount="pde-explore"></div>
+</section>
+
+<section id="finite-differences">
+<h2><span class="n">03</span>Finite differences</h2>
+<h3>The idea</h3>
+<div class="todo" data-todo="finite-differences-idea">Romain: the idea of finite differences in one or two sentences.</div>
+<h3>Derivation</h3>
+<details class="derivation"><summary>Derivation: the θ-scheme</summary><div class="todo" data-todo="finite-differences-derivation">Romain: the difference quotients, the θ-scheme and the tridiagonal system.</div></details>
+<details class="derivation"><summary>Derivation: stability of the explicit scheme</summary><div class="todo" data-todo="finite-differences-stability">Romain: the von Neumann condition and the positivity of the coefficients.</div></details>
+<h3>Algorithm</h3>
+<div class="todo" data-todo="finite-differences-algorithm">Romain: the algorithm step by step (grid, payoff, boundaries, time steps, Thomas, Rannacher, American constraint).</div>
+<h3>Explore</h3>
+<div data-mount="fd-explore"></div>
+<h3>Where it breaks</h3>
+<div class="todo" data-todo="finite-differences-where-it-breaks">Romain: what goes wrong in each of the three cases the chips below load.</div>
+<div data-mount="fd-breaks"></div>
+<h3>In practice</h3>
+<div class="todo" data-todo="finite-differences-in-practice">Romain: what desks use and how they choose the grid.</div>
+</section>
+
+<section id="risk-neutral">
+<h2><span class="n">04</span>Risk-neutral pricing</h2>
+<h3>Changing the measure</h3>
+<div class="todo" data-todo="risk-neutral-measure">Romain: the change from the real-world measure to the risk-neutral one (Girsanov), and why the drift μ disappears.</div>
+<details class="derivation"><summary>Derivation: the change of measure</summary><div class="todo" data-todo="risk-neutral-measure-derivation">Romain: the Girsanov step.</div></details>
+<h3>The pricing formula</h3>
+<div class="todo" data-todo="risk-neutral-formula">Romain: the price as a discounted expectation under ℚ; the call's derivation is on <a href="../vanillas/long-call.html">Long call</a>.</div>
+<h3>Feynman-Kac</h3>
+<div class="todo" data-todo="risk-neutral-feynman-kac">Romain: Feynman-Kac, the link between the expectation and the PDE of section 02.</div>
+<details class="derivation"><summary>Derivation: Feynman-Kac</summary><div class="todo" data-todo="risk-neutral-feynman-kac-derivation">Romain: the derivation.</div></details>
+<h3>Two numéraires</h3>
+<div class="todo" data-todo="risk-neutral-numeraires">Romain: the bank account and the stock as numéraires, N(d₂) and N(d₁) as two probabilities.</div>
+<h3>Optimal stopping</h3>
+<div class="todo" data-todo="risk-neutral-optimal-stopping">Romain: the American put as an optimal stopping problem.</div>
+<h3>Explore</h3>
+<div data-mount="rn-explore"></div>
+</section>
+
+<section id="trees">
+<h2><span class="n">05</span>Binomial trees</h2>
+<h3>The idea</h3>
+<div class="todo" data-todo="trees-idea">Romain: the idea of a binomial tree in one or two sentences.</div>
+<h3>Derivation</h3>
+<details class="derivation"><summary>Derivation: the CRR parameters</summary><div class="todo" data-todo="trees-derivation">Romain: u, d and q from matching the mean and variance; the limit to Black-Scholes.</div></details>
+<details class="derivation"><summary>Derivation: Leisen-Reimer</summary><div class="todo" data-todo="trees-lr-derivation">Romain: the Peizer-Pratt inversion and why the tree is centred on the strike.</div></details>
+<h3>Algorithm</h3>
+<div class="todo" data-todo="trees-algorithm">Romain: backward induction, the American constraint, the extended tree for the Greeks.</div>
+<h3>Explore</h3>
+<div data-mount="tree-explore"></div>
+<h3>Where it breaks</h3>
+<div class="todo" data-todo="trees-where-it-breaks">Romain: the zigzag of CRR and the probability q outside (0, 1).</div>
+<div data-mount="tree-breaks"></div>
+<h3>In practice</h3>
+<div class="todo" data-todo="trees-in-practice">Romain: when desks still use trees.</div>
+</section>
+
+<section id="monte-carlo">
+<h2><span class="n">06</span>Monte Carlo</h2>
+<h3>The idea</h3>
+<div class="todo" data-todo="monte-carlo-idea">Romain: the idea of Monte Carlo in one or two sentences.</div>
+<h3>Derivation</h3>
+<details class="derivation"><summary>Derivation: the estimator and its standard error</summary><div class="todo" data-todo="monte-carlo-derivation">Romain: the law of large numbers, the central limit theorem and the 1/√N rate.</div></details>
+<details class="derivation"><summary>Derivation: antithetic and control variates</summary><div class="todo" data-todo="monte-carlo-variance-derivation">Romain: why each one reduces the variance, and when it does not.</div></details>
+<details class="derivation"><summary>Derivation: Longstaff-Schwartz</summary><div class="todo" data-todo="monte-carlo-lsm-derivation">Romain: the regression of the continuation value and the exercise rule.</div></details>
+<h3>Algorithm</h3>
+<div class="todo" data-todo="monte-carlo-algorithm">Romain: the algorithm (draw, simulate, discount, average) and Longstaff-Schwartz step by step.</div>
+<h3>Explore</h3>
+<div data-mount="mc-explore"></div>
+<h3>Where it breaks</h3>
+<div class="todo" data-todo="monte-carlo-where-it-breaks">Romain: antithetic variates on the straddle and the deep out-of-the-money call.</div>
+<div data-mount="mc-breaks"></div>
+<h3>In practice</h3>
+<div class="todo" data-todo="monte-carlo-in-practice">Romain: what desks use Monte Carlo for.</div>
+</section>
+
+<section id="mc-greeks">
+<h2><span class="n">07</span>Greeks by simulation</h2>
+<h3>The idea</h3>
+<div class="todo" data-todo="mc-greeks-idea">Romain: the three ways to get a Greek from a simulation.</div>
+<h3>Derivation</h3>
+<details class="derivation"><summary>Derivation: pathwise and likelihood ratio</summary><div class="todo" data-todo="mc-greeks-derivation">Romain: differentiating the payoff or the density.</div></details>
+<h3>Algorithm</h3>
+<div class="todo" data-todo="mc-greeks-algorithm">Romain: bumping with common random numbers, the pathwise and likelihood-ratio estimators.</div>
+<h3>Explore</h3>
+<div data-mount="greeks-explore"></div>
+<h3>Where it breaks</h3>
+<div class="todo" data-todo="mc-greeks-where-it-breaks">Romain: the bias and variance trade-off in h, and the pathwise delta of a digital.</div>
+<h3>In practice</h3>
+<div class="todo" data-todo="mc-greeks-in-practice">Romain: which estimator desks use for which product.</div>
+</section>
+
+<section id="fourier">
+<h2><span class="n">08</span>Fourier and Heston</h2>
+<h3>The Heston model</h3>
+<div class="todo" data-todo="fourier-heston">Romain: the Heston model, its five parameters and the Feller condition.</div>
+<h3>The characteristic function</h3>
+<div class="todo" data-todo="fourier-characteristic-function">Romain: the characteristic function, and why Heston has one in closed form.</div>
+<details class="derivation"><summary>Derivation: the Heston formula with P₁ and P₂</summary><div class="todo" data-todo="fourier-p1p2-derivation">Romain: the Heston price as S P₁ − K e^{−rT} P₂, the analogue of N(d₁) and N(d₂).</div></details>
+<h3>COS</h3>
+<div class="todo" data-todo="fourier-cos">Romain: the COS method, the cosine expansion of the density and the truncation interval.</div>
+<details class="derivation"><summary>Derivation: the COS formula</summary><div class="todo" data-todo="fourier-cos-derivation">Romain: the derivation of the COS coefficients for the put.</div></details>
+<h3>Explore</h3>
+<div data-mount="fourier-explore"></div>
+<h3>Where it breaks</h3>
+<div class="todo" data-todo="fourier-where-it-breaks">Romain: the discontinuity of the original characteristic function, and the parameters where COS needs many terms.</div>
+<h3>In practice</h3>
+<div class="todo" data-todo="fourier-in-practice">Romain: Fourier pricing on desks, calibration.</div>
+</section>
+  </main>
+</div>
+<script type="module" src="../assets/js/price.js"></script>
 </body>
 </html>

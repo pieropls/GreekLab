@@ -243,12 +243,12 @@ Cost is O(N²): N up to 2000 must run in well under 100 ms in Node.
 - Heston, **original form** (`form: 'original'`; Heston 1993): g₂ = (κ − ρξ iu + d)/(κ − ρξ iu − d), with e^{+dT} and ln((1 − g₂ e^{dT})/(1 − g₂)) in C and D, principal branch of the logarithm. It is implemented on purpose, to show its discontinuity.
 
 **COS** (Fang and Oosterlee 2008), European put, call by put-call parity (more stable):
-- x = ln(S/K). Truncation interval [a, b] = [c₁ − L√c₂, c₁ + L√c₂] with L = 10 for BS and L = 12 for Heston (c₄ ignored).
-  - BS: c₁ = (r − ½σ²)T, c₂ = σ²T.
-  - Heston: c₁ and c₂ from the closed forms in Fang and Oosterlee (2008), cross-checked in the tests against numerical derivatives of ln φ at u = 0 (c₁ = −i ψ'(0), c₂ = −ψ''(0), ψ = ln φ).
+- x = ln(S/K). Truncation interval, **centered on x + c₁** (the mean of y = ln(S_T/K)): [a, b] = [x + c₁ − L√(c₂ + √c₄), x + c₁ + L√(c₂ + √c₄)] with L = 10 for BS and L = 12 for Heston. An interval centered on c₁ alone misses the density at short maturities away from the money (T = 7 days, K = 70: x = 0.36 while L√c₂ = 0.28), so the price would be wrong there. The width b − a does not depend on x, so u_k and φ(u_k) are the same for every strike and spot at one maturity.
+  - BS: c₁ = (r − ½σ²)T, c₂ = σ²T, c₄ = 0.
+  - Heston: write X_T = rT − I/2 + M with I = ∫₀ᵀ v dt and M = ∫₀ᵀ √v dW₁. Then c₁ = rT − E[I]/2 and c₂ = E[I] − ρξA + ¼ξ²B, with m(s) = θ + (v₀ − θ)e^{−κs}, h(s) = (1 − e^{−κ(T−s)})/κ, E[I] = θT + (v₀ − θ)(1 − e^{−κT})/κ, A = ∫₀ᵀ m h ds = [θ(T − (1 − e^{−κT})/κ) + (v₀ − θ)((1 − e^{−κT})/κ − T e^{−κT})]/κ, B = ∫₀ᵀ m h² ds = [θ(T − 2(1 − e^{−κT})/κ + (1 − e^{−2κT})/(2κ)) + (v₀ − θ)((1 − e^{−κT})/κ − 2T e^{−κT} + (e^{−κT} − e^{−2κT})/κ)]/κ². Cross-checked in the tests against numerical derivatives of ln φ at u = 0 (c₁ = −i ψ'(0), c₂ = −ψ''(0), ψ = ln φ). The c₂ of Table 11 of Fang and Oosterlee (2008), as transcribed in a first implementation, fails that check (off by 1% at κ = 2 and by 40% at κ = 0.5). c₄ = ψ''''(0) by a fourth central difference of ln φ (step 0.05): with c₄ ignored, L = 12 leaves a truncation error of about 3e−6 at the default Heston parameters and 3e−4 at v₀ = θ = 0.005, whatever N.
 - With u_k = kπ/(b − a):
   V = K e^{−rT} Σ'_{k=0}^{N−1} Re[ φ(u_k) e^{iu_k(x − a)} ] U_k, the prime meaning the k = 0 term is halved.
-- Put: U_k = (2/(b − a))(−χ_k(a, 0) + ψ_k(a, 0)), where
+- Put: the payoff K(1 − e^y) is positive for y < 0, so its coefficients integrate over [a, d] with d = min(b, 0): U_k = (2/(b − a))(−χ_k(a, d) + ψ_k(a, d)), and U_k = 0 for every k when a ≥ 0 (the put is worth nothing on the whole interval). Here
   χ_k(c, d) = [cos(u_k(d − a))e^d − cos(u_k(c − a))e^c + u_k sin(u_k(d − a))e^d − u_k sin(u_k(c − a))e^c] / (1 + u_k²),
   ψ_k(c, d) = [sin(u_k(d − a)) − sin(u_k(c − a))]/u_k for k ≥ 1, and d − c for k = 0.
 - Call = Put + S − K e^{−rT}.

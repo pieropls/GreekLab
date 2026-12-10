@@ -828,3 +828,71 @@ table.smap td.none { background: transparent; }
   .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Price ------------------------------------------------------------------------------------
+   Page 1 of the Price section (price/index.html, assets/js/price.js, surface3d.js): the model
+   bar, Romain's content placeholders, the 3D surfaces, 2D charts, status lines and tables. */
+
+.surface3d { user-select: none; }
+.surface3d svg { cursor: grab; touch-action: none; }
+.surface3d svg:active { cursor: grabbing; }
+.surface3d .s3-ticklabel { font-size: 11px; font-family: var(--mono); }
+.surface3d .s3-title { font-size: 13px; font-family: var(--mono); }
+.surface3d .s3-empty { font-size: 13px; fill: var(--muted); font-family: var(--mono); }
+.surface3d .s3-dot { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
+.surface3d .s3-quads path { shape-rendering: geometricPrecision; }
+
+/* The model bar: sticky under the site header, as the Trade bar. */
+.price-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; }
+.price-bar .bar-sliders { margin-top: 10px; display: block; }
+.price section:first-of-type h2 { margin-top: 48px; }
+
+/* Romain's content goes where a placeholder stands: clearly visible, so nothing ships unfinished. */
+.todo { border: 1px dashed var(--accent); color: var(--muted); font-size: 13px; padding: 8px 12px; margin: 0 0 1em; border-radius: 2px; }
+.strat-head .todo { margin: 0; }
+details.derivation .todo { margin: 0; }
+
+/* Section controls, status and readout lines. */
+.section-ctl { margin: 0 0 16px; }
+.chip-group { display: inline-flex; align-items: center; gap: 6px; margin-left: 18px; }
+.pstatus { margin: 0 0 12px; color: var(--ink); }
+.pstatus .lab, .preadout .lab, .gl .lab { color: var(--muted); }
+.pstatus .bad { color: var(--neg); }
+.pstatus .good { color: var(--pos); }
+.preadout { margin: 4px 0 28px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.preadout .gl { white-space: nowrap; }
+.busy { color: var(--muted); }
+
+/* Two 490px panels side by side (price and error surfaces), or one full-width panel. */
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.panel { min-width: 0; }
+.panel-title { color: var(--muted); margin: 0 0 4px; }
+.chart-title { font-size: 14px; font-weight: 700; margin: 28px 0 4px; }
+.chart-sub { margin: 0 0 8px; }
+.pchart { margin: 0 0 12px; }
+.pchart .plot { position: relative; }
+.pchart-note { position: absolute; left: 64px; top: 48px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.pchart .guide-label { font-size: 11px; fill: var(--muted); font-family: var(--mono); }
+.pchart .crosshair { stroke: #C9C9C4; stroke-width: 1; shape-rendering: crispEdges; pointer-events: none; }
+
+/* 01 Overview: the map of methods. */
+.map-methods { display: block; margin: 8px 0 0; font-family: var(--mono); font-size: 13px; }
+.map-methods rect { fill: var(--bg); stroke: var(--ink); stroke-width: 1; }
+.map-methods rect.head { stroke-width: 1.5; }
+.map-methods a:hover rect { stroke: var(--accent); }
+.map-methods a:hover text { fill: var(--accent); }
+.map-methods text { fill: var(--ink); }
+.map-methods .col { fill: var(--muted); font-size: 12px; }
+.map-methods line { stroke: var(--ink); stroke-width: 1; }
+.map-methods line.fk { stroke-dasharray: 4 4; }
+.map-methods .fk-label { fill: var(--muted); font-size: 12px; }
+
+/* 05 Binomial trees: the tree with four steps. */
+.small-tree svg { display: block; font-family: var(--mono); font-size: 11px; }
+.small-tree line { stroke: var(--line); stroke-width: 1; }
+.small-tree rect { fill: var(--bg); stroke: var(--ink); stroke-width: 1; }
+.small-tree .node.ex rect { stroke: var(--neg); stroke-width: 1.5; }
+.small-tree text { fill: var(--ink); }
+.small-tree text.v { fill: var(--muted); }
+.small-tree text.t { fill: var(--muted); }
+.small-tree p { margin: 4px 0 16px; }
