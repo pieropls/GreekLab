@@ -207,7 +207,8 @@ function openStep(n, scroll = true) {
   renderStep();
   syncStrip();
   writeURL();
-  if (scroll) q1('[data-mount="strip"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // To the step itself: the strip is sticky, so scrolling to it from far down would not move.
+  if (scroll) mount.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 let stepJob = 0;
 function renderStep() {
@@ -784,7 +785,7 @@ function resultsMount(mount) {
   R.logBody = el('div');
   R.method = el('div');
   const ends = el('div', 'g-ends');
-  const change = chip('Change a step', false, () => q1('[data-mount="strip"]').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const change = chip('Change a step', false, () => scrollTo({ top: 0, behavior: 'smooth' }));
   change.title = 'Back to the summary strip: each of its chips reopens its step, and the result updates with every change';
   ends.append(change);
   mount.append(R.head, R.sentence, R.refused, R.kpis, h('Value'), ctl, fig, h('What one trade looks like'), R.pnl, h('Year by year'), R.years,
