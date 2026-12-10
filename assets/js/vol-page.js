@@ -1322,7 +1322,9 @@ function drawMap(box, Z, lo, hi) {
   const yt = T_TICKS.map(([v, l]) => { const y = m.top + (1 - tPos(v)) * ih; return `<g class="tick" transform="translate(${m.left},${y})"><line x2="-4" stroke="#E4E4E0"/><text x="-8" dy="0.32em" text-anchor="end">${l}</text></g>`; }).join('');
   box.innerHTML = `<div class="plot"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The implied-volatility surface as a map with contour lines">${cells}
     <defs><clipPath id="mapclip"><rect x="${X(0)}" y="${Y(ny - 1)}" width="${X(nx - 1) - X(0)}" height="${Y(0) - Y(ny - 1)}"/></clipPath></defs>
-    <g fill="none" stroke="rgba(17,17,17,0.55)" stroke-width="1" clip-path="url(#mapclip)">${contours.map((c) => `<path d="${path(c)}"/>`).join('')}</g><g>${labels}</g>
+    ${S.ui.grid ? `<g stroke="rgba(250,250,248,0.18)" stroke-width="0.5">${d3.range(nx).map((i) => `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(0)}" y2="${Y(ny - 1)}"/>`).join('')}${d3.range(ny).map((j) => `<line x1="${X(0)}" x2="${X(nx - 1)}" y1="${Y(j)}" y2="${Y(j)}"/>`).join('')}</g>` : ''}
+    <g fill="none" stroke="rgba(17,17,17,0.55)" stroke-width="1" clip-path="url(#mapclip)">${contours.map((c) => `<path d="${path(c)}"/>`).join('')}</g>
+    ${S.ui.quotes ? `<g fill="rgba(17,17,17,0.8)">${quotePoints().map((q) => `<circle cx="${(m.left + q.fx * iw).toFixed(1)}" cy="${(m.top + (1 - q.fy) * ih).toFixed(1)}" r="1.3"/>`).join('')}</g>` : ''}<g>${labels}</g>
     <g class="axis">${xt}${yt}</g></svg><div class="tip"></div>
     <div class="axis-title" style="left:${m.left - 40}px;top:${m.top - 17}px;transform:translateY(-100%)">maturity (square-root scale)</div>
     <div class="axis-title" style="right:${m.right}px;top:${m.top + ih + 33}px">moneyness, % of forward</div></div>`;
