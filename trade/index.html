@@ -79,6 +79,7 @@
 <h3>Sources</h3>
 <ul data-live="sources"></ul>
 <h3>Method</h3>
+<p>Each expiry's forward and discount factor are read from put–call parity, the method of <a href="../volatility/box-spreads.html">Recovering many objects from box spreads</a>.</p>
 <ul>
 <li><em>Forward and discount</em>, per expiry, from put-call parity $C - P = D\,(F - K)$, fitted on the strikes near the money.</li>
 <li><em>Implied vols</em> from the mid of the out-of-the-money options (puts below the forward, calls above), with Black's formula on the forward.</li>

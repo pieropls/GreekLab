@@ -6,6 +6,7 @@
 import { kde, kdeCdf, scott, moments, ecdf, pObs, pKde, esEmp, esKde, weightsOf } from '../assets/js/kde.js';
 import { normPdf } from '../assets/js/bs.js';
 import { mulberry32, polar } from '../assets/js/mc.js';
+import { example, EXAMPLE, syntheticQuotes, midpointFit, parityBounds } from '../assets/js/box.js';
 
 let passed = 0;
 const failures = [];
@@ -132,6 +133,59 @@ section('point masses: the bull call spread of the note puts at least 49.6% of t
     check(`bandwidth ${mult} x Scott: outside mass ${(100 * outside).toFixed(2)}% >= 49.6%`, outside >= (38 + 96) / (2 * 135) - 1e-12);
   }
   near('(38 + 96) / (2 x 135) = 49.6%', (38 + 96) / 270, 0.496, 5e-4);
+});
+
+section('box note: the worked 3-strike example reproduces every printed value', () => {
+  const e = example();
+  // To the printed precision: within half a unit of the last printed digit.
+  const printed = (name, got, text) => {
+    const dp = (text.split('.')[1] || '').length;
+    near(name, got, +text, 0.5 * 10 ** -dp + 1e-12);
+  };
+  printed('D', e.D, '0.99');
+  printed('F', e.F, '6045.4545');
+  printed('B bid', e.bid, '989.60');
+  printed('B ask', e.ask, '990.40');
+  check('two adjacent 500-point boxes', e.adjacent.length === 2);
+  for (const b of e.adjacent) {
+    printed(`adjacent ${b.L}/${b.H} bid`, b.bid, '494.60');
+    printed(`adjacent ${b.L}/${b.H} ask`, b.ask, '495.40');
+  }
+  printed('box-implied zero rate at mid (%)', 100 * e.rates.mid, '4.0201');
+  printed('gross borrowing rate (%)', 100 * e.rates.borrow, '4.1818');
+  printed('gross lending yield (%)', 100 * e.rates.lend, '3.8586');
+  printed('borrower with $6 and $2 fees (%)', 100 * e.rates.borrowFees, '4.2140');
+  printed('net index carry (%)', 100 * e.rates.carry, '3.0189');
+  printed('fee-free limit', e.limits.free, '990.0498');
+  printed('maximum debit', e.limits.buy, '989.9700');
+  printed('minimum credit', e.limits.sell, '990.1296');
+  printed('dividend claim', e.dividendClaim, '15.00');
+  printed('q_eq (%)', 100 * e.qEq, '1.0013');
+  printed('basket funding (%)', 100 * e.funding, '4.5189');
+  printed('over the box midpoint (bp)', 1e4 * e.fundingOverBox, '49.87');
+  printed('D lower bound', e.D_range[0], '0.9896');
+  printed('D upper bound', e.D_range[1], '0.9904');
+  printed('F lower bound', e.F_range[0], '6045.2525');
+  printed('F upper bound', e.F_range[1], '6045.6566');
+  printed('carry lower bound (%)', 100 * e.carryRange[0], '3.0055');
+  printed('carry upper bound (%)', 100 * e.carryRange[1], '3.0322');
+  check('narrowest-rate box 5,500/6,500', e.best.L === 5500 && e.best.H === 6500, JSON.stringify(e.best));
+  printed('prepaid forward D F', e.intercept, '5985');
+  // The midpoint fit through the three strikes: D and F exact, every residual zero.
+  near('midpoint fit D', e.fit.D, 0.99, 1e-12);
+  near('midpoint fit F', e.fit.F, e.F, 1e-9);
+  check('all midpoint residuals vanish', e.fit.residuals.every((r) => Math.abs(r) < 1e-9));
+  // parity_bounds on a chain with a missing side and on incompatible quotes.
+  const K = EXAMPLE.K;
+  const q = syntheticQuotes(EXAMPLE.prices, [[1, 1, 1, 1], [1, 0, 0, 1], [1, 1, 1, 1]]);
+  const pb = parityBounds(K, q);
+  check('a missing side widens the bounds', pb.h[0] <= 1 / e.D_range[1] + 1e-12 && pb.h[1] >= 1 / e.D_range[0] - 1e-12);
+  let threw = '';
+  try { parityBounds(K, [{ lo: 600, hi: 601 }, { lo: 590, hi: 591 }, { lo: 700, hi: 701 }]); } catch (err) { threw = err.message; }
+  check('incompatible quotes are refused', /incompatible/.test(threw), threw);
+  let nf = '';
+  try { midpointFit([1, 2], [{ lo: 1, hi: 1 }, { lo: 2, hi: 2 }]); } catch (err) { nf = err.message; }
+  check('a rising line has no positive discount', /nonpositive/.test(nf), nf);
 });
 
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);

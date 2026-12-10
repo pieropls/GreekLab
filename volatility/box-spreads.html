@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recovering many objects from box spreads · GreekLab</title>
+<meta name="description" content="Put-call parity on index options: the discount factor, the forward, box financing rates and net carry, from the chain's quotes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<link rel="stylesheet" href="../assets/css/notes.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Isabella Lai's note, converted from index_option_boxes.tex (text, equations, tables, code
+     and captions as she wrote them). Figures 1 to 4 are drawn by assets/js/notes.js from
+     the worked example (assets/js/box.js); the others are her images. The section "On
+     GreekLab's data" is GreekLab's. -->
+<div class="container doc">
+  <nav class="toc" aria-label="On this page"></nav>
+  <main class="doc-main note">
+    <header class="strat-head" id="discounting-funding-and-net-carry-from-index-option-boxes">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">Volatility</a> / <a href="box-spreads.html" aria-current="page">Box spreads</a></nav>
+      <h1>Recovering many objects from box spreads</h1>
+    </header>
+<p class="lead">The discount factor and the index forward are usually inputs to an option-pricing model. Put–call parity lets us infer both from observed European call and put prices by separating a fixed future payment from exposure to the index. A box spread isolates that payment; dividing the box's value by the payment gives us the discount factor for exercise cash settlement. Once the discount factor is known, either call–put pair identifies the forward. Comparing that forward with the simultaneous cash index gives us net carry.</p>
+
+<section id="build-the-fixed-payment">
+<h2><span class="n">01</span>Build the fixed payment</h2>
+<p>Buying a call and selling a put at the same strike produces the index fixing minus the strike at settlement. This is the payoff of a forward contract. At two different strikes, these positions have the same index exposure. Buying the lower-strike position and selling the higher-strike position cancels that exposure, leaving a fixed payment equal to the strike difference. This four-option portfolio is a box spread.</p>
+<p>Choose two strikes \(K_L&lt;K_H\) on the same European, cash-settled index option. Match the index fixing, cash-payment date and multiplier across all four legs. Let \(X\) be the official fixing and \(W=K_H-K_L\) the strike width, in points.</p>
+<div class="table-wrap">
+<table class="r4">
+<colgroup><col style="width: 23.08%"><col style="width: 23.08%"><col style="width: 23.08%"><col style="width: 30.76%"></colgroup>
+<thead><tr><th>Position</th><th>At \(K_L\)</th><th>At \(K_H\)</th><th>Terminal cash per box</th></tr></thead>
+<tbody>
+<tr><td>Lend by buying the box</td><td>Buy call, sell put</td><td>Sell call, buy put</td><td>\(+MW\)</td></tr>
+<tr><td>Borrow by selling the box</td><td>Sell call, buy put</td><td>Buy call, sell put</td><td>\(-MW\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Here \(M\) is dollars per index point. The same long box can be entered as a bull call spread plus a bear put spread. For either construction, the decisive cancellation is</p>
+<div class="eq">\[
+(X-K)^+-(K-X)^+=X-K,\qquad (X-K_L)-(X-K_H)=W.
+\]</div>
+<p><em>Four-leg replication.</em> Consider any finite portfolio of vanilla calls and puts with distinct positive strikes on the same fixing and cash date. Let \(c_j,p_j\) be signed positions in equal multiplier units. At \(K_j\) the slope of the terminal payoff jumps by \(c_j+p_j\). A payoff constant for every \(X\ge0\) requires every jump to vanish. Its slope above the last strike is \(\sum_j c_j\), which must also vanish. Conversely, \(p_j=-c_j\) and \(\sum_j c_j=0\) reduce the whole payoff to \(-\sum_j c_jK_j\). With two strikes, the desired face amount therefore fixes all four quantities.</p>
+<div class="table-wrap">
+<table>
+<colgroup><col style="width: 33.33%"><col style="width: 33.33%"><col style="width: 33.34%"></colgroup>
+<thead><tr><th>Full-size price index</th><th>AM series and fixing</th><th>PM series and fixing</th></tr></thead>
+<tbody>
+<tr><td>S&amp;P 500</td><td>SPX standard and designated SPXO weeklies, SET</td><td>SPXW, closing settlement</td></tr>
+<tr><td>Nasdaq-100</td><td>NDX, XQO</td><td>NDXP, XQC</td></tr>
+<tr><td>Russell 2000</td><td>RUT, RLS</td><td>RUTW, closing settlement</td></tr>
+</tbody>
+</table>
+</div>
+<p>Combining a lower-strike AM synthetic with a higher-strike PM synthetic pays \(W+X_{\rm AM}-X_{\rm PM}\).</p>
+</section>
+
+<section id="extract-the-discount-factor-and-forward">
+<h2><span class="n">02</span>Extract the discount factor and forward</h2>
+<p>At each strike, form \(Y_K=C_K-P_K\) from the observed call and put prices. Let \(t\) be valuation time, \(v\) premium settlement, \(s\) the fixing and \(u\) exercise cash settlement. The synthetic costs \(Y_K\) at \(v\) and pays \(X-K\) at \(u\). Under a common positive linear pricing rule, let \(p(t,d)\) be the price at \(t\) of one dollar paid at \(d\). Let \(V_t(X_s;u)\) price the index fixing paid at \(u\). Valuing the two sides on the same date gives us</p>
+<div class="eq">\[
+p(t,v)Y_K=V_t(X_s;u)-Kp(t,u).
+\]</div>
+<p>Consequently \(Y_K=D(F-K)\), where \(D=p(t,u)/p(t,v)\) and \(F=V_t(X_s;u)/p(t,u)\). The first quantity discounts exercise cash into premium-date units. The second is the strike at which entering the cash-settled forward costs zero. The argument allows stochastic rates and dividends.</p>
+<p>Subtract the synthetic prices at two strikes to get the slope. Then use either strike to get the zero crossing:</p>
+<div class="eq">\[
+\boxed{D=\frac{(C_L-P_L)-(C_H-P_H)}{K_H-K_L}=\frac{Y_L-Y_H}{W}},\qquad
+\boxed{F=K+\frac{Y_K}{D}}.
+\]</div>
+<p>Two distinct strikes uniquely determine a positive \((D,F)\) when their line has negative slope and positive intercept. More strikes admit an exact common pair precisely when they lie on that same line.</p>
+<p><em>Recover the forward directly from the four premiums.</em> For simultaneous marks, the combination \(B=C_L-P_L-C_H+P_H=Y_L-Y_H\) gives us the constructed long-box value. Substituting \(D=B/W\) into the forward formula gives us</p>
+<div class="eq">\[
+F=K_L+\frac{W Y_L}{B}
+  =\frac{K_HY_L-K_LY_H}{Y_L-Y_H}.
+\]</div>
+<p>When \(Y_L\ge0\ge Y_H\), the zero crossing lies between the strikes. Strikes on the same side still identify \(F\), but require extrapolation.</p>
+<p>For the two annual rates, let \(\tau_c\) measure premium settlement to exercise payment and \(\tau_s\) measure observation to fixing, in years. With a simultaneous cash index \(S\) and positive tenors,</p>
+<div class="eq">\[
+\boxed{r_{\rm box}=\frac{\log(W/B)}{\tau_c}},
+\qquad
+\boxed{b=\frac{1}{\tau_s}\log\!\left(\frac{K_L+W Y_L/B}{S}\right)}.
+\]</div>
+<p><em>Settlement.</em> Premium and exercise cash both normally settle on the next business day after their respective events. A Thursday trade in Friday PM options usually moves cash Friday and Monday, giving three financing days.</p>
+</section>
+
+<section id="read-the-same-chain-as-a-lender-a-borrower-and-an-equity-trader">
+<h2><span class="n">03</span>Another way to see the option chain</h2>
+<p>Consider illustrative SPX call and put quotes with spot at 6,000 and a $100 multiplier. Prices are in index points, with sufficient size for one contract per leg. Both financing and carry use a quarter-year tenor.</p>
+<div class="table-wrap">
+<table class="r1 r2 r3 r4">
+<colgroup><col style="width: 25%"><col style="width: 25%"><col style="width: 25%"><col style="width: 25%"></colgroup>
+<thead><tr><th>Strike</th><th>Call bid / ask</th><th>Put bid / ask</th><th>Derived call minus put, bid / ask</th></tr></thead>
+<tbody>
+<tr><td>5,500</td><td>558.90 / 559.10</td><td>18.90 / 19.10</td><td>539.80 / 540.20</td></tr>
+<tr><td>6,000</td><td>144.90 / 145.10</td><td>99.90 / 100.10</td><td>44.80 / 45.20</td></tr>
+<tr><td>6,500</td><td>24.90 / 25.10</td><td>474.90 / 475.10</td><td>−450.20 / −449.80</td></tr>
+</tbody>
+</table>
+</div>
+<p>The derived synthetic bid and ask are \(\ell_K=C_K^{bid}-P_K^{ask}\) and \(u_K=C_K^{ask}-P_K^{bid}\). Combining the four vanilla sides gives us the box sale proceeds and purchase cost:</p>
+<div class="eq">\[
+\begin{aligned}
+B^{bid}&amp;=C_L^{bid}-P_L^{ask}-C_H^{ask}+P_H^{bid}=\ell_L-u_H,\\
+B^{ask}&amp;=C_L^{ask}-P_L^{bid}-C_H^{bid}+P_H^{ask}=u_L-\ell_H.
+\end{aligned}
+\]</div>
+<p>For the 5,500/6,500 pair, these sums give \(B^{bid}=989.60\) and \(B^{ask}=990.40\) points. The vanilla midpoints give \(B=559-19-25+475=990\) against a fixed payoff of \(W=6500-5500=1000\) points, so \(D=0.99\). The 6,000-strike call and put have midpoints of 145 and 100. Their difference gives us \(F=6000+(145-100)/0.99=6045.4545\).</p>
+<figure class="nfig" data-fig="synthetic-parity" aria-label="SPX synthetic bid, ask and midpoints by strike, against the parity line with intercept 5,985 and zero crossing 6,045.45.">
+<figcaption>SPX synthetic bid, ask and midpoints by strike, against the parity line with intercept 5,985 and zero crossing 6,045.45.</figcaption>
+</figure>
+<p><em>Combine the same vanilla legs.</em> At the displayed vanilla bid and ask prices, compare these constructions of one 1,000-point long box.</p>
+<div class="table-wrap">
+<table class="r2">
+<colgroup><col style="width: 30%"><col style="width: 40%"><col style="width: 30%"></colgroup>
+<thead><tr><th>Construction</th><th>Cost to buy, in points</th><th>What determines the price</th></tr></thead>
+<tbody>
+<tr><td>Two call–put synthetics</td><td>\(540.20-(-450.20)=990.40\)</td><td>Buy the 5,500 synthetic at its ask and sell the 6,500 synthetic at its bid.</td></tr>
+<tr><td>Two verticals</td><td>\((559.10-24.90)+(475.10-18.90)=990.40\)</td><td>Buy the lower-strike call and higher-strike put. Sell the other call and put.</td></tr>
+<tr><td>Two adjacent 500-point boxes</td><td>\(495.40+495.40=990.80\)</td><td>Buying both crosses the 6,000 synthetic twice.</td></tr>
+</tbody>
+</table>
+</div>
+<figure class="nfig" data-fig="box-quotes" aria-label="Vanilla bid and ask prices give values of 494.60–495.40 points for each adjacent box and 989.60–990.40 for the outer box.">
+<figcaption>Vanilla bid and ask prices give values of 494.60–495.40 points for each adjacent box and 989.60–990.40 for the outer box.</figcaption>
+</figure>
+<p>Together the adjacent boxes cost $40 more than the four outer legs because the middle-strike spread costs 0.40 points to cross.</p>
+<div class="table-wrap">
+<table class="r3">
+<colgroup><col style="width: 30%"><col style="width: 30%"><col style="width: 40%"></colgroup>
+<thead><tr><th>What the trader measures</th><th>Calculation</th><th>Annual rate</th></tr></thead>
+<tbody>
+<tr><td>Box-implied zero rate at mid</td><td>\(-\log(0.99)/0.25\)</td><td><em>4.0201%</em></td></tr>
+<tr><td>Gross borrowing rate from the vanilla legs</td><td>\(\log(100000/98960)/0.25\)</td><td><em>4.1818%</em></td></tr>
+<tr><td>Gross lending yield from the vanilla legs</td><td>\(\log(100000/99040)/0.25\)</td><td><em>3.8586%</em></td></tr>
+<tr><td>Borrower with $6 entry and $2 terminal fees</td><td>\(\log(100002/98954)/0.25\)</td><td><em>4.2140%</em></td></tr>
+<tr><td>Net index carry from spot to fixing</td><td>\(\log(6045.4545/6000)/0.25\)</td><td><em>3.0189%</em></td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Cash-market replication.</em> The fixed payoff identifies the option market's term discount factor. The implied rate equals the cash-market risk-free rate when borrowing and lending use identical dated terms and both replication trades are available. Different borrowing and lending terms give two replication bounds. Let \(D_B\) be the cash obtainable at \(v\) per dollar owed at \(u\), and \(D_L\) the cash required at \(v\) per dollar received at \(u\). Buying the box and borrowing against its face brings in \(WD_B-B^{ask}\) at entry. Selling it and investing enough to repay brings in \(B^{bid}-WD_L\). Both terminal positions net to zero. For executable trades with available collateral and all costs included, neither trade earns a positive opening surplus exactly when</p>
+<div class="eq">\[
+B^{ask}\ge WD_B,\qquad B^{bid}\le WD_L.
+\]</div>
+<p><em>Compare the four-leg premiums with a target rate.</em> For one box, let \(c_v\) and \(c_u\) be dollar fees at premium and exercise settlement. Assume full use of the proceeds and no intermediate cash flows. Let \(r_*\) be the minimum yield for lending or the maximum borrowing cost, continuously compounded. The thresholds apply to the combined vanilla premiums, in points.</p>
+<div class="eq">\[
+B_{\max}^{\rm buy}=\frac{(MW-c_u)e^{-r_*\tau_c}-c_v}{M},
+\qquad
+B_{\min}^{\rm sell}=\frac{(MW+c_u)e^{-r_*\tau_c}+c_v}{M}.
+\]</div>
+<p>At 4.00% for the quarter, the fee-free limit is 990.0498 points for either side. With the example's $6 and $2 fees, the maximum debit is about 989.9700 and the minimum credit about 990.1296. The 990.40 purchase cost and 989.60 sale proceeds derived from the vanilla quotes both miss the target.</p>
+<figure class="nfig" data-fig="execution-limits" aria-label="Thresholds for the combined vanilla premiums. At 4.00 percent the maximum debit is 989.9700 and the minimum credit is 990.1296.">
+<figcaption>Thresholds for the combined vanilla premiums. At 4.00 percent the maximum debit is 989.9700 and the minimum credit is 990.1296.</figcaption>
+</figure>
+</section>
+
+<section id="what-net-carry-says-about-basket-funding-and-dividends">
+<h2><span class="n">04</span>What net carry shows us about basket funding and dividends</h2>
+<p>To interpret \(b\) as financing less dividends, align spot value date, forward fixing and payment conventions. In particular, \(DF\) is valued at the premium date for a fixing paid at \(u\). Translating that claim to payment at \(s\) can require a stochastic settlement-lag adjustment.</p>
+<p><em>Carry at bid and ask.</em> Suppose you can borrow and lend at the same discount factor \(D\). Finance any opening debit and invest any opening credit until exercise cash settlement. Selling the synthetic then locks in a forward sale price \(F_{\rm bid}=K+\ell_K/D\). Buying it locks in \(F_{\rm ask}=K+u_K/D\). With different funding terms by side, use \(D_B\) for a debit and \(D_L\) for a credit.</p>
+<p>Against basket quotes, buying the basket at \(S^{ask}\) and selling forward implies net carry \(\log(F_{\rm bid}/S^{ask})/\tau_s\). Shorting the basket and buying forward uses \(\log(F_{\rm ask}/S^{bid})/\tau_s\). To recover the financing economics, credit dividends to the long basket and charge dividends and stock-borrow fees to the short.</p>
+<p>Under frictionless basket replication on common value dates, the basket delivers terminal index exposure <em>and</em> interim dividends. The prepaid forward delivers the terminal exposure. Their price difference, \(S-DF\), therefore values the aggregate dividend claim. Here it is \(6000-0.99(6045.4545)=15.00\) points. Adjacent maturities can isolate dividend strips.</p>
+<figure class="nfig" data-fig="prepaid-spot-forward" aria-label="The 15-point dividend claim spans the prepaid forward at 5,985 and spot at 6,000. The forward is 6,045.45.">
+<figcaption>The 15-point dividend claim spans the prepaid forward at 5,985 and spot at 6,000. The forward is 6,045.45.</figcaption>
+</figure>
+<p>Under constant proportional dividend yield \(q\) and constant continuous basket funding rate \(f\), \(F=S e^{(f-q)\tau_s}\). Replacing \((f,q)\) by \((f+c,q+c)\) leaves the forward unchanged, so carry identifies only their difference. If an independent dividend estimate gives us \(q=1.50\%\), the example implies <em>4.5189% basket funding</em>, 49.87 bp over the box midpoint. If instead the basket funds at the box midpoint on a common clock, the intercept recovers the dividend-equivalent yield.</p>
+<div class="eq">\[
+q_{\rm eq}=-\frac{1}{\tau_s}\log\!\left(\frac{Y_K+DK}{S}\right)
+          =-\frac{1}{\tau_s}\log\!\left(\frac{DF}{S}\right).
+\]</div>
+<p>The worked chain gives us \(Y_{6000}+6000D=5985\) points. Thus \(q_{\rm eq}=-\log(5985/6000)/0.25=\) <em>1.0013%</em>. Many dividend schedules give the same prepaid forward.</p>
+<p>For known index-point cash dividends \(d_j\) at times \(t_j\), assume matched entitlements, terminal time \(T\), and one constant funding and reinvestment rate. Financing the purchase accrues \(S e^{fT}\). Each received dividend reduces the terminal amount owed by \(d_j e^{f(T-t_j)}\). Solve the resulting scalar equation \(S=F e^{-fT}+\sum_j d_j e^{-ft_j}\). For \(S,F,T&gt;0\), \(d_j\ge0\) and \(0&lt;t_j\le T\), the right side decreases continuously from infinity to zero as \(f\) increases. This determines a unique rate. With forecast dividends, the solution is the funding rate implied by that forecast.</p>
+<p>For a dated dividend schedule, use the ex-date to determine entitlement and the payment date to discount the cash. A basket bought before the ex-date can earn a dividend payable after delivery. Let \(D_j\) discount each entitled payment to the spot value date and \(D_T\) discount delivery to that date. With matched basket funding, \(F=(S-\sum_j D_j d_j)/D_T\) accommodates a nonflat curve.</p>
+</section>
+
+<section id="from-quotes-to-a-strike-pair">
+<h2><span class="n">05</span>From quotes to a strike pair</h2>
+<p>For a historical observation, replay events available by time \(t\). Use local receipt times when available. Wallmeier found that pairing the U.S. OptionMetrics observations in his study with the official close mixed 3:59 p.m. options and 4:00 p.m. spot. In the example, using a stale 6,000 when spot is 6,006 overstates annual carry by 39.98 bp. The option-implied forward and discount factor are unaffected.</p>
+<p>Replay from a valid starting snapshot, supplied as initial updates, and process one observation time at a time. Each event contains an availability time, a key identifying the instrument and quote side, and a value containing price, size and source time. A withdrawal clears the key. Feed the cash index into the same stream under its own key. A calendar grid weights time uniformly. Sampling on quote events weights active periods more heavily.</p>
+<pre class="code"><code>def snapshots(events, times):
+    events = iter(events)                     # feed order breaks timestamp ties
+    event = next(events, None)
+    book = {}
+    for t in times:                           # increasing observation times
+        while event is not None and event[0] &lt;= t:
+            received, key, value = event
+            if value is None:
+                book.pop(key, None)
+            else:
+                book[key] = (received, value)
+            event = next(events, None)
+        yield t, book.copy()
+</code></pre>
+<p>Within a snapshot, group by index, expiry, fixing, payment dates and multiplier. Sort unique strikes. Express prices in points, unavailable prices as NaN and unavailable sizes as zero. Invalidate any crossed single-leg book before computing synthetics. A chosen freshness cutoff applies to the individual side consumed.</p>
+<pre class="code"><code>import numpy as np
+
+def synthetic_quotes(prices, sizes):
+    # Columns: call bid, call ask, put bid, put ask.
+    cb, ca, pb, pa = prices.T
+    ncb, nca, npb, npa = sizes.T
+    nlo = np.minimum(ncb, npa)
+    nhi = np.minimum(nca, npb)
+    lo = np.where(nlo &gt; 0, cb - pa, np.nan)
+    hi = np.where(nhi &gt; 0, ca - pb, np.nan)
+
+    return lo, hi, nlo, nhi
+
+def box_rows(K, lo, hi, nlo, nhi):
+    for i in range(len(K) - 1):
+        j = slice(i + 1, None)
+        width = K[j] - K[i]
+        bid, ask = lo[i] - hi[j], hi[i] - lo[j]
+        nshort = np.minimum(nlo[i], nhi[j])
+        nlong = np.minimum(nhi[i], nlo[j])
+        yield K[i], K[j], width, bid, ask, nshort, nlong
+</code></pre>
+<p>Each iteration prices one lower strike against all higher strikes. Bid size limits short-box quantity; ask size limits long-box quantity. For a two-sided rate estimate, rank eligible positive, uncrossed prices by \(10^4\log(B^{ask}/B^{bid})/\tau_c\) in basis points.</p>
+<p>The 2025 options file provides daily quotes, with no intraday event order or receipt times. The 2025 figures use <code>options_2025.parquet</code>, the SPX close from <code>security_prices.parquet</code>, and the dated rates from <code>zero_curve.parquet</code>. The rate and carry estimates use only the options and the cash index. The three panels follow the same November contract and the cash index over 20 trading days.</p>
+<figure>
+<img src="../assets/img/notes/daily-paths.png" alt="Daily call and put bids and asks at the November 6,500 strike, alongside daily SPX closes, from August 4 to 29, 2025." width="1640" height="684" loading="lazy">
+<figcaption>Daily call and put bids and asks at the November 6,500 strike, alongside daily SPX closes, from August 4 to 29, 2025.</figcaption>
+</figure>
+<p>For a historical series, fixed strikes follow the same contracts as spot moves. Choosing strikes at fixed percentages of spot instead preserves relative moneyness but changes contracts.</p>
+<p><em>SPX quotes on August 29, 2025.</em> The last date in the options file has four AM expiries. Premium settles September 2 after Labor Day. Exercise cash settles the Monday following each Friday fixing. Use ACT/365F between those cash dates for financing and calendar days from quote date to fixing for carry. The carry estimates pair daily option quotes with the same-date cash close. The November 21 fixing is closest to 90 calendar days. Use standard 100-multiplier contracts, positive bids, uncrossed quotes and strikes within 10% of the 6,460.26 cash close. This leaves 192 matched November strikes. For the pairwise plots, require at least 100 points between strikes and \(0&lt;B^{bid}\le B^{ask}\). Prices have no accompanying sizes; the plotted rates have unspecified quoted depth.</p>
+<figure>
+<img src="../assets/img/notes/discount-and-rate.png" alt="Pairwise discount factors and annualized box rates for 15,390 November SPX strike pairs." width="1640" height="684" loading="lazy">
+<figcaption>Pairwise discount factors and annualized box rates for 15,390 November SPX strike pairs.</figcaption>
+</figure>
+<p>A wider pair reduces the effect of a given premium error since \(\partial r/\partial B=-1/(B\tau_c)\). At deep strikes, wider spreads or smaller size can offset the gain from strike width. Once \(D\) is known, a liquid call–put pair close to the forward limits discount error in \(F\) because \(\partial F/\partial D=-Y_K/D^2\). Strike symmetry plays no part in either calculation.</p>
+<figure>
+<img src="../assets/img/notes/width-and-kde.png" alt="November SPX box bid–ask rate spreads by strike width and their kernel density across qualifying pairs." width="1640" height="684" loading="lazy">
+<figcaption>November SPX box bid–ask rate spreads by strike width and their kernel density across qualifying pairs.</figcaption>
+</figure>
+</section>
+
+<section id="estimate-the-rate-and-the-range-the-chain-supports">
+<h2><span class="n">06</span>Estimate the rate and the range the chain supports</h2>
+<p><em>Midpoint fit.</em> For synthetic quotes with both sides, regress their midpoint \(y_i\) on strike. The discount is minus the slope and the zero crossing gives us the forward.</p>
+<pre class="code"><code>def midpoint_fit(K, lo, hi):
+    keep = np.isfinite(lo) &amp; np.isfinite(hi) &amp; (lo &lt;= hi)
+    k, y = K[keep], (lo[keep] + hi[keep]) / 2
+    if k.size &lt; 2:                            # input strikes are distinct
+        raise ValueError("need two quoted strikes")
+    x = k - k.mean()
+    D = -(x @ (y - y.mean())) / (x @ x)
+    if D &lt;= 0:
+        raise ValueError("nonpositive implied discount")
+    F = k.mean() + y.mean() / D
+    if F &lt;= 0:
+        raise ValueError("nonpositive implied forward")
+    return D, F
+</code></pre>
+<p>OLS implicitly gives us pairwise discounts \((y_i-y_j)/(K_j-K_i)\) weights proportional to \((K_j-K_i)^2\). This follows by expanding the pairwise covariance and variance sums. To reduce sensitivity to an isolated bad strike, use the median of the pairwise discounts and set \(A=\operatorname{median}_i(y_i+DK_i)\), \(F=A/D\). A single strike enters \(n-1\) pairs, so ordinary independent-observation standard errors on the boxes are inappropriate. Imputing a vanilla from parity embeds the assumed discount in the box estimate. Parity tests therefore use original quotes.</p>
+<p>For the August 29 November chain, fit the midpoint line with equal weight per strike. The residuals range from −0.324 to +0.246 index points.</p>
+<figure>
+<img src="../assets/img/notes/parity-residuals.png" alt="November midpoint parity residuals against strike and their kernel density. All 192 strikes enter the fit." width="1640" height="684" loading="lazy">
+<figcaption>November midpoint parity residuals against strike and their kernel density. All 192 strikes enter the fit.</figcaption>
+</figure>
+<p>Overlapping boxes share strikes, so the pairwise densities describe this chain's cross-section.</p>
+<figure>
+<img src="../assets/img/notes/pair-density.png" alt="Kernel densities of pairwise November discounts and financing rates with one observation per eligible pair." width="1640" height="684" loading="lazy">
+<figcaption>Kernel densities of pairwise November discounts and financing rates with one observation per eligible pair.</figcaption>
+</figure>
+<p><em>Bid–ask fit.</em> Each usable side puts a bound on the same intercept \(A=DF\). At a proposed \(D&gt;0\), a common parity line exists exactly when the intervals \([\ell_i+DK_i,u_i+DK_i]\) share a positive value. This follows by rearranging \(\ell_i\le A-DK_i\le u_i\) at every strike. With two-sided quotes, each pair \(K_i&lt;K_j\) requires \((\ell_i-u_j)/(K_j-K_i)\le D\le(u_i-\ell_j)/(K_j-K_i)\), the pair's box bid and ask per point of width. Intersecting all pair bounds enforces that every lower endpoint for \(A\) lies below or at every upper endpoint. Also require that the intersection contains \(A&gt;0\). A missing quote side removes its inequality.</p>
+<p>To find forward bounds directly, set \(h=1/D\). The inequalities become \(K_i+h\ell_i\le F\le K_i+h u_i\). Both unknowns now enter linearly. Four two-variable linear programs give the extrema of \(h\) and \(F\).</p>
+<pre class="code"><code>from scipy.optimize import linprog
+
+def parity_bounds(K, lo, hi):
+    lower, upper = np.isfinite(lo), np.isfinite(hi)
+    if not (lower | upper).any():
+        raise ValueError("no quoted sides")
+    lhs = np.vstack((np.column_stack((lo[lower], -np.ones(lower.sum()))),
+                     np.column_stack((-hi[upper], np.ones(upper.sum())))))
+    rhs = np.r_[-K[lower], K[upper]]
+
+    def minimum(cost):
+        fit = linprog(cost, A_ub=lhs, b_ub=rhs,
+                      bounds=(0, None), method="highs")
+        if fit.status == 2:
+            raise ValueError("incompatible strike quotes")
+        if fit.status == 3:
+            return -np.inf
+        if not fit.success:
+            raise ArithmeticError(fit.message)
+        return fit.fun
+
+    h_lo, h_hi = minimum((1, 0)), -minimum((-1, 0))
+    F_lo, F_hi = minimum((0, 1)), -minimum((0, -1))
+    if min(h_hi, F_hi) &lt;= 0:
+        raise ValueError("no positive discount and forward")
+    return (h_lo, h_hi), (F_lo, F_hi)
+</code></pre>
+<p>The solver uses the closed domain \(h,F\ge0\). If both suprema are positive, the average of a feasible point positive in \(h\) and one positive in \(F\) has both coordinates positive. Mixing that point with any boundary point approaches the boundary through positive points. The returned numbers are therefore infima and suprema for the positive domain. For positive tenors, transform bounds by \(D=1/h\), \(r=\log h/\tau_c\), and \(b=\log(F/S)/\tau_s\). If the intervals conflict, the least widening that makes closure feasible can be found by minimizing \(e\ge0\) subject to \(\ell_i-e\le A-DK_i\le u_i+e\), with \(A,D\ge0\). Attainment in the positive domain requires a minimizer with both coordinates positive.</p>
+<p>For the worked chain, assume one displayed contract on every side. These calls reproduce the midpoint and interval estimates directly from the vanilla quotes.</p>
+<pre class="code"><code>K = np.array([5500., 6000., 6500.])
+prices = np.array([[558.90, 559.10,  18.90,  19.10],
+                   [144.90, 145.10,  99.90, 100.10],
+                   [ 24.90,  25.10, 474.90, 475.10]])
+lo, hi, nlo, nhi = synthetic_quotes(prices, np.ones_like(prices, dtype=int))
+D, F = midpoint_fit(K, lo, hi)
+(h_min, h_max), forward_bounds = parity_bounds(K, lo, hi)
+discount_bounds = (1 / h_max, 1 / h_min)       # both finite and positive here
+
+best = None
+for L, H, W, bid, ask, nshort, nlong in box_rows(K, lo, hi, nlo, nhi):
+    usable = (nshort &gt;= 1) &amp; (nlong &gt;= 1) &amp; (bid &gt; 0) &amp; (ask &gt;= bid)
+    if usable.any():
+        h, b, a = H[usable], bid[usable], ask[usable]
+        width_bp = 10_000 * np.log1p((a - b) / b) / 0.25
+        j = width_bp.argmin()
+        candidate = (width_bp[j], L, h[j])
+        if best is None or candidate &lt; best:
+            best = candidate
+</code></pre>
+<p>For the three strikes above, all midpoint residuals vanish, yet the quotes admit <em>\(D\in[0.9896,0.9904]\)</em> and <em>\(F\in[6045.2525,6045.6566]\)</em> (forward endpoints rounded). The narrowest two-sided rate interval in this example comes from the 5,500/6,500 box. The annual rate supported by the chain spans <em>3.8586%–4.1818%</em>, that box's gross lending yield and borrowing rate.</p>
+<p>At the same 6,000 spot, the forward bounds imply continuous carry of <em>3.0055%–3.0322%</em>. For dividend bounds on matched value dates, minimize and maximize \(S-A\) over the feasible parity lines. Separate extremes of \(D\) and \(F\) may come from different lines.</p>
+</section>
+
+<section id="compare-indices-and-maturities">
+<h2><span class="n">07</span>Compare indices and maturities</h2>
+<p>At one observation time, estimate each fixing separately. For SPX, NDX and RUT on identical cash dates, a single USD discount with a separate forward for each index is compatible with the quotes exactly when their feasible discount sets intersect.</p>
+<p>Under common USD financing, NDXP or RUTW with a call and put at one strike can use a same-date discount estimated from SPX vanilla prices. Compute \(F_i=K+Y_{i,K}/D_{\rm SPX}\), then \(b_i=\log(F_i/S_i)/\tau_{s,i}\) using that index's spot and fixing clock.</p>
+<p>For two expiries with a common premium date and cash dates \(u_1&lt;u_2\), one dollar paid at \(u_2\) costs \(D_2/D_1\) dollars at \(u_1\) in the time-\(t\) forward discount curve. The continuously compounded forward financing rate is \(\log(D_1/D_2)/\tau(u_1,u_2)\). The analogous forward carry between comparable fixings uses \(\log(F_2/F_1)/\tau(s_1,s_2)\). A box roll exchanges fixed amounts at two cash dates. A jelly roll retains exposure to the difference between two index fixings.</p>
+<p>To compare box financing with the SOFR overnight-indexed swap curve, extract the curve discount factors for both cash dates. Set \(D_{\rm OIS}=p_{\rm OIS}(t,u)/p_{\rm OIS}(t,v)\). On the same continuous day-count basis, box minus OIS is \(10^4\log(D_{\rm OIS}/D)/\tau_c\) basis points. OCC estimates box rates from SPX option midquotes by proprietary regression. Beyond the longest observed maturity, its SEC-approved methodology carries the last observed basis onto longer SOFR swap rates.</p>
+<p>For each August 29 expiry, fit one midpoint parity line using all matched strikes under the 10% filter.</p>
+<div class="table-wrap">
+<table class="r3 r4 r5 r6 r7">
+<colgroup><col style="width: 11.54%"><col style="width: 11.54%"><col style="width: 15.38%"><col style="width: 15.38%"><col style="width: 15.38%"><col style="width: 15.38%"><col style="width: 15.40%"></colgroup>
+<thead><tr><th>AM fixing</th><th>Exercise cash</th><th>Matched strikes</th><th>Discount</th><th>Forward (points)</th><th>Box rate</th><th>Net carry</th></tr></thead>
+<tbody>
+<tr><td>Sep 19</td><td>Sep 22</td><td>231</td><td>0.998773</td><td>6,471.59</td><td>2.2403%</td><td>3.0454%</td></tr>
+<tr><td>Oct 17</td><td>Oct 20</td><td>220</td><td>0.994416</td><td>6,490.70</td><td>4.2582%</td><td>3.5016%</td></tr>
+<tr><td>Nov 21</td><td>Nov 24</td><td>192</td><td>0.989702</td><td>6,511.90</td><td>4.5523%</td><td>3.4597%</td></tr>
+<tr><td>Dec 19</td><td>Dec 22</td><td>170</td><td>0.986870</td><td>6,527.93</td><td>4.3460%</td><td>3.3957%</td></tr>
+</tbody>
+</table>
+</div>
+<figure>
+<img src="../assets/img/notes/funding-curve.png" alt="Four fitted SPX box rates, the supplied zero curve, feasible rate ranges and forward financing over the three intervening cash-date intervals." width="1640" height="684" loading="lazy">
+<figcaption>Four fitted SPX box rates, the supplied zero curve, feasible rate ranges and forward financing over the three intervening cash-date intervals.</figcaption>
+</figure>
+<p>The vertical rate ranges use every strike's synthetic bid and ask. The dashed benchmark uses the supplied zero curve. Interpolate its continuously compounded zero rates linearly in days, hold its first rate flat to the premium date, and discount between the same cash dates as the box. The September midquote fit gives us 2.24%, while its quotes admit −1.56% to 11.14%. The November fit gives us 4.55%, inside a narrower 3.47%–5.53% range.</p>
+<figure>
+<img src="../assets/img/notes/tenor-and-index.png" alt="SPX forward levels and annual carry by fixing. The November cross-section has a quote only for SPX." width="1640" height="684" loading="lazy">
+<figcaption>SPX forward levels and annual carry by fixing. The November cross-section has a quote only for SPX.</figcaption>
+</figure>
+<p>For an observed benchmark, the New York Fed fitted SPX midquotes on March 15, 2022 and obtained <em>1.59% continuously compounded</em> for March 17, 2023 expiry, using 367 calendar days to maturity. This benchmark uses the authors' maturity clock and midquotes.</p>
+</section>
+
+<section id="on-greeklab-data" class="on-data">
+<h2><span class="n">08</span>On GreekLab's data</h2>
+<p class="muted">This section is GreekLab's, not part of the note: it applies the note's parity fit to the surfaces behind the Trade section, one snapshot a day at 15:45 New York time.</p>
+<div data-mount="on-data"><p class="muted small" data-loading>Loading the SPX surface…</p></div>
+</section>
+
+<section id="additional-resource">
+<h2><span class="n">09</span>Additional resource</h2>
+<ul>
+<li><a href="https://www.cboe.com/tradable-products/sp-500/spx-options/spx-specifications" target="_blank" rel="noopener">Cboe SPX</a></li>
+<li><a href="https://cdn.cboe.com/resources/membership/SPXO-Options-Contract-Specifications.pdf" target="_blank" rel="noopener">SPXO</a></li>
+<li><a href="https://www.nasdaq.com/NDXindexoptions" target="_blank" rel="noopener">Nasdaq NDX</a></li>
+<li><a href="https://www.nasdaq.com/docs/2025/05/05/0603-25_NDXP%20Factsheet%20-%20Third%20Friday%20Edit.pdf" target="_blank" rel="noopener">NDXP</a></li>
+<li><a href="https://www.cboe.com/tradable_products/ftse_russell/russell_2000_index_options/rut_specifications/" target="_blank" rel="noopener">Cboe Russell 2000</a></li>
+<li><a href="https://doi.org/10.1016/j.jfineco.2021.06.012" target="_blank" rel="noopener">van Binsbergen, Diamond &amp; Grotteria (2022)</a></li>
+<li><a href="https://www.cboe.com/insights/posts/spx-box-spreads-what-every-advisor-should-know/" target="_blank" rel="noopener">Cboe on box financing</a></li>
+<li><a href="https://www.govinfo.gov/content/pkg/FR-2026-08-06/html/2026-15928.htm" target="_blank" rel="noopener">OCC discount-curve approval</a></li>
+<li><a href="https://www.optionseducation.org/news/understanding-t-1-conversion" target="_blank" rel="noopener">Options Industry Council</a></li>
+<li><a href="https://www.theocc.com/getcontentasset/9d3854cd-b782-450f-bcf7-33169b0576ce/dfc3d011-8f63-43f6-9ed8-4b444333a1d0/occ_rules.pdf" target="_blank" rel="noopener">OCC Rule 1805</a></li>
+<li><a href="https://www.cmegroup.com/content/dam/cmegroup/education/files/S-and-P-500-Implied-Financing.pdf" target="_blank" rel="noopener">CME on implied financing</a></li>
+<li><a href="https://www.cmegroup.com/articles/2025/quantifying-and-hedging-equity-financing-risk.html" target="_blank" rel="noopener">CME on equity financing</a></li>
+<li><a href="https://www.spglobal.com/spdji/en/documents/additional-material/faq-sp-500-dividend-points-index.pdf" target="_blank" rel="noopener">S&amp;P dividend points methodology</a></li>
+<li><a href="https://databento.com/docs/datasets/opra-pillar" target="_blank" rel="noopener">Databento OPRA</a></li>
+<li><a href="https://databento.com/docs/schemas/mbp-1" target="_blank" rel="noopener">CMBP-1</a></li>
+<li><a href="https://databento.com/docs/schemas/tbbo" target="_blank" rel="noopener">TCBBO</a></li>
+<li><a href="https://doi.org/10.1002/fut.22495" target="_blank" rel="noopener">Wallmeier (2024)</a></li>
+<li><a href="https://doi.org/10.1002/fut.70144" target="_blank" rel="noopener">Jin &amp; Choi (2026), evidence from KOSPI 200 boxes</a></li>
+<li><a href="https://libertystreeteconomics.newyorkfed.org/2023/10/options-for-calculating-risk-free-rates/" target="_blank" rel="noopener">New York Fed</a></li>
+<li><a href="https://doi.org/10.1111/0022-1082.215228" target="_blank" rel="noopener">Aït-Sahalia &amp; Lo (1998)</a></li>
+</ul>
+</section>
+  </main>
+</div>
+<script type="module">
+  import { boxPage } from '../assets/js/notes.js';
+  boxPage();
+</script>
+</body>
+</html>
