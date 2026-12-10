@@ -43,6 +43,8 @@
 .vol .fig.loading.short { min-height: 160px; }
 .vol .fig > .loading-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 2px; }
 .vol .fig .plain { color: var(--muted); font-size: 14px; margin: 0; padding: 24px 0; }
+.vol .fig .chart-note { display: flex; align-items: center; justify-content: center; text-align: center; border: 1px dashed var(--line); border-radius: 2px; padding: 24px; box-sizing: border-box; }
+.vol .fig .chart-note:empty { display: none; }
 .vol .fig .controls { margin: 0 0 20px; }
 .vol .fig-caption { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
 .vol .readouts { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 13px; margin: 0 0 14px; }

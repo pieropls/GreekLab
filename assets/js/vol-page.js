@@ -85,7 +85,22 @@ export class VChart {
 
   render(spec, dur = CHANGE_MS) {
     this.spec = spec;
+    this.box.hidden = false;
+    if (this.note) this.note.hidden = true;
     if (this.width) this.draw(this.drawn ? dur : 0);
+  }
+
+  // Nothing to draw: a plain sentence in the chart's place, at its height (no layout shift).
+  message(text) {
+    if (!this.note) {
+      this.note = document.createElement('p');
+      this.note.className = 'plain chart-note';
+      this.box.after(this.note);
+    }
+    this.note.style.minHeight = `${this.o.height}px`;
+    this.note.textContent = text;
+    this.note.hidden = false;
+    this.box.hidden = true;
   }
 
   draw(dur) {
@@ -659,9 +674,11 @@ STEPS[2] = (dur) => {
   }
   const ro = $('.readouts', f);
   if (!p || p.D === undefined) {
-    ro.innerHTML = `<span>${expiryLabel(x)}: no forward (${p ? p.reason : 'no quotes kept'}); the steps after this one leave it out.</span>`;
-    parityChart.render({ x: { domain: [0, 1], title: 'strike' }, y: { domain: [0, 1], title: 'call minus put, index points' }, layers: [] }, dur);
-    residChart.render({ x: { domain: [0, 1], title: 'strike' }, y: { domain: [-1, 1], title: 'residual, points' }, layers: [] }, dur);
+    const why = p ? p.reason : 'step 2 removed every one of its quotes';
+    ro.innerHTML = `<span>${expiryLabel(x)}: no forward</span>`;
+    parityChart.message(`No line to fit for ${expiryLabel(x)}: ${why}. The steps after this one leave it out.`);
+    residChart.message('');
+    residChart.note.style.minHeight = '0px';
   } else {
     const kept = S.R.clean.kept.filter((i) => S.Q.e[i] === e);
     const pr = V.pairs(S.Q, kept);
@@ -698,12 +715,12 @@ STEPS[2] = (dur) => {
     x: { domain: [RATE_MIN_DAYS * 0.9, d3.max(rp, (d) => d.x) * 1.1], log: true, title: 'days to expiry', ticks: DAY_TICKS, format: dayFmt },
     y: { domain: [Math.min(0, d3.min(ys)), d3.max(ys) * 1.15], title: 'rate implied by parity, %', format: (v) => (100 * v).toFixed(1) },
     layers: [{ kind: 'line', id: 'curve', points: rp.map((d) => [d.x, d.y]).sort((a, b) => a[0] - b[0]), color: COL.ink, width: 1, opacity: 0.4 }, { kind: 'dots', id: 'r', items: rp }],
-    markers: [{ id: 'tbill', axis: 'y', value: S.day.tbill_3m, label: `3-month T-bill ${pct(S.day.tbill_3m, 2)}`, cls: '', anchor: 'start' }],
+    markers: [{ id: 'tbill', axis: 'y', value: S.day.tbill_3m, label: `3-month T-bill ${pct(S.day.tbill_3m, 2)}`, cls: '', anchor: 'end', below: true }],
   }, dur);
   if (p && p.D !== undefined) {
     const gap = Math.abs(p.r - S.day.tbill_3m) * 1e4;
     notice('parity', `The points sit on the line to within ${pts(p.maxres)} points. The rate the options imply for ${fmtDate(x.date)}, ${(100 * p.r).toFixed(2)}%, is within ${Math.ceil(gap)} bp of Treasury bills.<span class="muted"> (At this maturity, 0.0001 in D is ${(1 / x.tau).toFixed(1)} bp of rate: the slope of the line has to be read very finely.)</span>`);
-  } else notice('parity', `${expiryLabel(x)} has no forward: ${p ? p.reason : 'no quote survived the filters'}. Pick another expiry above.`);
+  } else notice('parity', `${expiryLabel(x)} has no forward: ${p ? p.reason : 'step 2 removed every one of its quotes'}. Pick another expiry above.`);
 };
 SELECTED.add(2);
 
@@ -719,7 +736,7 @@ function drawSolve(dur) {
   const f = figure('solve');
   const e = S.sel, p = S.R.parity.get(e);
   const cands = p && p.D !== undefined ? solveCandidates(e) : [];
-  if (!cands.length) { solveChart = null; solveCtl = null; plain(f, `${expiryLabel(sel())} has no implied vols to solve: ${p && p.reason ? p.reason : 'no quotes'}.`); return; }
+  if (!cands.length) { solveChart = null; solveCtl = null; f.innerHTML = ''; f.style.minHeight = ''; plain(f, `${expiryLabel(sel())} has no implied vols to solve: ${p && p.reason ? `no forward (${p.reason})` : 'step 2 removed every one of its quotes'}. Pick another expiry above.`); return; }
   if (!solveState || solveState.e !== e) {
     const F = p.F;
     const j0 = d3.minIndex(cands, (i) => Math.abs(S.Q.K[i] - 0.97 * F));
@@ -808,8 +825,9 @@ STEPS[3] = (dur) => {
   const e = S.sel, Q = S.Q, IV = S.R.iv, p = S.R.parity.get(e);
   const idx = quotesOf(e).filter((i) => IV.has[i] && Number.isFinite(IV.mid[i]) && (IV.otm[i] || S.ui.itm));
   if (!idx.length) {
-    ivChart.render({ x: { domain: [0, 1], title: 'strike' }, y: { domain: [0, 1], title: 'implied vol, %' }, layers: [] }, dur);
-    notice('iv', `${expiryLabel(sel())} has no implied vols: ${p && p.reason ? p.reason : 'no quote survived'}.`);
+    const why = p && p.reason ? `no forward (${p.reason})` : 'step 2 removed every one of its quotes';
+    ivChart.message(`No implied vols for ${expiryLabel(sel())}: ${why}.`);
+    notice('iv', `${expiryLabel(sel())} has no implied vols: ${why}. Pick another expiry above.`);
     return;
   }
   const [lo, hi] = strikeRange(e);
