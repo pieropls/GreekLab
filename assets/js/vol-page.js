@@ -1189,7 +1189,9 @@ STEPS[6] = (dur) => {
   const cost = 100 * (A.af.rmse - A.raw.rmse);
   const c = A.raw.calendar.length;
   const dipText = dips ? `The density from raw quotes dips below zero ${plural(dips, 'time', 'times')}; the fitted one never does.` : 'The density from raw quotes never dips below zero on this expiry, and the fitted one never does either.';
-  const crossText = c ? `The raw fits cross ${plural(c, 'time', 'times')} across expiries; the arbitrage-free fit removes every crossing for ${cost.toFixed(3)} vol points of extra error.` : 'The raw fits never cross across expiries: the arbitrage-free fit is the raw fit.';
+  const crossText = !c ? 'The raw fits never cross across expiries: the arbitrage-free fit is the raw fit.'
+    : cost >= 0.0005 ? `The raw fits cross ${plural(c, 'time', 'times')} across expiries; the arbitrage-free fit removes every crossing for ${cost.toFixed(3)} vol points of extra error.`
+    : `The raw fits cross ${plural(c, 'time', 'times')} across expiries; the arbitrage-free fit removes every crossing at no extra error${cost < -0.0005 ? ` (it even falls, by ${(-cost).toFixed(3)} vol points: the fits minimise a weighted error, this is the plain one)` : ''}.`;
   notice('arbitrage', `${dipText} ${crossText}${A.af.calendar.length || A.af.butterfly.length ? ` <span style="color:var(--neg)">(${A.af.calendar.length + A.af.butterfly.length} left: see step 8.)</span>` : ''}<span class="muted"> (Densities of the expiry set in the bar; the checks run where the market quotes.)</span>`);
 };
 SELECTED.add(6);
