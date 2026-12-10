@@ -599,6 +599,10 @@ const choiceLine = (T, k) => {
   const legs = T.legs(k, GUIDE_EXPIRIES.monthly.expiry).filter((L) => L.type !== 'index');
   return legs.map((L) => `${L.side > 0 ? 'buy' : 'sell'} the ${L.type} ${L.strike.delta != null ? `at delta ${L.strike.delta}` : L.strike.pct === 100 ? 'at the money' : `at ${L.strike.pct}% of spot`}`).join(', ').replace(/^./, (c) => c.toUpperCase()) + '.';
 };
+// The choices in strike order, ascending: % of spot or delta; a spread by its upper strike, then
+// its lower one. (The templates list the default first; the default stays selected.)
+const strikeKey = (T, k) => (T.kind === 'pair' ? [Math.max(...k.split('/').map(Number)), Math.min(...k.split('/').map(Number))] : [+k, 0]);
+const byStrike = (T) => [...T.choices].sort((a, b) => strikeKey(T, a)[0] - strikeKey(T, b)[0] || strikeKey(T, a)[1] - strikeKey(T, b)[1]);
 RENDER[5] = (job) => {
   const T = templateOf(state.t);
   STEP.explain.append(para(STRIKE_TEXT[T.goal]));
@@ -609,7 +613,7 @@ RENDER[5] = (job) => {
   split.append(left, side);
   STEP.body.appendChild(split);
   const items = [];
-  for (const k of T.choices) {
+  for (const k of byStrike(T)) {
     const c = card({ name: choiceName(T, k), text: choiceLine(T, k), on: state.k === k, onClick: () => choose({ k }) });
     left.appendChild(c.el);
     items.push({ g: { ...state, k }, bar: c.bar, card: c.el });
