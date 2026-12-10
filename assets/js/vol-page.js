@@ -1069,7 +1069,7 @@ function paintSvi(dur) {
 function sviTable() {
   const f = figure('svi-table');
   const rows = S.R.svi;
-  f.innerHTML = `<div class="table-wrap"><table class="svi-table"><colgroup><col style="width:24%"><col span="5" style="width:10%"><col style="width:13%"><col style="width:13%"></colgroup>
+  f.innerHTML = `<div class="table-wrap"><table class="svi-table"><colgroup><col style="width:28%"><col span="5" style="width:9.4%"><col style="width:12%"><col style="width:13%"></colgroup>
   <thead><tr><th>expiry</th><th>a</th><th>b</th><th>ρ</th><th>m</th><th>σ</th><th>RMSE, vol pts</th><th>inside bid–ask</th></tr></thead><tbody>
   ${rows.map((r) => { const x = S.Q.expiries[r.e]; if (!r.p) return `<tr data-e="${r.e}"><td>${expiryLabel(x)}</td><td colspan="7" class="muted" style="text-align:left">not fitted: ${r.reason}</td></tr>`;
     return `<tr data-e="${r.e}"${r.e === S.sel ? ' class="current"' : ''}><td>${expiryLabel(x)}</td>${r.p.map((v) => `<td>${param(v)}</td>`).join('')}<td>${volPts(r.rmse)}</td><td>${Math.round(100 * r.inside)}%</td></tr>`; }).join('')}
