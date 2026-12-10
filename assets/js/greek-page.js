@@ -71,14 +71,15 @@ async function render() {
 
   // The content slot, from the strategy file.
   let article = null;
+  let lost = false;
   try {
     const res = await fetch(`${slug}.html`);
     if (res.ok) {
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
       article = doc.querySelector(`main.strategy article[data-greek="${greek.key}"]`);
-    }
+    } else lost = true;
   } catch {
-    article = null;
+    lost = true;
   }
   // Empty parts (an unfilled template, a strategy without a derivation) are skipped.
   const filled = (n) =>
@@ -91,6 +92,8 @@ async function render() {
   const note = parts.find((n) => n.nodeType === 1 && n.classList.contains('formula-note'));
   const derivations = parts.filter((n) => n.nodeName === 'DETAILS');
   const text = parts.filter((n) => n !== formula && n !== note && !derivations.includes(n));
+  // The strategy file could not be fetched: say so, rather than a page without its text.
+  if (lost) text.push(el('p', 'muted', 'The text of this page could not be loaded. Reload the page to try again.'));
 
   const strategy = entry.strategy;
   const lv = levelControls(strategy);
