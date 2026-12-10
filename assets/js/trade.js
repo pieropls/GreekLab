@@ -1,5 +1,5 @@
-// The Trade page (trade/index.html): a systematic option strategy built the way a desk
-// builds one, tested on the underlying's daily surface (_gen/trade/<key>-*), cash in
+// The strategy builder (trade/builder.html), the Trade section's advanced mode: a
+// systematic option strategy built the way a desk builds one, tested on the underlying's daily surface (_gen/trade/<key>-*), cash in
 // T-bills (_gen/trade/tbill.json). Every number comes from the engine (backtest.js); the
 // shelf, the search grid, the sentence and the rulebook from trade-strategies.js. No
 // per-strategy code: a strategy is data.

@@ -140,7 +140,7 @@ function render() {
   const strategy = entry.strategy;
   const head = el('header', 'strat-head');
   // A vanilla page links to its backtest on the Trade page, at the right end of the row.
-  const backtest = entry.section === 'vanillas' && entry.live ? `<a class="crumb-side" href="../trade/index.html?s=${entry.slug}">Backtest on ${UNDERLYINGS.find((u) => u.live).label} →</a>` : '';
+  const backtest = entry.section === 'vanillas' && entry.live ? `<a class="crumb-side" href="../trade/builder.html?s=${entry.slug}">Backtest on ${UNDERLYINGS.find((u) => u.live).label} →</a>` : '';
   head.appendChild(el('nav', 'crumbs', `${backtest}<a href="./">${SECTION_NAMES[entry.section]}</a> / <a href="${entry.slug}.html" aria-current="page">${entry.name}</a>`));
   head.append(el('h1', null, entry.name), el('div', 'tags', tagsHTML(entry)));
   // A barrier's regime tag follows the controls.
