@@ -228,7 +228,7 @@ class VChart {
     if (grouped) this.gL.selectAll('g.layer').attr('opacity', function () { const gr = this.getAttribute('data-group'); return gr == null || best.group == null || gr === String(best.group) ? 1 : 0.15; });
     this.ring.style('display', null).attr('cx', best.px).attr('cy', best.py).attr('stroke', best.color || COL.ink);
     if (!best.tip) { this.tip.classed('show', false); return; }
-    this.tip.html(best.tip).style('max-width', `${Math.round(0.45 * this.width)}px`).style('top', `${this.m.top + 8}px`);
+    this.tip.html(best.tip).style('max-width', `${Math.round(0.4 * this.width)}px`).style('top', `${this.m.top + 8}px`);
     const tw = this.tip.node().offsetWidth;
     const left = best.px < this.iw / 2 ? this.m.left + best.px + 14 : this.m.left + best.px - 14 - tw;
     this.tip.style('left', `${Math.max(0, Math.min(left, this.width - tw))}px`).classed('show', true);
@@ -598,7 +598,7 @@ function quoteTable(e, F) {
   const ks = [...by.keys()].sort((a, b) => a - b);
   const j = d3.minIndex(ks, (k) => Math.abs(k - F));
   const rows = ks.slice(Math.max(0, j - 10), Math.max(0, j - 10) + 20);
-  const cell = (i, f2) => (i === undefined ? '<td class="muted">n/a</td>' : `<td>${f2(i)}</td>`);
+  const cell = (i, f2) => (i === undefined ? '<td class="muted" title="not quoted at this strike">n/a</td>' : `<td>${f2(i)}</td>`);
   const html = `<button type="button" class="fold-toggle" aria-expanded="${S.ui.foldQuotes}">See the quotes ${S.ui.foldQuotes ? '↑' : '↓'}</button>
   <div class="table-wrap" ${S.ui.foldQuotes ? '' : 'hidden'}><table class="quotes"><colgroup><col style="width:13%"><col span="6" style="width:14.5%"></colgroup>
   <thead><tr><th>strike</th><th>call bid</th><th>call ask</th><th>call sizes</th><th>put bid</th><th>put ask</th><th>put sizes</th></tr></thead><tbody>
