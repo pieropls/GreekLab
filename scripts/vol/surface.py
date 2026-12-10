@@ -30,7 +30,7 @@ MIN_FIT = 8                   # quotes needed to fit an expiry
 GRID_N = 201                  # points of the k grids of the arbitrage checks
 SIGMA_FLOOR = 0.1             # SVI sigma at least this times the at-the-money sqrt(total variance)
 SURF_M = [0.70 + 0.015 * i for i in range(41)]                                     # K/F
-SURF_T = [(math.sqrt(7 / 365) + (math.sqrt(730 / 365) - math.sqrt(7 / 365)) * j / 29) ** 2 for j in range(30)]
+SURF_T = [x * x for x in (math.sqrt(7 / 365) + (math.sqrt(730 / 365) - math.sqrt(7 / 365)) * j / 29 for j in range(30))]
 YEAR_MIN = 525600
 
 
@@ -41,6 +41,52 @@ def ssum(x):
 
 
 # ---------------------------------------------------------------------------
+# exp and log from +, -, *, / only (correctly rounded operations), written the same way in
+# assets/js/vol.js, so that both pipelines are bit for bit identical: a Nelder-Mead fit then
+# takes the same path in both. Accurate to about one unit in the last place.
+
+LN2_HI, LN2_LO, INV_LN2 = 6.93147180369123816490e-01, 1.90821492927058770002e-10, 1.44269504088896338700e+00
+SQRT2, SQRT1_2 = 1.4142135623730951, 0.7071067811865476
+
+
+def xexp(x):
+    if x != x:
+        return math.nan
+    if x > 709.7:
+        return math.inf
+    if x < -745.2:
+        return 0.0
+    n = math.floor(x * INV_LN2 + 0.5)
+    r = (x - n * LN2_HI) - n * LN2_LO
+    p = 1.0
+    for k in range(13, 0, -1):
+        p = 1 + r * p / k
+    if n < -1000:
+        return math.ldexp(math.ldexp(p, n + 600), -600)
+    return math.ldexp(p, n)
+
+
+def xlog(x):
+    if not x > 0:
+        return math.nan if x != 0 else -math.inf
+    if x == math.inf:
+        return math.inf
+    m, e = x, 0
+    while m >= SQRT2:
+        m *= 0.5
+        e += 1
+    while m < SQRT1_2:
+        m *= 2.0
+        e -= 1
+    s = (m - 1) / (m + 1)
+    s2 = s * s
+    p = 1 / 23
+    for k in range(21, 0, -2):
+        p = 1 / k + s2 * p
+    return e * LN2_HI + (e * LN2_LO + 2 * s * p)
+
+
+# ---------------------------------------------------------------------------
 # Normal distribution and Black (as assets/js/bs.js)
 
 def norm_cdf(x):
@@ -48,7 +94,7 @@ def norm_cdf(x):
     if a > 37:
         c = 0.0
     else:
-        e = math.exp(-0.5 * a * a)
+        e = xexp(-0.5 * a * a)
         if a < 7.07106781186547:
             n = 3.52624965998911e-2 * a + 0.700383064443688
             n = n * a + 6.37396220353165
@@ -78,7 +124,7 @@ SQRT_2PI = math.sqrt(2 * math.pi)
 
 
 def norm_pdf(x):
-    return math.exp(-0.5 * x * x) / SQRT_2PI
+    return xexp(-0.5 * x * x) / SQRT_2PI
 
 
 def black(F, K, tau, sigma, call):
@@ -86,7 +132,7 @@ def black(F, K, tau, sigma, call):
     s = sigma * math.sqrt(tau)
     if not s > 0:
         return max(F - K, 0.0) if call else max(K - F, 0.0)
-    d1 = (math.log(F / K) + 0.5 * s * s) / s
+    d1 = (xlog(F / K) + 0.5 * s * s) / s
     d2 = d1 - s
     return F * norm_cdf(d1) - K * norm_cdf(d2) if call else K * norm_cdf(-d2) - F * norm_cdf(-d1)
 
@@ -104,7 +150,7 @@ def implied_vol(price, F, K, tau, D, call):
     if black(F, K, tau, hi, call) <= t:
         return math.nan, 0
     sq = math.sqrt(tau)
-    x = min(max(math.sqrt(2 * abs(math.log(F / K)) / tau), 0.05), 5.0)
+    x = min(max(math.sqrt(2 * abs(xlog(F / K)) / tau), 0.05), 5.0)
     for n in range(1, 101):
         p = black(F, K, tau, x, call) - t
         if p == 0:
@@ -114,7 +160,7 @@ def implied_vol(price, F, K, tau, D, call):
         else:
             lo = x
         s = x * sq
-        v = F * norm_pdf((math.log(F / K) + 0.5 * s * s) / s) * sq
+        v = F * norm_pdf((xlog(F / K) + 0.5 * s * s) / s) * sq
         xn = x - p / v if v > 0 else math.nan
         if not (xn > lo and xn < hi):
             xn = 0.5 * (lo + hi)
@@ -219,8 +265,8 @@ def parity(Q, C):
             continue
         tau = Q['expiries'][e]['tau']
         res = y - (a + b * K)
-        rec.update(D=D, F=F, a=a, b=b, band=int(band.sum()), maxres=float(np.max(np.abs(res[band]))), r=-math.log(D) / tau,
-                   carry=math.log(F / Q['day']['spot']) / tau)
+        rec.update(D=D, F=F, a=a, b=b, band=int(band.sum()), maxres=float(np.max(np.abs(res[band]))), r=-xlog(D) / tau,
+                   carry=xlog(F / Q['day']['spot']) / tau)
         out[e] = rec
     return out
 
@@ -241,7 +287,7 @@ def iv(Q, C, P):
         vb, _ = implied_vol(b, F, K, tau, D, call) if b > 0 else (math.nan, 0)
         va, _ = implied_vol(a, F, K, tau, D, call)
         otm = (K >= F) if call else (K < F)
-        rows[i] = dict(mid=vm, bid=vb, ask=va, steps=steps, otm=otm, k=math.log(K / F))
+        rows[i] = dict(mid=vm, bid=vb, ask=va, steps=steps, otm=otm, k=xlog(K / F))
     return rows
 
 
@@ -290,7 +336,7 @@ def smiles(Q, C, P, V, st):
         T = days / 365
         if not ts or T > ts[-1]:
             return math.nan
-        wv = [r['atm'] ** 2 * r['tau'] for r in with_atm]
+        wv = [r['atm'] * r['atm'] * r['tau'] for r in with_atm]
         return math.sqrt(interp(T, ts, wv) / T) if T >= ts[0] else with_atm[0]['atm']
 
     with_rr = [r for r in out if math.isfinite(r['rr25'])]
@@ -374,6 +420,17 @@ def nelder_mead(f, x0, step, max_iter, ftol=1e-12, xtol=1e-10):
     return xs[i], fs[i], it + 1
 
 
+def nm_restart(f, x0, step, max_iter):
+    """Nelder-Mead, restarted from its best point with a fresh simplex while that improves."""
+    x, fx, _ = nelder_mead(f, x0, step, max_iter)
+    for _ in range(10):
+        y, fy, _ = nelder_mead(f, x, step, max_iter)
+        if not fy < fx:
+            break
+        x, fx = y, fy
+    return x, fx
+
+
 def fit_points(Q, V, rec):
     """k, total variance of the mid, weight 1 / bid-ask width in vol, mid, bid and ask vols."""
     tau = rec['tau']
@@ -426,7 +483,9 @@ def inner(k, W, om, m, s):
 
 def svi_raw(F):
     """Weighted least squares on total variance (weights 1 / bid-ask width in vol): Nelder-Mead
-    on (m, ln sigma) from four starts, (a, b, rho) solved exactly inside."""
+    on (m, sqrt sigma) from four starts, (a, b, rho) solved exactly inside. Only +, -, *, / and
+    sqrt in the objective (correctly rounded in every language: the JavaScript takes the same
+    path)."""
     k, W, om, tau = F['k'], F['W'], F['om'], F['tau']
     sw = ssum(om)
     sk = math.sqrt(tau) * fit_atm(F)
@@ -434,8 +493,8 @@ def svi_raw(F):
     smin = SIGMA_FLOOR * sk
 
     def obj(x):
-        m, s = x[0], math.exp(x[1])
-        if not (smin <= s <= 10 and abs(m) <= 2):
+        m, s = x[0], x[1] * x[1]
+        if not (smin <= s <= 10 and abs(m) <= 2 and x[1] > 0):
             return math.inf
         v, a, c, d = inner(k, W, om, m, s)
         minvar = a + s * math.sqrt(max(d * d - c * c, 0.0))
@@ -443,10 +502,10 @@ def svi_raw(F):
 
     best = None
     for m0, s0 in [(0.0, sk), (-sk, sk), (sk, sk), (0.0, 0.3 * sk)]:
-        x, fx, _ = nelder_mead(obj, [m0, math.log(s0)], [0.5 * sk, 0.5], 400)
+        x, fx, _ = nelder_mead(obj, [m0, math.sqrt(s0)], [0.5 * sk, 0.3 * math.sqrt(sk)], 400)
         if best is None or fx < best[1]:
             best = (x, fx)
-    m, s = best[0][0], math.exp(best[0][1])
+    m, s = best[0][0], best[0][1] * best[0][1]
     _, a, c, d = inner(k, W, om, m, s)
     return [a, d, c / d if d > 0 else 0.0, m, s]
 
@@ -553,11 +612,13 @@ def arb_free(r, prev):
     if clean_now(r['p']):
         return list(r['p']), 0
     a, b, rho, m, s = r['p']
-    u = [a, math.log(max(b, 1e-6)), math.atanh(min(max(rho, -0.999), 0.999)), m, math.log(max(s, r['smin'] * 1.001))]
-    step = [0.1 * wbar, 0.1, 0.1, 0.1 * math.sqrt(wbar), 0.1]
+    rho = min(max(rho, -0.999), 0.999)
+    u = [a, math.sqrt(max(b, 1e-6)), rho / math.sqrt(1 - rho * rho), m, math.sqrt(max(s, r['smin'] * 1.001))]
+    step = [0.1 * wbar, 0.05 + 0.1 * u[1], 0.1 + 0.1 * abs(u[2]), 0.1 * math.sqrt(wbar), 0.1 * u[4]]
 
     def unpack(x):
-        return [x[0], math.exp(x[1]), math.tanh(x[2]), x[3], math.exp(x[4])]
+        """b = x1^2, rho = x2 / sqrt(1 + x2^2), sigma = x4^2: algebraic, as in the raw fit."""
+        return [x[0], x[1] * x[1], x[2] / math.sqrt(1 + x[2] * x[2]), x[3], x[4] * x[4]]
 
     rounds = 0
     lam = 10.0
@@ -584,7 +645,7 @@ def arb_free(r, prev):
                 pen += lee * lee
             return data + lam * pen
 
-        u, _, _ = nelder_mead(obj, u, step, 3000)
+        u, _ = nm_restart(obj, u, step, 3000)
         p = unpack(u)
         if clean_now(p):
             break
@@ -676,7 +737,7 @@ def surface(fits):
     for T in SURF_T:
         row_i, row_l = [], []
         for x in SURF_M:
-            k = math.log(x)
+            k = xlog(x)
             w, wT, w1, w2 = (float(v) for v in w_at(sl, k, T))
             row_i.append(math.sqrt(w / T) if w > 0 else math.nan)
             lvar = local_var(w, wT, w1, w2, k)
@@ -763,7 +824,7 @@ def vix_term(rows, T, D, rule):
         c = dK / (s[0] * s[0]) * growth * s[2]
         s += [dK, c]
         total += c
-    term2 = (F / K0 - 1) ** 2 / T
+    term2 = (F / K0 - 1) * (F / K0 - 1) / T
     return dict(F=F, K0=K0, Kstar=ks, strip=strip, sum=total, term1=2 / T * total, term2=term2, var=2 / T * total - term2)
 
 
@@ -816,11 +877,11 @@ def vix(Q, C, P, rule):
         e = x['i']
         idx = [i for i in range(Q['n']) if Q['e'][i] == e] if rule == 'cboe' else [i for i in C['kept'] if Q['e'][i] == e]
         p = P.get(e, {})
-        D = p.get('D', math.exp(-Q['day']['tbill_3m'] * x['tau']))
+        D = p.get('D', xexp(-Q['day']['tbill_3m'] * x['tau']))
         t = vix_term(vix_rows(Q, idx), x['tau'], D, rule)
         if t is None:
             return None
-        t.update(e=e, T=x['tau'], D=D, R=-math.log(D) / x['tau'])
+        t.update(e=e, T=x['tau'], D=D, R=-xlog(D) / x['tau'])
         terms.append(t)
     return dict(near=terms[0], next=terms[1], vix=vix_combine(terms[0]['T'], terms[0]['var'], terms[1]['T'], terms[1]['var']))
 
@@ -862,7 +923,7 @@ def cboe_example():
     for term in ('near', 'next'):
         t = ex[term]
         rows = [[r[0], r[1], r[2], r[3], r[4]] for r in t['rows']]
-        D = math.exp(-t['R'] * t['T'])
+        D = xexp(-t['R'] * t['T'])
         res = vix_term(rows, t['T'], D, 'cboe')
         out.append(res)
     v = vix_combine(ex['near']['T'], out[0]['var'], ex['next']['T'], out[1]['var'])
