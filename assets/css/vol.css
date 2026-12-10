@@ -32,6 +32,8 @@
 .pipe .plabel { font-size: 12px; color: var(--muted); margin-right: 8px; }
 @keyframes vol-pulse { 50% { opacity: 0.35; } }
 
+/* Jumps (table of contents, pipeline dots) land below the header and the sticky bar */
+html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol section:first-of-type h2 { margin-top: 48px; }
 .vol .crumbs { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
 .vol .crumbs a { color: var(--muted); }
