@@ -332,7 +332,7 @@ function buildBar() {
     <div class="bar-group" role="group" aria-label="Expiries shown"><span class="blabel">Expiries shown</span>
       <button type="button" class="chip" data-exp="monthlies" title="The SPX monthlies: third Fridays, settled at the open">monthlies</button>
       <button type="button" class="chip" data-exp="all" title="Weeklies and dailies too">all</button>
-      <span class="blabel sel-label">expiry</span><select aria-label="The expiry shown in steps 1 to 4, 6, 7 and 9" title="The expiry shown in steps 1 to 4, 6, 7 and 9"></select></div>
+      <span class="blabel sel-label">expiry</span><span class="sel"><select aria-label="The expiry shown in steps 1 to 4, 6, 7 and 9" title="The expiry shown in steps 1 to 4, 6, 7 and 9"></select></span></div>
   </div>`;
   $$('[data-day]', bar).forEach((b) => b.addEventListener('click', () => switchDay(b.dataset.day)));
   $$('[data-exp]', bar).forEach((b) => b.addEventListener('click', () => {
