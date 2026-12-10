@@ -108,6 +108,7 @@ class VChart {
 
   draw(dur) {
     this.drawn = true;
+    this.dur = dur;
     const s = this.spec, W = this.width, H = this.o.height;
     const m = { top: 40, right: 16, bottom: 56, left: this.o.left };
     const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
@@ -146,7 +147,7 @@ class VChart {
     // Layers
     this.hits = [];
     const layers = this.gL.selectAll('g.layer').data(s.layers, (l) => l.id);
-    layers.exit().remove();
+    this.fadeOut(layers.exit(), dur);
     const all = layers.enter().append('g').attr('class', 'layer').merge(layers);
     all.order();
     const self = this;
@@ -170,6 +171,12 @@ class VChart {
     if (this.last) this.hover(this.last);
   }
 
+  // Marks that leave fade out over the change (a new day, a new expiry) instead of vanishing.
+  fadeOut(sel, dur) {
+    if (!dur) { sel.remove(); return; }
+    sel.interrupt().transition().duration(Math.min(dur, 300)).attr('opacity', 0).remove();
+  }
+
   layer(g, l, tr, x, y) {
     const keyed = (sel, data) => sel.data(data, (d) => d.key);
     if (l.kind === 'line' || l.kind === 'area') {
@@ -191,7 +198,7 @@ class VChart {
     if (l.kind === 'bars') {
       const items = l.items.filter((d) => Number.isFinite(d.y0) && Number.isFinite(d.y1));
       const sel = keyed(g.selectAll('line'), items);
-      sel.exit().remove();
+      this.fadeOut(sel.exit(), this.dur);
       const span = (d) => { let a = y(d.y0), b = y(d.y1); if (Math.abs(a - b) < 2) { const c = (a + b) / 2; a = c + 1; b = c - 1; } return [a, b]; };
       const en = sel.enter().append('line').attr('x1', (d) => x(d.x)).attr('x2', (d) => x(d.x)).attr('y1', (d) => span(d)[0]).attr('y2', (d) => span(d)[1]).attr('opacity', 0);
       tr(en.merge(sel).attr('stroke-width', l.width || 2).attr('stroke-linecap', 'butt')).attr('stroke', (d) => d.color)
@@ -202,7 +209,7 @@ class VChart {
     // dots and rings
     const items = l.items.filter((d) => Number.isFinite(d.y) && Number.isFinite(d.x));
     const sel = keyed(g.selectAll('circle'), items);
-    sel.exit().remove();
+    this.fadeOut(sel.exit(), this.dur);
     const en = sel.enter().append('circle').attr('cx', (d) => x(d.x)).attr('cy', (d) => y(d.y)).attr('r', (d) => d.r || l.r || 3).attr('opacity', 0);
     const ring = l.kind === 'rings';
     tr(en.merge(sel)
