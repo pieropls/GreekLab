@@ -51,6 +51,8 @@ Plain Node, no dependencies; exits with code 1 on any failure. It covers:
 
 `node tests/backtest.test.mjs` checks the Trade engine on synthetic surfaces and calendars: a call held to expiry, the synthetic forward, lines that pay for the others, the P&L by Greek adding up, the roll rules, a delta-hedged straddle at the surface's vol, delta strikes; cash alone against the T-bill index, the index alone against the total-return index, listed expiries and roll calendars around holidays, the next roll date, ladders, compounding, the five metrics against hand computations; and the JavaScript interpolation against the Python one on each underlying's `_gen/trade/<key>-fixture.json`.
 
+`node tests/notes.test.mjs` checks the notes' methods: the KDE's properties and the box-spread example's printed values. `node tests/vol.test.mjs` checks the volatility tutorial's pipeline against `scripts/vol/surface.py` on both days, bit for bit, and reproduces Cboe's VIX example.
+
 ## Trade data
 
 The Trade page prices every option from a daily implied-volatility surface fitted to Databento OPRA quotes (one snapshot a day at 15:45 ET). Raw quotes never enter the repo: they live in `../greeklab-data/` (outside it), and only the derived files in `_gen/trade/` are committed. To rebuild (the API key goes in `.env` as `DATABENTO_API_KEY=…`, ignored by git):
@@ -80,7 +82,8 @@ exotics/barriers.html      How barriers work: the eight barriers, the pricing ru
 trade/index.html           Trade, the guide: six steps from the underlying to the result (trade-guide.js)
 trade/pnl-distribution.html  Isabella Lai's note: kernel density estimation of option P&L (notes.js, kde.js)
 volatility/box-spreads.html  Isabella Lai's note: recovering many objects from box spreads (notes.js, box.js)
-volatility/surface.html    Build a volatility surface from scratch (vol-page.js; pipeline vol.js in vol-worker.js, 3D view vol-surface3d.js, vol.css); vol.js matches scripts/vol/surface.py on _gen/vol/ bit for bit (node tests/vol.test.mjs); price/ is a placeholder
+volatility/surface.html    Build a volatility surface from scratch (vol-page.js; pipeline vol.js in vol-worker.js, 3D view vol-surface3d.js, vol.css); vol.js matches scripts/vol/surface.py on _gen/vol/ bit for bit (node tests/vol.test.mjs)
+price/index.html           Price: the planned chapters (placeholder)
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales
@@ -108,6 +111,7 @@ vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
 tests/barrier-mc.mjs       barrier Monte Carlo check (run by hand)
 tests/notes.test.mjs       the notes: the KDE's properties, the box example's printed values
+tests/vol.test.mjs         the volatility tutorial: vol.js against the Python reference, Cboe's VIX example
 tests/backtest.test.mjs    Trade engine tests
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
 docs/screenshots/<batch>/  visual checks per batch, at 1440px
