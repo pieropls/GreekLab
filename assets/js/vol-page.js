@@ -280,6 +280,8 @@ worker.onmessage = ({ data }) => {
   const fresh = !S.R || pending.dayChange;
   S.R = { ...data.result, quotes: S.Q };
   S.lastMs = data.ms;
+  $('.plabel', bar).textContent = `pipeline · built in ${(data.ms / 1000).toFixed(2)} s`;
+  $('.plabel', bar).title = 'Time the worker took to rebuild the steps from the first one your change affects';
   const dur = pending.dayChange ? DAY_MS : CHANGE_MS;
   render(data.from, fresh && !pending.dayChange ? 0 : dur);
   pending = null;
@@ -1357,7 +1359,7 @@ STEPS[8] = (dur) => {
   const base = { xs: V.SURF_M, ys: V.SURF_T, zDomain: dom, xPos: mPos, yPos: tPos };
   a.line = selectedLine(showLocal ? 'lv' : 'iv'); a.lineColor = COL.ink;
   b.line = selectedLine('iv'); b.lineColor = COL.ink;
-  a.setData({ ...base, z: showLocal ? S.R.localVol : S.R.surface }, dur >= CHANGE_MS ? (dur >= DAY_MS ? DAY_MS : DAY_MS) : 0);
+  a.setData({ ...base, z: showLocal ? S.R.localVol : S.R.surface }, dur ? DAY_MS : 0);
   if (both) { b.setData({ ...base, z: S.R.surface }, 0); a.setView(b.view); }
   // The slice at the selected expiry
   const g = figure('local-slice');

@@ -85,7 +85,8 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .filters .chip.on b { color: var(--ink); }
 .vol .filter-num { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .vol .filter-num input[type=range] { width: 120px; }
-.vol .counter { font-size: 13px; margin: 0 0 8px; }
+.vol .counter { font-size: 13px; margin: 0 0 8px; color: var(--muted); }
+.vol .counter b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* Tables */
 .vol table.quotes td, .vol table.quotes th, .vol table.svi-table td, .vol table.svi-table th { text-align: right; padding: 5px 10px; font-variant-numeric: tabular-nums; }
