@@ -494,6 +494,7 @@ function bestStrip(mount) {
   const ks = monthsIn(S, p.start, p.end);
   if (!ks.length) return box.appendChild(el('p', 'warn', 'The period holds no whole month: choose a longer period to rank the strategies.'));
   const after = Array.from({ length: 12 }, (_, j) => ks.at(-1) + 1 + j).filter((k) => k < S.months.length);
+  const noAfter = after.length < 12;
   const col = (row, idx) => idx.map((k) => row[k]);
   const rows = [];
   for (const x of S.list) {
@@ -507,8 +508,9 @@ function bestStrip(mount) {
   for (const r of rows.slice(0, 3)) {
     const nm = strategyName(r.x);
     const li = el('li');
-    const afterText = r.after ? `in the next 12 months: ${pctS(100 * r.after.annual)} a year, Sharpe ${fmt(r.after.sharpe, 2)}` : `in the next 12 months: ${na('the data ends before the twelve months after the period')}`;
-    li.innerHTML = `<span>${nm.text} · Sharpe ${fmt(r.m.sharpe, 2)}<br><span class="after">${afterText}</span></span><span class="muted small">${pctS(100 * r.m.annual)} a year</span>`;
+    // With no twelve months after the period (it ends with the data), one line under the list says so.
+    const afterText = noAfter ? '' : r.after ? `in the next 12 months: ${pctS(100 * r.after.annual)} a year, Sharpe ${fmt(r.after.sharpe, 2)}` : `in the next 12 months: ${na('an entry could not be made in the twelve months after the period')}`;
+    li.innerHTML = `<span>${nm.text} · Sharpe ${fmt(r.m.sharpe, 2)}${afterText ? `<br><span class="after">${afterText}</span>` : ''}</span><span class="muted small">${pctS(100 * r.m.annual)} a year</span>`;
     const b = nm.g ? chip('Use this', false, () => {
       Object.assign(state, nm.g);
       showResults(true);
@@ -522,7 +524,9 @@ function bestStrip(mount) {
     li.appendChild(b);
     ol.appendChild(li);
   }
-  box.append(ol, el('p', 'warn', `Picked with hindsight from ${S.list.length} tested strategies. The best of many backtests is partly luck.`));
+  box.append(ol);
+  if (noAfter && rows.length) box.appendChild(el('p', 'muted small g-noafter', 'The period ends with the data, so there is no after-period to check these against.'));
+  box.appendChild(el('p', 'warn', `Picked with hindsight from ${S.list.length} tested strategies. The best of many backtests is partly luck.`));
 }
 RENDER[3] = (job) => {
   STEP.explain.append(para('Every option strategy is a trade-off between what you earn when things go your way and what you lose when they don\'t. Start from the goal; the structure follows.'));
