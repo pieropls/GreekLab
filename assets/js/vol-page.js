@@ -410,8 +410,9 @@ function markDot(i) {
 
 // Each figure's height once drawn (1440px, the calm day): the placeholder takes it, so that
 // nothing moves when the figures arrive.
-const FIG_H = { quotes: 429, 'quote-table': 40, clean: 483, parity: 556, rates: 330, solve: 489, ivs: 418, smiles: 408, term: 352, skew: 352, svi: 548, 'svi-table': 777, 'arb-switch': 90, density: 358, g: 200, calendar: 408, surface: 613, local: 685, 'local-slice': 328, vix: 739 };
-const NOTE_H = { raw: 107, clean: 107, parity: 107, arbitrage: 107, vix: 107 };
+const FIG_H = { quotes: 429, 'quote-table': 40, clean: 483, parity: 556, rates: 330, solve: 489, ivs: 418, smiles: 408, term: 352, skew: 352, svi: 599, 'svi-table': 777, 'arb-switch': 90, density: 431, g: 200, calendar: 408, surface: 639, local: 711, 'local-slice': 328, vix: 761 };
+// The captions above the callouts (what their numbers are computed on): their heights too
+const ASIDE_H = { raw: 28, clean: 28, parity: 28, iv: 28, svi: 28, arbitrage: 28, surface: 28, local: 28, vix: 50 };
 function loading() {
   const name = S.days ? fmtDate(S.days[S.dayKey].date) : 'the day';
   $$('.vol .fig').forEach((f) => {
@@ -420,7 +421,19 @@ function loading() {
     f.style.minHeight = `${FIG_H[f.dataset.fig] || 320}px`;
     f.innerHTML = `<div class="loading-note">Loading ${name}'s quotes…</div>`;
   });
-  $$('.vol .notice').forEach((n) => { if (!n.dataset.drawn) { n.classList.add('loading'); n.style.minHeight = `${NOTE_H[n.dataset.notice] || 81}px`; n.innerHTML = '<p class="nh">What to notice</p><p class="muted">…</p>'; } });
+  $$('.vol .notice').forEach((n) => {
+    if (n.dataset.drawn) return;
+    n.classList.add('loading');
+    n.style.minHeight = '81px';
+    n.innerHTML = '<p class="nh">What to notice</p><p class="muted">…</p>';
+    const h = ASIDE_H[n.dataset.notice];
+    if (h && !(n.previousElementSibling && n.previousElementSibling.classList.contains('notice-aside'))) {
+      const c = document.createElement('p');
+      c.className = 'fig-caption notice-aside';
+      c.style.minHeight = `${h - 6}px`;
+      n.before(c);
+    }
+  });
 }
 
 function figure(name) {
@@ -430,12 +443,20 @@ function figure(name) {
   return f;
 }
 
+// The callout keeps the spec's one or two sentences; a closing muted aside "(…)" in the html
+// (what a number is computed on) becomes a caption just above the callout.
 function notice(name, html) {
   const n = $(`[data-notice="${name}"]`);
   n.dataset.drawn = '1';
   n.classList.remove('loading');
   n.style.minHeight = '';
-  n.innerHTML = `<p class="nh">What to notice</p><p>${html}</p>`;
+  const m = html.match(/<span class="muted"> \(([\s\S]*)\)<\/span>$/);
+  n.innerHTML = `<p class="nh">What to notice</p><p>${m ? html.slice(0, m.index) : html}</p>`;
+  let c = n.previousElementSibling;
+  if (!c || !c.classList.contains('notice-aside')) { c = document.createElement('p'); c.className = 'fig-caption notice-aside'; n.before(c); }
+  c.style.minHeight = '';
+  c.innerHTML = m ? m[1] : '';
+  c.hidden = !m;
 }
 
 const setV = (key, html) => $$(`[data-v="${key}"]`).forEach((e) => { e.innerHTML = html; });
