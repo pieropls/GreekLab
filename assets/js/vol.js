@@ -863,10 +863,10 @@ export function selectedDefault(Q, S) {
   return ok.length ? ok.reduce((a, r) => (Math.abs(r.tau * 365 - 30) < Math.abs(a.tau * 365 - 30) ? r : a)).e : null;
 }
 
-export function run(day, st, prev = null, from = 0) {
+export function run(day, st, prev = null, from = 0, onStage = null) {
   const R = prev && from > 0 ? { ...prev } : {};
   const ms = { ...(R.ms || {}) };
-  const t = (name, f) => { const t0 = performance.now(); R[name] = f(); ms[name] = performance.now() - t0; };
+  const t = (name, f) => { const t0 = performance.now(); R[name] = f(); ms[name] = performance.now() - t0; if (onStage) onStage(STAGES.indexOf(name)); };
   if (from <= 0) t('quotes', () => quotes(day));
   if (from <= 1) t('clean', () => clean(R.quotes, st));
   if (from <= 2) t('parity', () => parity(R.quotes, R.clean));

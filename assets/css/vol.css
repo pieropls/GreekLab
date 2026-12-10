@@ -1,0 +1,116 @@
+/* Build a volatility surface from scratch (volatility/surface.html). The rest of GreekLab is
+   near-monochrome; this page adds, with discipline: viridis for continuous values (vol
+   levels, maturities), --call and --put for the two option types, --removed for what a
+   filter took out, --neg for violations. */
+
+.vol {
+  --call: #2F5BEA;
+  --put: #C2662B;
+  --removed: #C9C9C4;
+}
+
+/* Sticky control bar under the site header: day, expiries, the pipeline dots. */
+.vol-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; min-height: 57px; }
+.vol-bar .bar-row { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
+.vol-bar .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vol-bar .blabel { font-size: 12px; color: var(--muted); margin: 0 6px 0 0; }
+.vol-bar select { font: inherit; font-size: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 6px; margin-left: 8px; max-width: 260px; }
+.vol-bar select:hover, .vol-bar select:focus-visible { border-color: var(--ink); outline: none; }
+.chip:focus-visible, .pipe button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Pipeline indicator: ten dots, filled when a step's result is ready. */
+.pipe { display: flex; align-items: center; gap: 0; position: relative; }
+.pipe button { position: relative; width: 18px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.pipe button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); background: transparent; transition: background 200ms, border-color 200ms; }
+.pipe button.done::before { background: var(--accent); border-color: var(--accent); }
+.pipe button.busy::before { border-color: var(--accent); animation: vol-pulse 900ms ease-in-out infinite; }
+.pipe button + button { margin-left: 2px; }
+.pipe .ptip { position: absolute; top: calc(100% + 8px); right: 0; z-index: 3; width: max-content; max-width: 320px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 9px; font-size: 12px; line-height: 1.5; pointer-events: none; opacity: 0; transition: opacity 100ms; }
+.pipe .ptip.show { opacity: 1; }
+.pipe .plabel { font-size: 12px; color: var(--muted); margin-right: 8px; }
+@keyframes vol-pulse { 50% { opacity: 0.35; } }
+
+.vol section:first-of-type h2 { margin-top: 48px; }
+.vol .crumbs { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.vol .crumbs a { color: var(--muted); }
+.vol .crumbs a[aria-current] { color: var(--ink); }
+
+/* Figures: reserved height while loading (no layout shift), then the chart. */
+.vol .fig { position: relative; margin: 8px 0 28px; }
+.vol .fig.loading { min-height: 320px; }
+.vol .fig.loading.short { min-height: 160px; }
+.vol .fig > .loading-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 2px; }
+.vol .fig .plain { color: var(--muted); font-size: 14px; margin: 0; padding: 24px 0; }
+.vol .fig .controls { margin: 0 0 20px; }
+.vol .fig-caption { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.vol .readouts { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 13px; margin: 0 0 14px; }
+.vol .readouts span { color: var(--muted); }
+.vol .readouts b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
+.vol .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.vol .pair .fig { margin-top: 0; }
+.vol .busy-veil { transition: opacity 200ms; }
+.vol .fig.stale .plot { opacity: 0.45; }
+
+/* What to notice: a 1px rule on the left, muted heading, never a filled box. */
+.vol .notice { border-left: 1px solid var(--line); padding: 2px 0 2px 18px; margin: 4px 0 8px; }
+.vol .notice .nh { color: var(--muted); font-size: 13px; margin: 0 0 4px; }
+.vol .notice p:last-child { margin-bottom: 0; }
+.vol .notice.loading { min-height: 64px; }
+
+/* Swatches and legends */
+.vol .sw-call, .vol .sw-put, .vol .sw-removed { display: inline-block; width: 10px; height: 10px; border-radius: 1px; vertical-align: -1px; margin-right: 6px; }
+.vol .sw-call { background: var(--call); }
+.vol .sw-put { background: var(--put); }
+.vol .sw-removed { background: var(--removed); }
+.vol .legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.vol .cbar { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.vol .cbar canvas { width: 160px; height: 10px; border-radius: 1px; }
+
+/* Filters (step 2) */
+.vol .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.vol .filters .chip b { font-weight: 400; color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.vol .filters .chip.on b { color: var(--ink); }
+.vol .filter-num { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.vol .filter-num input[type=range] { width: 120px; }
+.vol .counter { font-size: 13px; margin: 0 0 8px; }
+
+/* Tables */
+.vol table.quotes td, .vol table.quotes th, .vol table.svi-table td, .vol table.svi-table th { text-align: right; padding: 5px 10px; font-variant-numeric: tabular-nums; }
+.vol table.quotes th:first-child, .vol table.quotes td:first-child, .vol table.svi-table td:first-child, .vol table.svi-table th:first-child { text-align: left; }
+.vol table th { color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line); }
+.vol table td { border-bottom: 1px solid var(--line); }
+.vol table tr.atm td { color: var(--accent); }
+.vol table.svi-table tr.sel td { color: var(--accent); }
+.vol table.svi-table tbody tr { cursor: pointer; }
+.vol table.svi-table tbody tr:hover td { color: var(--ink); background: rgba(47, 91, 234, 0.04); }
+
+/* Folds (See the quotes) */
+.vol .fold-toggle { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; margin: -12px 0 16px; }
+.vol .fold-toggle:hover { color: var(--accent); }
+
+/* SVI (step 6) */
+.vol .svi-actions { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; }
+.vol .chip.go { color: var(--accent); border-color: var(--accent); }
+.vol .chip.go:hover { color: var(--bg); background: var(--accent); }
+
+/* 3D surface (steps 8 and 9) */
+.vol .s3d { position: relative; height: 520px; cursor: grab; outline: none; user-select: none; touch-action: none; }
+.vol .s3d:active { cursor: grabbing; }
+.vol .s3d:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.vol .s3d canvas { display: block; width: 100%; height: 100%; }
+.vol .s3d .tip { position: absolute; z-index: 2; pointer-events: none; width: max-content; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 6px 10px; font-size: 12px; line-height: 1.6; opacity: 0; transition: opacity 100ms; }
+.vol .s3d .tip.show { opacity: 1; }
+.vol .s3d .hint { position: absolute; left: 0; bottom: 0; font-size: 12px; color: var(--muted); pointer-events: none; }
+.vol .surface-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.vol .surface-pair .s3d { height: 440px; }
+
+/* The VIX (step 10) */
+.vol .vix-result { display: flex; gap: 56px; align-items: baseline; margin: 8px 0 18px; }
+.vol .vix-result .k { font-size: 13px; color: var(--muted); display: block; margin-bottom: 2px; }
+.vol .vix-result .v { font-size: 40px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.vol .vix-result .ours .v { color: var(--accent); }
+.vol .vix-steps { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+.vol .vix-steps b { font-weight: 400; color: var(--ink); }
+
+.vol .closing { margin-top: 64px; border-top: 1px solid var(--line); padding-top: 24px; }
+.vol .closing .next-links { font-size: 14px; }
