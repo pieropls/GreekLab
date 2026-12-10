@@ -1208,7 +1208,9 @@ STEPS[7] = (dur) => {
   if (S.ui.view === 'map') drawMap(boxMap, Z, lo, hi);
   const sl = V.slicesOf(S.R.svi);
   const v1m = Math.sqrt(V.wAt(sl, 0, 30 / 365)[0] / (30 / 365));
-  notice('surface', `${S.dayKey === 'stress' ? 'Very high everywhere, the short end above the long end, and the smirk steepest at the shortest expiries.' : 'Low and gently rising with maturity, with the smirk at every expiry.'} At-the-money one-month volatility: ${(100 * v1m).toFixed(1)}%.`);
+  const q1m = S.R.smiles.v1m, gap = 100 * (v1m - q1m);
+  const fromQuotes = Number.isFinite(q1m) ? `<span class="muted"> (From the fitted surface; from the quotes, step 5 reads ${(100 * q1m).toFixed(1)}%${Math.abs(gap) >= 1 ? `: on this day the fits miss the money by ${Math.abs(gap).toFixed(1)} vol points, the price of five numbers per expiry` : ''}.)</span>` : '';
+  notice('surface', `${S.dayKey === 'stress' ? 'Very high everywhere, the short end above the long end, and the smirk steepest at the shortest expiries.' : 'Low and gently rising with maturity, with the smirk at every expiry.'} At-the-money one-month volatility: ${(100 * v1m).toFixed(1)}%.${fromQuotes}`);
 };
 
 // Contour spacing: about twelve lines across the middle 90% of the surface's values
@@ -1378,7 +1380,8 @@ STEPS[9] = (dur) => {
   const t = (x) => `${expiryLabel(S.Q.expiries[x.e])} (${int(x.T * 525600)} minutes): r ${pct(x.R, 2)}, F ${pts(x.F)}, K₀ ${kFmt(x.K0)}, ${int(x.strip.length)} options, σ² = <b>${x.var.toFixed(5)}</b>`;
   const N1 = res.near.T * 525600, N2 = res.next.T * 525600, N30 = 43200;
   const w1 = (N2 - N30) / (N2 - N1);
-  $('.vix-steps', f).innerHTML = `Near: ${t(res.near)}.<br>Next: ${t(res.next)}.<br>30 days: ${(100 * w1).toFixed(1)}% of the near term's variance and ${(100 * (1 - w1)).toFixed(1)}% of the next term's, by time; √ of the 30-day variance × 100 = <b>${res.vix.toFixed(2)}</b>.`;
+  const why = w1 < 0.05 ? ' (the next expiry is almost exactly 30 days away)' : w1 > 0.95 ? ' (the near expiry is almost exactly 30 days away)' : '';
+  $('.vix-steps', f).innerHTML = `Near: ${t(res.near)}.<br>Next: ${t(res.next)}.<br>30 days: ${(100 * w1).toFixed(1)}% of the near term's variance and ${(100 * (1 - w1)).toFixed(1)}% of the next term's, by time${why}; √ of the 30-day variance × 100 = <b>${res.vix.toFixed(2)}</b>.`;
   [res.near, res.next].forEach((x, n) => {
     const items = x.strip.map((q) => ({ key: q[0], x: q[0], y0: 0, y1: 1e6 * q[4], color: q[1] === 'P' ? COL.put : q[1] === 'C' ? COL.call : COL.ink,
       tip: tipHTML(`${q[1] === 'PC' ? 'K₀' : q[1] === 'P' ? 'put' : 'call'} ${kFmt(q[0])}`, [[null, 'mid Q', pts(q[2], 3)], [null, 'ΔK', String(q[3])], [null, 'ΔK/K² · eʳᵀ · Q', `${(1e6 * q[4]).toFixed(3)} × 10⁻⁶`]]) }));
