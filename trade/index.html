@@ -19,14 +19,14 @@
 <!-- The guided Trade page: six steps (underlying, period, goal and structure, expiry,
      strike, how it is run), then the result. Rendered by assets/js/trade-guide.js; the runs
      in a Web Worker (assets/js/backtest-worker.js, engine assets/js/backtest.js); the twelve
-     structures in assets/js/trade-strategies.js. The batch-09 page is the advanced builder,
-     trade/builder.html. -->
+     structures in assets/js/trade-strategies.js. The header links to Isabella Lai's note on
+     the P&L of one trade, trade/pnl-distribution.html. -->
 <div class="container">
   <main class="doc-main guide trade">
     <header class="strat-head g-head">
       <h1>Trade</h1>
       <p class="lede">Learn how a desk sets up a systematic option strategy, one decision at a time, and test it on real option prices.</p>
-      <a class="g-adv" href="builder.html" data-link="builder">Strategy builder (advanced) →</a>
+      <a class="g-note" href="pnl-distribution.html">Note: Kernel density estimation of option PnL →</a>
     </header>
     <div class="g-strip" data-mount="strip"></div>
     <p class="muted trade-loading" data-loading>Loading the SPX surface…</p>

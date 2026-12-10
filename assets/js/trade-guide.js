@@ -2,18 +2,16 @@
 // the period, what the position should do and its structure, the expiry, the strike, how it
 // is run), each choice showing its effect on the chosen underlying and period, then the
 // result. The runs happen in a Web Worker (backtest-worker.js) with a cache, so the many
-// small runs never freeze the page. The structures are templates (trade-strategies.js);
-// the batch-09 page is the advanced builder (builder.html), one click away with the
-// strategy.
+// small runs never freeze the page. The structures are templates (trade-strategies.js).
 
 import { injectHeader, fmt } from './ui.js';
 import { Plot, C, el, chip, setOn } from './charts.js';
 import { UNDERLYINGS } from './trade-underlyings.js';
-import { loadSurface, withCash, fmtDate, dayNumber, isoOf, atmVol, forward, vol, option, strikeOf, calendar, listedExpiry, rollDates, DAYS_PER_YEAR, events as eventsOf, moves, impliedRealised, halfSpread, PARTS as PART_IDS } from './backtest.js';
+import { loadSurface, withCash, fmtDate, dayNumber, isoOf, atmVol, forward, vol, option, strikeOf, calendar, listedExpiry, rollDates, DAYS_PER_YEAR, events as eventsOf, moves } from './backtest.js';
 import { normCdf } from './bs.js';
 import { tradePanel } from './notes.js';
-import { GOALS, TEMPLATES, GUIDE_EXPIRIES, GUIDE_SCHEDULES, GUIDE_SIZES, templateOf, guideStrategy, guideOf, encode, rulebook, strikeWords } from './trade-strategies.js';
-import { GEN, GREY, MONTHS, q1, na, pctS, pct, num, signCls, shortDate, plural, pts, level, parseDate, dateTicks, xsOf, snapper, yRange, logTicks, table, legend, foldBox, loadSearch, monthlyMetrics, monthsIn, METRICS, timelineText, drawTimeline } from './trade-ui.js';
+import { GOALS, TEMPLATES, GUIDE_EXPIRIES, GUIDE_SCHEDULES, GUIDE_SIZES, templateOf, guideStrategy, guideOf, rulebook, strikeWords } from './trade-strategies.js';
+import { GEN, GREY, q1, na, pctS, pct, num, signCls, shortDate, plural, pts, level, parseDate, dateTicks, xsOf, snapper, yRange, logTicks, table, legend, foldBox, loadSearch, monthlyMetrics, monthsIn, METRICS, timelineText, drawTimeline } from './trade-ui.js';
 
 const d3 = window.d3;
 const LIVE = UNDERLYINGS.filter((u) => u.live);
@@ -68,21 +66,6 @@ function writeURL() {
   }
   const s = q.toString();
   history.replaceState(null, '', s ? `${location.pathname}?${s}` : location.pathname);
-  // The builder link carries the strategy.
-  for (const a of document.querySelectorAll('[data-link="builder"]')) a.href = builderURL();
-}
-function builderURL() {
-  const e = encode(guideStrategy(state));
-  const q = new URLSearchParams({ legs: e.legs, r: e.sched });
-  if (e.n !== '100') q.set('n', e.n);
-  if (e.h === '1') q.set('h', '1');
-  if (state.u !== LIVE[0].key) q.set('u', state.u);
-  const map = { calm: '2013-19', covid: '2020', bear: '2022', '3y': '3y', '1y': '1y' };
-  if (state.p === 'custom') {
-    q.set('from', period().start);
-    q.set('to', period().end);
-  } else if (map[state.p]) q.set('p', map[state.p]);
-  return `builder.html?${q.toString()}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -500,37 +483,34 @@ function bestStrip(mount) {
   const after = Array.from({ length: 12 }, (_, j) => ks.at(-1) + 1 + j).filter((k) => k < S.months.length);
   const noAfter = after.length < 12;
   const col = (row, idx) => idx.map((k) => row[k]);
+  // Only the strategies the guide can express are ranked, each with its Use this.
+  const named = S.list.map((x) => ({ x, nm: strategyName(x) })).filter((r) => r.nm.g);
   const rows = [];
-  for (const x of S.list) {
+  for (const { x, nm } of named) {
     if (ks.some((k) => x.refused.has(k) || !Number.isFinite(x.r[k]))) continue;
     const m = monthlyMetrics(col(x.r, ks), col(S.cash, ks), col(S.index, ks));
     const okAfter = after.length === 12 && after.every((k) => !x.refused.has(k) && Number.isFinite(x.r[k]));
-    rows.push({ x, m, after: okAfter ? monthlyMetrics(col(x.r, after), col(S.cash, after), col(S.index, after)) : null });
+    rows.push({ nm, m, after: okAfter ? monthlyMetrics(col(x.r, after), col(S.cash, after), col(S.index, after)) : null });
   }
   rows.sort((a, b) => (Number.isFinite(b.m.sharpe) ? b.m.sharpe : -Infinity) - (Number.isFinite(a.m.sharpe) ? a.m.sharpe : -Infinity));
   const ol = el('ol');
   for (const r of rows.slice(0, 3)) {
-    const nm = strategyName(r.x);
+    const nm = r.nm;
     const li = el('li');
     // With no twelve months after the period (it ends with the data), one line under the list says so.
     const afterText = noAfter ? '' : r.after ? `in the next 12 months: ${pctS(100 * r.after.annual)} a year, Sharpe ${fmt(r.after.sharpe, 2)}` : `in the next 12 months: ${na('an entry could not be made in the twelve months after the period')}`;
     li.innerHTML = `<span>${nm.text} · Sharpe ${fmt(r.m.sharpe, 2)}${afterText ? `<br><span class="after">${afterText}</span>` : ''}</span><span class="muted small">${pctS(100 * r.m.annual)} a year</span>`;
-    const b = nm.g ? chip('Use this', false, () => {
+    const b = chip('Use this', false, () => {
       Object.assign(state, nm.g);
       showResults(true);
-    }) : el('a', 'chip', 'Open in the builder');
-    if (nm.g) b.title = 'Set steps 3 to 6 to this strategy and show the result';
-    else {
-      const e = encode(r.x.strategy);
-      b.href = `builder.html?legs=${e.legs}&r=${e.sched}${state.u !== LIVE[0].key ? `&u=${state.u}` : ''}`;
-      b.title = 'This strategy is outside the guide\'s choices: open it in the strategy builder';
-    }
+    });
+    b.title = 'Set steps 3 to 6 to this strategy and show the result';
     li.appendChild(b);
     ol.appendChild(li);
   }
   box.append(ol);
   if (noAfter && rows.length) box.appendChild(el('p', 'muted small g-noafter', 'The period ends with the data, so there is no after-period to check these against.'));
-  box.appendChild(el('p', 'warn', `Picked with hindsight from ${S.list.length} tested strategies. The best of many backtests is partly luck.`));
+  box.appendChild(el('p', 'warn', `Picked with hindsight from ${named.length} tested strategies. The best of many backtests is partly luck.`));
 }
 RENDER[3] = (job) => {
   STEP.explain.append(para('Every option strategy is a trade-off between what you earn when things go your way and what you lose when they don\'t. Start from the goal; the structure follows.'));
@@ -802,10 +782,7 @@ function resultsMount(mount) {
   const ends = el('div', 'g-ends');
   const change = chip('Change a step', false, () => q1('[data-mount="strip"]').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   change.title = 'Back to the summary strip: each of its chips reopens its step, and the result updates with every change';
-  const open = el('a', 'chip go', 'Open in the strategy builder');
-  open.dataset.link = 'builder';
-  open.title = 'The same strategy in the advanced builder, where every input can be changed';
-  ends.append(change, open);
+  ends.append(change);
   mount.append(R.head, R.busy, R.sentence, R.refused, R.kpis, h('Value'), ctl, fig, h('What one trade looks like'), R.pnl, h('Year by year'), R.years,
     h('Where the money came from'), R.why, partsLegend, fig2, R.partsTable,
     foldBox('Rules', R.rules), foldBox('Trade log', R.logBody, () => renderLog()), foldBox('Data and method', R.method, () => renderMethod()), ends);
@@ -872,8 +849,7 @@ function renderMethod() {
     '<ul><li><em>Implied vols</em> from the mid of the out-of-the-money options, with Black\'s formula on the forward, on a grid of tenors and strikes every day; every option of the backtest is priced from that grid.</li>' +
     '<li><em>Like an index</em>: the strategy starts at 100; each entry is sized on its value that day, so returns compound; cash earns the T-bill; the index and the hedge earn their dividends.</li>' +
     '<li><em>Costs</em>: every opening and closing trade pays half the bid-ask spread measured that day.</li></ul>' +
-    '<h3>Simplifications</h3><ul><li>Prices are mids from a fitted surface at 15:45 New York time, not traded prices.</li><li>AM-settled monthly options settle on the morning print of their expiry date; the backtest settles every option on the 15:45 snapshot.</li><li>The index and the delta hedge trade at no cost.</li><li>★ and Best on this period are in-sample: the best over a period already known.</li></ul>' +
-    '<p>Every input, the trade log, the validation of the surface and the search: <a data-link="builder" href="' + builderURL() + '">the strategy builder</a>.</p>';
+    '<h3>Simplifications</h3><ul><li>Prices are mids from a fitted surface at 15:45 New York time, not traded prices.</li><li>AM-settled monthly options settle on the morning print of their expiry date; the backtest settles every option on the 15:45 snapshot.</li><li>The index and the delta hedge trade at no cost.</li><li>★ and Best on this period are in-sample: the best over a period already known.</li></ul>';
 }
 let logYear = null;
 function renderLog() {

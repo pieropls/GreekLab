@@ -25,6 +25,22 @@ import { payoffChart, payoffState, replicationChart, greekTiles, tilesFrom, leve
 import { autocallPanel, autocallTags, deskCurve } from './autocall.js';
 import { UNDERLYINGS } from './trade-underlyings.js';
 
+// The vanilla pages whose strategy the Trade guide runs: slug to the guide's query, which
+// opens on that template's result. Every other page has no backtest link.
+const BACKTEST = {
+  'short-put': 't=put-write',
+  'short-strangle': 't=short-strangle',
+  'short-straddle': 't=short-straddle',
+  'short-put-spread': 't=put-spread-sale',
+  'covered-call': 't=buy-write',
+  'collar': 't=collar',
+  'long-put': 't=tail-hedge',
+  'long-put-spread': 't=put-spread',
+  'long-call-spread': 't=call-spread',
+  'risk-reversal': 't=risk-reversal',
+  'long-straddle': 't=buy-vol&h=0',
+};
+
 // The sections of every page, numbered in the order shown (Replication only on pages with a
 // replication slot).
 const SECTIONS = [
@@ -139,8 +155,10 @@ function render() {
   // Header: breadcrumb, name and tags.
   const strategy = entry.strategy;
   const head = el('header', 'strat-head');
-  // A vanilla page links to its backtest on the Trade page, at the right end of the row.
-  const backtest = entry.section === 'vanillas' && entry.live ? `<a class="crumb-side" href="../trade/builder.html?s=${entry.slug}">Backtest on ${UNDERLYINGS.find((u) => u.live).label} →</a>` : '';
+  // A vanilla page with a matching Trade guide template links to that template's result,
+  // at the right end of the row (BACKTEST).
+  const query = entry.section === 'vanillas' && BACKTEST[entry.slug];
+  const backtest = query ? `<a class="crumb-side" href="../trade/index.html?${query}">Backtest on ${UNDERLYINGS.find((u) => u.live).label} →</a>` : '';
   head.appendChild(el('nav', 'crumbs', `${backtest}<a href="./">${SECTION_NAMES[entry.section]}</a> / <a href="${entry.slug}.html" aria-current="page">${entry.name}</a>`));
   head.append(el('h1', null, entry.name), el('div', 'tags', tagsHTML(entry)));
   // A barrier's regime tag follows the controls.

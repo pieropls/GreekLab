@@ -392,10 +392,10 @@ export function pnlStats(xs, b) {
   return { n, median, mean: xs.reduce((a, c) => a + c, 0) / n, esEmp: esEmp(xs, null, 0.05), esKde: esKde(xs, null, b, 0.05), q05: sorted[Math.max(0, Math.ceil(0.05 * n) - 1)], losing: xs.filter((v) => v < 0).length / n };
 }
 
-// What one trade looks like (the Trade guide's result and the builder's factsheet): each
-// position or slice of a run, entry to exit, in % of its notional, through the note's
-// estimator; the cumulative view by default for a capped payoff (spreads, collars), where
-// the note shows the density misleads. trades: the run's perTrade.
+// What one trade looks like (the Trade guide's result): each position or slice of a run,
+// entry to exit, in % of its notional, through the note's estimator; the cumulative view by
+// default for a capped payoff (spreads, collars), where the note shows the density misleads.
+// trades: the run's perTrade.
 export function tradePanel(mount) {
   const box = el('div', 'g-pnl');
   const line = el('p', null, 'Each trade\'s P&amp;L, smoothed into a distribution. The left tail is the risk the Sharpe ratio hides.');

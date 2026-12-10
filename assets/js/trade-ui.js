@@ -1,6 +1,6 @@
-// Shared by the Trade pages (the guide, trade-guide.js; the builder, trade.js) and the notes
-// (notes.js): number and date formats, date axes, small tables and controls, the five metrics,
-// the search outputs. Needs D3 (vendor/d3, loaded before the modules).
+// Shared by the Trade guide (trade-guide.js) and the notes (notes.js): number and date
+// formats, date axes, small tables and controls, the five metrics, the search outputs.
+// Needs D3 (vendor/d3, loaded before the modules).
 
 import { chip, el, setOn } from './charts.js';
 import { fmt, fmtSigned } from './ui.js';
@@ -10,7 +10,6 @@ const d3 = window.d3;
 export const GEN = new URL('../../_gen/trade/', import.meta.url).href;
 export const GREY = '#C9C9C4';
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const clone = (x) => JSON.parse(JSON.stringify(x));
 export const q1 = (sel, root = document) => root.querySelector(sel);
 
 // ---------------------------------------------------------------------------
@@ -22,7 +21,6 @@ export const pctS = (v, dp = 1, why = 'not defined for this run') => (Number.isF
 export const pct = (v, dp = 1, why = 'not defined for this run') => (Number.isFinite(v) ? `${fmt(v, dp)}%` : na(why));
 export const num = (v, dp = 2, why = 'not defined for this run') => (Number.isFinite(v) ? fmt(v, dp) : na(why));
 export const signCls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
-export const monthText = (ym) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 export const shortDate = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
 export const plural = (n, w, ws = `${w}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? w : ws}`;
 export const pts = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–');
@@ -91,39 +89,6 @@ export function legend(items, shown, onToggle) {
     row.appendChild(b);
   }
   return row;
-}
-export function select(options, value, title, onChange, width = null) {
-  const wrap = el('span', 'sel');
-  const s = el('select');
-  s.title = title;
-  if (width) s.style.width = `${width}ch`;
-  for (const o of options) s.appendChild(Object.assign(el('option', null, o.label), { value: o.value }));
-  s.value = value;
-  s.addEventListener('change', () => onChange(s.value));
-  wrap.appendChild(s);
-  return wrap;
-}
-export function numberInput(value, title, onChange, { width = 4, min = -Infinity, max = Infinity, integer = true } = {}) {
-  const i = el('input', 'num');
-  Object.assign(i, { type: 'text', value, title, inputmode: 'decimal', autocomplete: 'off', spellcheck: false });
-  i.style.width = `${width + 0.5}ch`;
-  const read = () => {
-    const v = parseFloat(i.value.replace(',', '.'));
-    return Number.isFinite(v) ? (integer ? Math.round(v) : v) : NaN;
-  };
-  i.addEventListener('input', () => {
-    const v = read();
-    if (v >= min && v <= max) onChange(v);
-  });
-  i.addEventListener('change', () => {
-    let v = read();
-    if (!Number.isFinite(v)) v = +value;
-    v = Math.min(max, Math.max(min, v));
-    i.value = v;
-    value = v;
-    onChange(v);
-  });
-  return i;
 }
 // A collapsed box with its toggle as the first line (the Data and method style).
 export function foldBox(label, body, onOpen = null) {
@@ -195,7 +160,7 @@ export async function loadSearch(key) {
 }
 
 
-// Timeline of the first trading days of a run (the builder's and the guide's): one row per
+// Timeline of the first trading days of a run (the guide's): one row per
 // line (slices of a ladder packed into rows), a bar from entry to exit with its strike, a dot
 // at each entry; hover for the trade. res: a run with its trade log; legs: its strategy's.
 export const timelineText = (res, days) => (res.ladder

@@ -508,7 +508,7 @@ section('guide: each of the twelve templates at its default is a valid strategy 
   console.log(`      refused / entries on SPX, full span: ${refusalsByTemplate.join(', ')}`);
 });
 
-section('guide: every search strategy maps onto a template with the identical strategy object, or is the builder\'s only', () => {
+section('guide: every search strategy maps onto a template with the identical strategy object, or lies outside the guide', () => {
   const grid = searchGrid();
   const stored = JSON.parse(readFileSync(new URL('spx-search.json', GEN10), 'utf8')).strategies;
   check('the stored search is the grid', stored.length === grid.length && stored.every((x, i) => sameStrategy(x.strategy, grid[i].strategy)));
@@ -522,8 +522,8 @@ section('guide: every search strategy maps onto a template with the identical st
     const st = guideStrategy(g);
     check(`${x.name}: identical object`, JSON.stringify(st) === JSON.stringify(x.strategy), `${JSON.stringify(st)} vs ${JSON.stringify(x.strategy)}`);
   }
-  check('builder only: the four collars outside the guide\'s strike pairs', JSON.stringify(only) === JSON.stringify(['Collar 90/102, monthly', 'Collar 90/102, 91 days', 'Collar 95/110, monthly', 'Collar 95/110, 91 days']), only.join('; '));
-  console.log(`      ${grid.length - only.length} of ${grid.length} map onto a template; builder only: ${only.join(', ')}`);
+  check('outside the guide: the four collars off the guide\'s strike pairs', JSON.stringify(only) === JSON.stringify(['Collar 90/102, monthly', 'Collar 90/102, 91 days', 'Collar 95/110, monthly', 'Collar 95/110, 91 days']), only.join('; '));
+  console.log(`      ${grid.length - only.length} of ${grid.length} map onto a template; outside the guide: ${only.join(', ')}`);
   // Every guide state maps back onto itself.
   for (const T of TEMPLATES) for (const k of T.choices) {
     const g = { ...T.defaults, k };

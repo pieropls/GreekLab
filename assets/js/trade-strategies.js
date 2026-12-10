@@ -1,6 +1,6 @@
-// Strategies of the Trade page, as data and words: the shelf (ten desk classics), the search
-// grid (scripts/trade/search.mjs), names, the sentence and the rulebook generated from any
-// strategy object (backtest.js), and the URL encoding. Pure, no DOM.
+// Strategies of the Trade guide, as data and words: the search grid (scripts/trade/search.mjs),
+// the guide's goals and templates, names, and the rulebook generated from any
+// strategy object (backtest.js). Pure, no DOM.
 
 const month = { listed: 'monthly', minDays: 20 };
 const friday = { listed: 'weekly', minDays: 5 };
@@ -9,22 +9,6 @@ const leg = (side, type, expiry, strike, qty = 1) => ({ side, type, expiry, stri
 const index = { side: 1, type: 'index', qty: 1 };
 const atExpiry = { mode: 'single', roll: { atExpiry: true } };
 const S = (legs, schedule = atExpiry, more = {}) => ({ legs, schedule, notional: 100, hedge: false, ...more });
-
-// The shelf: [id, name, card text, strategy, search family].
-export const SHELF = [
-  ['put-write', 'Put-write 90%', 'Sell a 90% put each month, hold it to expiry.', S([leg(-1, 'put', month, { pct: 90 })]), 'putwrite'],
-  ['put-write-fridays', 'Put-write, 2nd and last Friday', 'Sell a 90% put on the 2nd and last Friday of each month, expiring at the next roll.',
-    S([leg(-1, 'put', { listed: 'nextRoll' }, { pct: 90 })], { mode: 'single', roll: { fridays: [2, 'last'] } }), 'putwrite'],
-  ['put-ladder', 'Daily put ladder', 'Sell a small slice of 1-month 90% puts every day.', S([leg(-1, 'put', days(30), { pct: 90 })], { mode: 'ladder', every: 1 }), 'putwrite'],
-  ['buy-write', 'Buy-write', 'Hold the index and sell a 102% call each month.', S([index, leg(-1, 'call', month, { pct: 102 })]), 'buywrite'],
-  ['collar', 'Collar', 'Hold the index, buy a 90% put, pay for it with a call.', S([index, leg(1, 'put', month, { pct: 90 }), leg(-1, 'call', month, { pct: 105 }, 'pays')]), 'collar'],
-  ['short-strangle', 'Short strangle', 'Sell 16-delta puts and calls each month.', S([leg(-1, 'put', month, { delta: 16 }), leg(-1, 'call', month, { delta: 16 })]), 'strangle'],
-  ['short-straddle-hedged', 'Short straddle, delta hedged', 'Sell at-the-money volatility, hedge the direction every day.',
-    S([leg(-1, 'call', month, { pct: 100 }), leg(-1, 'put', month, { pct: 100 })], atExpiry, { hedge: true }), 'straddle'],
-  ['tail-hedge', 'Tail hedge', 'Buy 3-month 80% puts, roll each month.', S([leg(1, 'put', days(91), { pct: 80 })], { mode: 'single', roll: { every: 21 } }), 'tail'],
-  ['call-spread', 'Call spread', 'Buy a 100–105% call spread each month.', S([leg(1, 'call', month, { pct: 100 }), leg(-1, 'call', month, { pct: 105 })]), 'callspread'],
-  ['risk-reversal', 'Risk reversal', 'Sell a 25-delta put to buy a 25-delta call each month.', S([leg(1, 'call', month, { delta: 25 }), leg(-1, 'put', month, { delta: 25 }, 'pays')]), 'riskreversal'],
-].map(([id, name, text, strategy, family]) => ({ id, name, text, strategy, family }));
 
 // ---------------------------------------------------------------------------
 // The search grid (notional 100). Each strategy has its family and the coordinates of the
@@ -80,7 +64,7 @@ function searchName({ family, map }) {
 // its legs from the step-5 choice, its choices (default first), the step-4 expiries it
 // offers, its step-6 defaults. The guide's state {t, e, k, r, x, h} (structure, expiry,
 // strike choice, schedule, size, hedge) gives a strategy object (guideStrategy); every
-// strategy of the search maps back onto one, or is the builder's only (guideOf).
+// strategy of the search maps back onto one, or lies outside the guide (guideOf).
 
 export const GOALS = [
   { id: 'premium', name: 'Collect premium', line: 'Sell insurance that usually expires worthless; you keep the premium and accept rare large losses.' },
@@ -137,7 +121,7 @@ export function guideStrategy({ t, e, k, r, x, h }) {
 const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v));
 export const sameStrategy = (a, b) => canon({ legs: a.legs, schedule: a.schedule, notional: a.notional ?? 100, hedge: !!a.hedge }) === canon({ legs: b.legs, schedule: b.schedule, notional: b.notional ?? 100, hedge: !!b.hedge });
 let GUIDE_INDEX = null;
-// The guide state of a strategy object, or null (the builder only).
+// The guide state of a strategy object, or null (outside the guide).
 export function guideOf(st) {
   if (!GUIDE_INDEX) {
     GUIDE_INDEX = new Map();
@@ -158,94 +142,18 @@ const join = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} a
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const num = (x) => String(+(+x).toFixed(2));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const sameExpiry = (a, b) => JSON.stringify(a.expiry) === JSON.stringify(b.expiry);
 const schedOf = (st) => st.schedule || atExpiry;
 
 export function strikeWords(L) {
   if (L.strike.delta != null) return `${num(L.strike.delta)}-delta`;
   return L.strike.pct === 100 ? 'at-the-money' : `${num(L.strike.pct)}%`;
 }
-export function expiryWords(e) {
-  if (e.days != null) return `expiring in ${e.days} days`;
-  if (e.listed === 'nextRoll') return 'expiring at the next roll date';
-  const what = e.listed === 'monthly' ? 'the third Friday' : 'the first Friday';
-  return e.minDays ? `expiring on ${what} at least ${plural(e.minDays, 'day')} away` : `expiring on ${what} after entry`;
-}
-export function rollWords(roll) {
+function rollWords(roll) {
   if (roll.fridays) return `on the ${join(roll.fridays.map((n) => ORD[n]))} Friday of each month`;
   if (roll.weekday) return 'every Friday';
   if (roll.every != null) return `every ${plural(roll.every, 'trading day')}`;
   if (roll.before != null) return `${plural(roll.before, 'day')} before expiry`;
   return 'at expiry';
-}
-
-// When positions are opened, as a sentence opener.
-function when(st) {
-  const sc = schedOf(st);
-  const opts = st.legs.filter((L) => L.type !== 'index');
-  if (sc.mode === 'ladder') return sc.every === 1 ? 'every trading day' : `every ${sc.every} trading days`;
-  const r = sc.roll || { atExpiry: true };
-  if (r.fridays || r.weekday) return rollWords(r);
-  if (r.every != null) return r.every === 1 ? 'every trading day' : `every ${r.every} trading days`;
-  const all = opts.every((L) => sameExpiry(L, opts[0]));
-  const e = opts[0]?.expiry || {};
-  const cycle = !all ? null : e.listed === 'monthly' ? 'each month' : e.listed === 'weekly' ? 'each week' : e.days != null ? `every ${e.days} days` : null;
-  return cycle || (r.before != null ? 'each time the first option nears expiry' : 'each time the first option expires');
-}
-
-// The option lines as one clause: "sell 16-delta puts and 16-delta calls, both expiring
-// ...", "buy 90% puts and sell enough 105% calls to pay for the puts, both expiring ...".
-function actions(st) {
-  const opts = st.legs.filter((L) => L.type !== 'index');
-  const ladder = schedOf(st).mode === 'ladder';
-  const allSame = opts.every((L) => sameExpiry(L, opts[0]));
-  const fixed = opts.filter((L) => L.qty !== 'pays');
-  const others = (L) => (fixed.length === 1 && fixed[0].type !== L.type ? `the ${fixed[0].type}s` : 'the others');
-  const what = (L) => `${L.qty !== 1 ? `${num(L.qty)} × ` : ''}${strikeWords(L)} ${L.type}s`;
-  const groups = [];
-  opts.forEach((L, i) => {
-    const verb = L.side > 0 ? 'buy' : 'sell';
-    const tail = allSame ? '' : ` ${expiryWords(L.expiry)}`;
-    if (L.qty === 'pays') {
-      groups.push({ text: L.side < 0 ? `sell enough ${strikeWords(L)} ${L.type}s${tail} to pay for ${others(L)}` : `buy as many ${strikeWords(L)} ${L.type}s${tail} as the premium of ${others(L)} pays for` });
-      return;
-    }
-    const item = `${ladder && i === 0 ? 'a slice of ' : ''}${what(L)}${tail}`;
-    const prev = groups.at(-1);
-    if (prev && prev.verb === verb) prev.items.push(item);
-    else groups.push({ verb, items: [item] });
-  });
-  const texts = groups.map((g) => g.text || `${g.verb} ${join(g.items)}`);
-  const body = texts.length > 1 && !allSame ? `${texts.slice(0, -1).join(', ')}, and ${texts.at(-1)}` : join(texts);
-  if (!allSame || !opts.length) return body;
-  return `${body}${opts.length > 1 ? `, ${opts.length === 2 ? 'both' : 'all'}` : ''} ${expiryWords(opts[0].expiry)}`;
-}
-
-function holding(st) {
-  const sc = schedOf(st);
-  const opts = st.legs.filter((L) => L.type !== 'index');
-  if (sc.mode === 'ladder') return 'hold each slice to expiry';
-  const r = sc.roll || { atExpiry: true };
-  const all = opts.every((L) => sameExpiry(L, opts[0]));
-  if (r.atExpiry) return all ? 'hold them to expiry' : 'hold them until the first one expires';
-  if (r.before != null) return `close them ${plural(r.before, 'day')} before ${all ? '' : 'the first one reaches its '}expiry and open new ones`;
-  if (r.every != null) return `close them after ${r.every === 1 ? 'a trading day' : `${r.every} trading days`} and open new ones`;
-  if (opts.every((L) => L.expiry.listed === 'nextRoll')) return 'hold them to expiry';
-  return 'close them on the next roll date and open new ones';
-}
-
-// The strategy in one sentence, for any combination of inputs.
-export function sentence(st) {
-  const opts = st.legs.filter((L) => L.type !== 'index');
-  const idx = st.legs.find((L) => L.type === 'index');
-  const n = `${num(st.notional ?? 100)}%`;
-  const hedge = st.hedge ? '; hedge the delta with the index every day' : '';
-  const ladder = schedOf(st).mode === 'ladder';
-  const idxText = idx ? `${idx.side > 0 ? 'hold' : 'sell short'} ${idx.qty === 1 ? '' : `${num(idx.qty)} × `}the index for ${n} of the strategy's value` : '';
-  if (!opts.length) return idx ? `${cap(idxText)}, dividends reinvested; keep the cash in T-bills${hedge}.` : 'Keep the whole strategy in T-bills.';
-  const cover = ladder ? `, the slices alive together covering ${n} of the strategy's value` : `, covering ${n} of the strategy's value`;
-  const core = `${when(st)}, ${actions(st)}${idx ? (ladder ? ', the slices alive together covering the same amount' : ', on the same amount') : cover}`;
-  return `${idx ? `${cap(idxText)}; ${core}` : cap(core)}; ${holding(st)}; keep the cash in T-bills${hedge}.`;
 }
 
 // The numbered rules of the strategy, as a desk rulebook states them. u: the underlying
@@ -290,49 +198,4 @@ export function rulebook(st, u, run = null) {
   rules.push(st.hedge ? 'Hedge: every day at the snapshot, the delta of the position is offset with the index, financed at the T-bill rate and earning its dividends.' : 'Hedge: none, the strategy keeps the delta of its options.');
   rules.push(`Benchmarks: the ${u.label} with dividends reinvested (implied from the option forwards) and the T-bill index, both 100 on the first day.`);
   return rules;
-}
-
-// ---------------------------------------------------------------------------
-// The URL: legs b|s c|p|i . expiry (d30 m20 w5 nr) . strike (p90 d16) . qty (1, pays);
-// schedule x | b5 | e21 | f2-last | fri | l1.
-
-export function encode(st) {
-  const legs = st.legs.map((L) => [L.side > 0 ? 'b' : 's', L.type[0],
-    ...(L.type === 'index' ? [] : [L.expiry.days != null ? `d${L.expiry.days}` : L.expiry.listed === 'nextRoll' ? 'nr' : `${L.expiry.listed[0]}${L.expiry.minDays ?? 0}`,
-      L.strike.delta != null ? `d${L.strike.delta}` : `p${L.strike.pct}`]), L.qty === 'pays' ? 'pays' : L.qty].join('.')).join('_');
-  const sc = schedOf(st);
-  const r = sc.roll || {};
-  const sched = sc.mode === 'ladder' ? `l${sc.every}` : r.fridays ? `f${r.fridays.join('-')}` : r.weekday ? 'fri' : r.every != null ? `e${r.every}` : r.before != null ? `b${r.before}` : 'x';
-  return { legs, sched, n: String(st.notional ?? 100), h: st.hedge ? '1' : '0' };
-}
-
-export function decode({ legs, sched, n, h }) {
-  const L = (legs || '').split('_').filter(Boolean).map((t) => {
-    const p = t.split('.');
-    const side = p[0] === 's' ? -1 : 1;
-    const type = { c: 'call', p: 'put', i: 'index' }[p[1]];
-    if (!type) return null;
-    const qty = (x) => (x === 'pays' ? 'pays' : +x > 0 ? +x : 1);
-    if (type === 'index') return { side, type, qty: qty(p[2]) };
-    const e = p[2] || 'm20';
-    const expiry = e === 'nr' ? { listed: 'nextRoll' } : e[0] === 'd' ? { days: +e.slice(1) || 30 } : { listed: e[0] === 'w' ? 'weekly' : 'monthly', minDays: +e.slice(1) || 0 };
-    const strike = p[3]?.[0] === 'd' ? { delta: +p[3].slice(1) || 25 } : { pct: +(p[3] || 'p100').slice(1) || 100 };
-    return { side, type, expiry, strike, qty: qty(p[4]) };
-  }).filter(Boolean);
-  const s = sched || 'x';
-  const schedule = s[0] === 'l' ? { mode: 'ladder', every: +s.slice(1) || 1 }
-    : { mode: 'single', roll: s === 'fri' ? { weekday: 'fri' } : s[0] === 'f' ? { fridays: s.slice(1).split('-').map((x) => (x === 'last' ? 'last' : +x)).filter((x) => x === 'last' || (x >= 1 && x <= 4)) }
-      : s[0] === 'e' ? { every: +s.slice(1) || 21 } : s[0] === 'b' ? { before: +s.slice(1) || 5 } : { atExpiry: true } };
-  return { legs: L, schedule, notional: +n > 0 ? +n : 100, hedge: h === '1' };
-}
-
-// A vanilla page's structure (LIVE, legs.js) as a single position on listed monthly
-// expiries, rolled at expiry: reference strikes become % of spot (reference spot 100), the
-// nearest expiry is the first third Friday at least 20 days away, a later one keeps its
-// distance (a 3M leg of a 1M/3M calendar: at least 20 + 61 days), stock becomes the index.
-export function fromVanilla(strategy) {
-  const near = Math.min(...strategy.legs.map((L) => L.T));
-  const legs = strategy.legs.map((L) => ({ side: L.side, type: L.type, expiry: { listed: 'monthly', minDays: 20 + Math.round((L.T - near) * 365) }, strike: { pct: L.K }, qty: L.qty }));
-  if (strategy.stock) legs.unshift({ side: Math.sign(strategy.stock), type: 'index', qty: Math.abs(strategy.stock) });
-  return S(legs);
 }

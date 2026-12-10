@@ -59,7 +59,7 @@ python3 -m venv ../greeklab-data/.venv
 ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py --underlying spx pull     # hours; newest day first, resumable
 ../greeklab-data/.venv/bin/python scripts/trade/pull_opra.py tbill                       # FRED DTB3, the 3-month T-bill
 ../greeklab-data/.venv/bin/python scripts/trade/build_surface.py --underlying spx
-node scripts/trade/search.mjs --underlying spx                                         # the ranking of section 07
+node scripts/trade/search.mjs --underlying spx                                         # the search behind the guide's Best on this period
 ```
 
 The period is `PERIOD_MONTHS` in `scripts/trade/config.py` (`None`: the whole history, from April 2013; while a pull runs, the build takes the newest contiguous span pulled). Another underlying is one entry of `UNDERLYINGS` there and in `assets/js/trade-underlyings.js`, with `live` set, and the same commands. The T-bill file (`_gen/trade/tbill.json`) is public data and committed.
@@ -76,7 +76,6 @@ vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>
 exotics/                   the same for the exotic products (index, pages, _template.html, greek.html)
 exotics/barriers.html      How barriers work: the eight barriers, the pricing rule, regular and reverse
 trade/index.html           Trade, the guide: six steps from the underlying to the result (trade-guide.js)
-trade/builder.html         Trade, the strategy builder (advanced): every input, the shelf, the search (trade.js)
 trade/pnl-distribution.html  Isabella Lai's note: kernel density estimation of option P&L (notes.js, kde.js)
 volatility/box-spreads.html  Isabella Lai's note: recovering many objects from box spreads (notes.js, box.js)
 volatility/surface.html    Build a volatility surface from scratch (vol-page.js; pipeline vol.js in vol-worker.js, 3D view vol-surface3d.js, vol.css); vol.js matches scripts/vol/surface.py on _gen/vol/ bit for bit (node tests/vol.test.mjs); price/ is a placeholder
@@ -92,12 +91,11 @@ assets/js/greek-page.js    renders every Greek page from the strategy file's <ar
 assets/js/charts.js        D3 charts: payoff and P&L, replication, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
 assets/js/backtest.js      Trade engine: the surface, Black on the forward, the calendar, the run, the metrics (pure functions)
-assets/js/trade.js         the strategy builder: shelf, builder, factsheet, charts, tables, the ranking
 assets/js/trade-guide.js   the Trade guide: the summary strip, the six steps, the result; backtest-worker.js runs the engine off the main thread, with a cache
-assets/js/trade-ui.js      shared by the Trade pages and the notes: formats, date axes, tables, controls, metrics, the timeline
+assets/js/trade-ui.js      shared by the Trade guide and the notes: formats, date axes, tables, controls, metrics, the timeline
 assets/js/notes.js         the two notes: math with their own delimiters, their figures, "On GreekLab's data", the trade P&L panel
 assets/js/kde.js, box.js   the notes' methods (pure): the Gaussian KDE and expected shortfall; the box-spread worked example
-assets/js/trade-strategies.js  the shelf, the search grid, the strategy's sentence and rulebook, the URL (pure)
+assets/js/trade-strategies.js  the guide's goals and twelve templates, the search grid, the rulebook (pure)
 assets/js/trade-underlyings.js  the underlyings of the Trade page (data only, mirrors scripts/trade/config.py)
 scripts/trade/             Databento pull, T-bills, surface build (Python), search.mjs (Node); config.py holds every setting
 _gen/trade/                the built surfaces (<key>-meta.json, -surface.bin, -validation.json, -fixture.json), the search (<key>-search.json, -search.bin), tbill.json

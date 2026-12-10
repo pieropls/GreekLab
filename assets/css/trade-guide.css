@@ -1,13 +1,13 @@
 /* The guided Trade page (trade/index.html, trade-guide.js): the header with the link to the
-   builder; the sticky summary strip (one chip per step, See the result); the step frame
+   KDE note; the sticky summary strip (one chip per step, See the result); the step frame
    (Step n of 6, the explanation, the choices as cards or chips, each with its Sharpe bar,
-   Back and Next); the results. The trade.js styles of greeklab.css (kpis, tables, rN,
-   method box, timeline) are reused. */
+   Back and Next); the results. The Trade styles of greeklab.css (kpis, tables, rN, method
+   box, timeline) are reused. */
 
 .guide { padding-top: 0; }
 .g-head { position: relative; }
 .g-head .lede { max-width: 760px; }
-.g-adv { position: absolute; right: 0; bottom: 2px; font-size: 13px; }
+.g-note { position: absolute; right: 0; bottom: 2px; font-size: 13px; }
 
 /* Summary strip. */
 .g-strip { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
