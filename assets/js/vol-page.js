@@ -1494,7 +1494,7 @@ STEPS[8] = (dur) => {
   }, dur);
   if (!g.querySelector('.legend-row')) g.insertAdjacentHTML('afterbegin', legendHTML([['sw-ink', 'implied'], ['sw-fit', 'local']]));
   const ratio = V.skewRatio(S.R.svi, T);
-  notice('local', `Near the money, the local skew is about twice the implied one (${ratio.toFixed(1)}× here): the implied smile is an average of the local one over the option's life.<span class="muted"> (Slopes at the money, at ${lab}.)</span>`);
+  notice('local', `Near the money, the local skew is steeper than the implied one (${ratio.toFixed(1)}× here, and twice at very short maturities): the implied smile is an average of the local one over the option's life.<span class="muted"> (Slopes at the money, at ${lab}.)</span>`);
 };
 SELECTED.add(8);
 
