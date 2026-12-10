@@ -150,6 +150,11 @@ code {
 .site-nav a { color: var(--muted); }
 .site-nav a:hover { color: var(--ink); text-decoration: none; }
 .site-nav a.current { color: var(--accent); }
+/* A section with several pages (ui.js SUBPAGES): its pages open under its link. */
+.site-nav .has-sub { position: relative; }
+.site-nav .sub { display: none; position: absolute; top: 100%; left: -14px; padding: 10px 14px; flex-direction: column; gap: 8px; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); z-index: 60; }
+.site-nav .sub::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+.site-nav .has-sub:hover .sub, .site-nav .has-sub:focus-within .sub { display: flex; }
 
 /* Tags: direction filled, volatility outlined, status muted. */
 
@@ -920,3 +925,30 @@ details.derivation .todo { margin: 0; }
 .ww-legend { color: var(--muted); margin: 0 0 20px; }
 .ww-legend .sw { display: inline-block; width: 14px; height: 10px; margin: 0 4px 0 10px; vertical-align: -1px; border: 1px solid var(--line); }
 .ww-legend .sw:first-child { margin-left: 0; }
+/* Price, layout: tags under a section title, chips that switch the charts of an Explore,
+   the method card, folded details. */
+.price .sec-tags { margin: -6px 0 16px; }
+.price .panel-tabs { align-items: center; margin: 4px 0 14px; }
+.price .panel-tabs .tabs-label { margin-right: 4px; }
+.price table.glance td:nth-child(2) { text-align: center; }
+.price details.derivation + details.derivation { margin-top: -4px; }
+.price .formula-box + p { margin-top: 0; }
+.price .pages-note { color: var(--muted); margin: 0 0 14px; }
+/* Price, interactions: a box of the map of methods grows when hovered, the small tree shows the
+   backward-induction step of a node, a chart outlines briefly when a case is loaded. */
+.map-methods .mm-zoom { transition: transform 0.18s ease; }
+.map-methods .mm-box.hot .mm-zoom { transform: scale(1.06); }
+.small-tree .node { transition: transform 0.15s ease; }
+.small-tree .node.hot { transform: scale(1.12); }
+.small-tree .node.hot rect, .small-tree .node.kid rect { stroke: var(--accent); stroke-width: 1.5; }
+.small-tree line { transition: stroke 0.15s ease; }
+.small-tree line.hot { stroke: var(--accent); stroke-width: 1.5; }
+.small-tree p.st-step { margin: 6px 0 2px; min-height: 1.6em; color: var(--ink); }
+.small-tree .st-step .st-v { color: var(--accent); }
+@keyframes price-flash { from { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 2px transparent; } }
+.price .flash { animation: price-flash 1.4s ease-out; border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .map-methods .mm-zoom, .small-tree .node { transition: none; }
+  .price .flash { animation: none; }
+}
+.map-methods a:hover { text-decoration: none; }

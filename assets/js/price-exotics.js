@@ -10,12 +10,12 @@ import { el, chip, setOn, C } from './charts.js';
 import { barrierPrice, barrierGreeks, asianPrice } from './bs.js';
 import { solveBarrierPDE } from './price-pde.js';
 import { tree } from './price-tree.js';
-import { turnbullWakeman, geometricAsianDiscrete } from './price-mc.js';
+import { turnbullWakeman, turnbullWakemanSeasoned, geometricAsianDiscrete } from './price-mc.js';
 import { surface3d } from './surface3d.js';
 import { wwKind } from './price-worker.js';
 import {
   GEN, GREY, DAY, q1, mountOf, lin, days, bar, P, addSection, modelChanged, watchVisibility, sectionChanged,
-  runJob, busyLine, lineChart, makeSurface, surfacePair, displayGrid, statusLine,
+  runJob, busyLine, lineChart, makeSurface, surfacePair, displayGrid, statusLine, formulaBoxes, panelTabs, blockTabs, revealPanel,
 } from './price.js';
 
 const CASES = ['reference', 'week', 'high-vol', 'high-rate'];
@@ -108,6 +108,7 @@ function whatWorksSection() {
     if (!a || a.dataset.target.includes('#')) return; // page 1 links navigate
     e.preventDefault();
     const t = mountOf(a.dataset.target);
+    revealPanel(t);
     window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 160, behavior: 'smooth' });
   });
 
@@ -503,7 +504,7 @@ function barrierSection() {
 // 03 Asian options: the arithmetic average on n dates, the geometric average as control and as
 // closed-form benchmark.
 
-const AS = { type: 'call', n: 50, logN: 5, seed: 7, antithetic: false, control: true };
+const AS = { type: 'call', n: 50, logN: 5, seed: 7, antithetic: false, control: true, elapsed: 75 };
 const nOf = (logN) => Math.round(10 ** logN);
 const asianOf = (p) => ({ ...p, type: AS.type, style: 'european' });
 // The arithmetic reference from the file (Reference case, n = 50).
@@ -572,6 +573,20 @@ function asianSection() {
   const twNote = chartNote(tHost);
   const twPanel = tHost.appendChild(el('div', 'panel wide'));
 
+  // Panel 2b: the price during the life, a surface over today's spot and the average so far
+  // (Turnbull-Wakeman on the dates left with the adjusted strike, live).
+  const lHost = mountOf('asians-life');
+  const lCtl = el('div', 'section-ctl');
+  lHost.appendChild(lCtl);
+  controlRow(lCtl, [
+    { key: 'elapsed', label: 'dates passed', title: 'share of the n averaging dates already fixed; the average so far A is on the second axis', min: 5, max: 95, step: 5, unit: '%' },
+  ], AS, () => drawLife(P())).row.style.setProperty('--cols', 3);
+  const lLine = statusLine(lHost);
+  const lNote = chartNote(lHost);
+  const lPanel = lHost.appendChild(el('div', 'panel wide'));
+  let lSurf = null;
+  let lKey = null;
+
   // Panel 3: the geometric average against n.
   const gHost = mountOf('asians-geometric');
   const gNote = chartNote(gHost);
@@ -599,6 +614,36 @@ function asianSection() {
     const tw = turnbullWakeman(q, AS.n);
     const mc = ref && Number.isFinite(ref.price) ? ref : null;
     twLine.innerHTML = `<span class="lab">Turnbull-Wakeman</span> ${fmt(tw, 4)} · <span class="lab">Monte Carlo with the geometric control</span> ${mc ? `${fmt(mc.price, 4)} ± ${fmt(1.96 * mc.se, 5)}` : 'computing…'} <span class="muted">(${AS.type}, n = ${AS.n}, at the bar's model)</span>${mc ? ` · <span class="lab">difference</span> ${fmt(tw - mc.price, 4)}` : ''}`;
+  }
+
+  function drawLife(p) {
+    const q = asianOf(p);
+    const n = AS.n;
+    const m = Math.min(n - 1, Math.max(1, Math.round((AS.elapsed / 100) * n)));
+    const Ss = lin(0.6 * q.K, 1.4 * q.K, 41);
+    const As = lin(0.6 * q.K, 1.6 * q.K, 31);
+    const z = new Float64Array(Ss.length * As.length);
+    As.forEach((A, j) => Ss.forEach((S, i) => {
+      z[j * Ss.length + i] = turnbullWakemanSeasoned({ ...q, S }, n, m, A);
+    }));
+    // Above A = nK/m the adjusted strike is negative: the call is in the money for sure.
+    const aSure = (n * q.K) / m;
+    const lines = aSure <= As[As.length - 1] ? [{ points: Ss.map((S) => [S, aSure, turnbullWakemanSeasoned({ ...q, S }, n, m, aSure)]), style: 'boundary' }] : [];
+    const left = (q.T * (n - m)) / n;
+    const atK = turnbullWakemanSeasoned({ ...q, S: q.K }, n, m, q.K);
+    lLine.innerHTML = `<span class="lab">at S = A = K</span> ${fmt(atK, 4)} · <span class="lab">the same option before any date</span> ${fmt(turnbullWakeman({ ...q, S: q.K }, n), 4)} <span class="muted">(${q.type}, ${m} of ${n} dates passed, ${fmt(left / DAY, 0)} days left, Turnbull-Wakeman)</span>`;
+    lNote.textContent = q.type === 'call'
+      ? `The price depends on two states, today's spot S and the average so far A. ${aSure <= As[As.length - 1] ? `Above A = ${fmt(aSure, 1)} (black line) the adjusted strike K* is negative: the call cannot finish out of the money and its price is linear in S and A.` : `The line where the call becomes certain to finish in the money, A = ${fmt(aSure, 1)}, lies above the grid: pass more dates to see it.`} Pass more dates and the surface tilts towards A: the fixings already made weigh more than the spot.`
+      : `The price depends on two states, today's spot S and the average so far A. ${aSure <= As[As.length - 1] ? `Above A = ${fmt(aSure, 1)} (black line) the put is worthless: the average cannot fall back below K.` : ''} Pass more dates and the surface tilts towards A: the fixings already made weigh more than the spot.`;
+    const key = keyOf(n, m, q.K);
+    if (!lSurf || key !== lKey) {
+      lKey = key;
+      lPanel.replaceChildren();
+      lSurf = surface3d(lPanel, {
+        x: Ss, y: As, z, lines, mode: 'value', xLabel: 'S', yLabel: 'A so far', zLabel: 'price',
+        readout: (S, A, v) => ({ head: `S ${fmt(S, 1)} · A ${fmt(A, 1)}`, rows: [['price', fmt(v, 4)], ['K*', fmt((n * q.K - m * A) / (n - m), 2)]] }),
+      });
+    } else lSurf.update({ z, lines });
   }
 
   function launch(p) {
@@ -698,6 +743,7 @@ function asianSection() {
   const sec = {
     tier1(p) {
       drawTW(p);
+      drawLife(p);
       drawConv(); // the control chip shows or hides a curve
     },
     tier2(p, coarse) {
@@ -714,6 +760,8 @@ const d3fmt = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString('en-US')
 async function start() {
   injectHeader();
   const main = q1('main.price');
+  formulaBoxes(main);
+  blockTabs(main);
   wrapDerivations(main);
   renderMath(main);
   toc(q1('.toc'), [
@@ -725,6 +773,7 @@ async function start() {
   whatWorksSection();
   barrierSection();
   asianSection();
+  panelTabs(mountOf('asians-mc'));
   modelChanged();
   watchVisibility();
   window.__priceReady = true;

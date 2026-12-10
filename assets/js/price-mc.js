@@ -878,6 +878,26 @@ export function turnbullWakeman(p, n) {
   return p.type === 'put' ? df * (K * normCdf(-d2) - M1 * normCdf(-d1)) : df * (M1 * normCdf(d1) - K * normCdf(d2));
 }
 
+// Turnbull-Wakeman during the life of the option: m of the n dates have passed, with average A
+// so far, and p.S is today's spot (today is date m, time mT/n). The final average is
+// (mA + (n - m) R)/n with R the average of the n - m dates left, so the payoff is
+// ((n - m)/n) (R - K*)+ with K* = (nK - mA)/(n - m): an Asian on the remaining dates with an
+// adjusted strike. When K* <= 0 the call is exercised for sure and is linear in S and A
+// (the put is worth zero). m = 0 is turnbullWakeman itself.
+export function turnbullWakemanSeasoned(p, n, m, A) {
+  if (m <= 0) return turnbullWakeman(p, n);
+  if (m >= n) {
+    const payoff = p.type === 'put' ? Math.max(p.K - A, 0) : Math.max(A - p.K, 0);
+    return payoff;
+  }
+  const k = n - m;
+  const w = k / n;
+  const Ks = (n * p.K - m * A) / k;
+  const q = { ...p, T: (p.T * k) / n };
+  if (Ks <= 0) return p.type === 'put' ? 0 : w * Math.exp(-p.r * q.T) * (asianM1(q, k) - Ks);
+  return w * turnbullWakeman({ ...q, K: Ks }, k);
+}
+
 // One path's averages on the dates from normals Z (sign +1 or -1 for the antithetic path).
 function averages(Z, n, x0, drift, vol, sign, out) {
   let x = x0;

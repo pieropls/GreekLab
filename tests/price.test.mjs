@@ -9,7 +9,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { price as bsPrice, greeks as bsGreeks, digitalGreeks, barrierPrice, barrierGreeks, asianPrice } from '../assets/js/bs.js';
 import { solvePDE, explicitSteps, solveBarrierPDE } from '../assets/js/price-pde.js';
 import { tree, treeConvergence, boyleLauN, boyleLauNs } from '../assets/js/price-tree.js';
-import { mcEuropean, mcConvergence, mcSurface, lsm, mcGreeks, mcHeston, drawNormals, normalStream, mcBarrier, mcBarrierBias, mcBarrierSurface, bgkPrice, mcAsian, mcAsianConvergence, mcGeometricCheck, geometricAsianDiscrete, turnbullWakeman, asianM1, distinctAverages } from '../assets/js/price-mc.js';import { cx, cfHeston, cumulants, cos, hestonP1P2, impliedVol, sigmaEff } from '../assets/js/price-fourier.js';
+import { mcEuropean, mcConvergence, mcSurface, lsm, mcGreeks, mcHeston, drawNormals, normalStream, mcBarrier, mcBarrierBias, mcBarrierSurface, bgkPrice, mcAsian, mcAsianConvergence, mcGeometricCheck, geometricAsianDiscrete, turnbullWakeman, turnbullWakemanSeasoned, asianM1, distinctAverages } from '../assets/js/price-mc.js';import { cx, cfHeston, cumulants, cos, hestonP1P2, impliedVol, sigmaEff } from '../assets/js/price-fourier.js';
 import { project, sortQuads, DEFAULT_VIEW } from '../assets/js/surface3d.js';
 import { mulberry32 } from '../assets/js/mc.js';
 
@@ -696,6 +696,46 @@ section('Asians: distinctAverages non-decreasing in N; count(10) > 10 x 11 and c
   check('count(10) > 110', counts[9] > 10 * 11, `${counts[9]}`);
   check('count(20) > 21000', counts[19] > 1000 * 21, `${counts[19]}`);
   check('at most 2^N', counts.every((c, i) => c <= 2 ** (i + 1)));
+});
+
+section('Asians: Turnbull-Wakeman during the life (m of n dates passed, average A so far): m = 0 and m = n, parity, continuity where K* = 0, against Monte Carlo', () => {
+  const n = 50;
+  near('m = 0 is turnbullWakeman', turnbullWakemanSeasoned(call, n, 0, 123), turnbullWakeman(call, n), 1e-14);
+  near('m = n is the payoff', turnbullWakemanSeasoned(call, n, n, 107), 7, 1e-14);
+  for (const [m, A] of [[10, 95], [25, 100], [40, 104]]) {
+    const k = n - m;
+    const q = { ...call, T: (R.T * k) / n };
+    const Ks = (n * R.K - m * A) / k;
+    const want = (k / n) * Math.exp(-R.r * q.T) * (asianM1(q, k) - Ks);
+    near(`parity m ${m}, A ${A}`, turnbullWakemanSeasoned(call, n, m, A) - turnbullWakemanSeasoned(putR, n, m, A), want, 1e-12);
+  }
+  const aSure = (n * R.K) / 40;
+  near('continuous at K* = 0 (m 40)', turnbullWakemanSeasoned(call, n, 40, aSure - 1e-7), turnbullWakemanSeasoned(call, n, 40, aSure + 1e-7), 1e-5);
+  check('put worthless when K* <= 0', turnbullWakemanSeasoned(putR, n, 40, aSure + 1) === 0);
+  // Monte Carlo on the dates left, from today's spot S.
+  const rand = mulberry32(11);
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  for (const [m, A] of [[25, 95], [25, 105], [40, 110]]) {
+    const dt = R.T / n;
+    const N = 100000;
+    let sum = 0;
+    let sq = 0;
+    for (let j = 0; j < N; j++) {
+      let x = Math.log(R.S);
+      let a = 0;
+      for (let i = m + 1; i <= n; i++) {
+        x += (R.r - 0.5 * R.sigma * R.sigma) * dt + R.sigma * Math.sqrt(dt) * gauss();
+        a += Math.exp(x);
+      }
+      const v = Math.exp(-R.r * (n - m) * dt) * Math.max((m * A + a) / n - R.K, 0);
+      sum += v;
+      sq += v * v;
+    }
+    const mean = sum / N;
+    const se = Math.sqrt((sq / N - mean * mean) / N);
+    const tw = turnbullWakemanSeasoned(call, n, m, A);
+    check(`m ${m}, A ${A}: within 0.02 + 3 se of Monte Carlo`, Math.abs(tw - mean) <= 0.02 + 3 * se, `TW ${tw}, MC ${mean} +- ${se}`);
+  }
 });
 
 // ---------------------------------------------------------------------------

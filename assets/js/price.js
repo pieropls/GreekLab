@@ -13,7 +13,7 @@
 // bar, the tiers, the worker client, the line chart and the surface defaults. Page 1 starts
 // only where its own mounts are present.
 
-import { injectHeader, renderMath, wrapDerivations, toc, controlRow, fmt, DAYS_PER_YEAR } from './ui.js';
+import { injectHeader, renderMath, wrapDerivations, toc, controlRow, fmt, formulaBox, DAYS_PER_YEAR } from './ui.js';
 import { el, chip, setOn, C } from './charts.js';
 import { price as bsPrice, greeks as bsGreeks, digitalGreeks, d1d2, normCdf } from './bs.js';
 import { GREEKS } from './greeks.js';
@@ -312,11 +312,26 @@ export function surfacePair(host) {
   host.appendChild(row);
   return { a, b, row };
 }
+// Two surfaces side by side in one .panels row (price and error) are linked: rotating one
+// rotates the other, and hovering a node shows the same node on both.
+const ROWS = new WeakMap();
 export function makeSurface(host, grid, z, { mode = 'value', zLabel = 'price', lines = [], name = 'value' } = {}) {
-  return surface3d(host, {
+  const row = host.parentElement && host.parentElement.classList.contains('panels') ? host.parentElement : null;
+  const peers = () => (row ? (ROWS.get(row) || []).filter((x) => x !== surf && x.node.isConnected) : []);
+  const surf = surface3d(host, {
     x: grid.S, y: grid.tau.map(days), z, mode, lines, xLabel: 'S', yLabel: 'τ (days)', zLabel,
     readout: (s, t, v) => ({ head: `S ${fmt(s, 1)} · τ ${fmt(t, 0)} days`, rows: [[name, fmt(v, mode === 'diverging' ? 6 : 4)]] }),
+    onHover: (i, j) => peers().forEach((x) => x.showNode(i, j)),
+    onView: (v) => peers().forEach((x) => x.setView(v)),
   });
+  if (row) {
+    const list = ROWS.get(row) || [];
+    const other = list.find((x) => x.node.isConnected);
+    list.push(surf);
+    ROWS.set(row, list);
+    if (other) surf.setView(other.view);
+  }
+  return surf;
 }
 // Clip range for surfaces that may blow up (unstable explicit runs): the reference's range,
 // widened by its span on each side.
@@ -343,7 +358,7 @@ const tickFmt = logFmt;
 
 // Line chart: linear or log axes, optional 95% bands, dashed guide lines, legend through chips,
 // hover readout (header, then swatch, label and value per series).
-export function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog = false, yLog = false, xFormat = null, valueFormat = (v) => fmt(v, 4), legend = true, readout = true } = {}) {
+export function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog = false, yLog = false, xFormat = null, valueFormat = (v) => fmt(v, 4), legend = true, readout = true, pick = false } = {}) {
   const wrap = el('div', 'pchart');
   const chips = el('div', 'ctl-chips');
   const box = el('div', 'plot');
@@ -367,7 +382,21 @@ export function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog =
   const hidden = new Set();
   let data = null;
   let width = 0;
+  // pick: hovering the plot selects the nearest series, drawn in the accent
+  // colour while every other series turns grey. onPick lets a caller mirror
+  // the selection in another chart (see setHot).
+  let hot = null;
+  let onPick = null;
   const m = { top: 40, right: 24, bottom: 56, left: 64 };
+
+  function applyHot() {
+    const on = hot !== null && data && data.series.some((s) => s.id === hot);
+    gSeries.selectAll('path.series')
+      .attr('stroke', (s) => (!on ? s.color : s.id === hot ? C.accent : GREY))
+      .attr('stroke-opacity', (s) => (!on || s.id === hot ? null : 0.35))
+      .attr('stroke-width', (s) => (on && s.id === hot ? 2.4 : s.width || 2));
+    if (on) gSeries.selectAll('path.series').filter((s) => s.id === hot).raise();
+  }
 
   function legendChips() {
     chips.replaceChildren();
@@ -437,11 +466,42 @@ export function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog =
     gSeries.selectAll('path').data(shown.filter((s) => !s.noLine), (s) => s.id).join('path').attr('class', 'series')
       .attr('stroke', (s) => s.color).attr('stroke-width', (s) => s.width || 2).attr('stroke-dasharray', (s) => s.dash || null)
       .attr('d', (s) => lineGen(s.points));
+    applyHot();
     gDots.selectAll('g').data(shown.filter((s) => s.dots), (s) => s.id).join('g').each(function each(s) {
       d3.select(this).selectAll('circle').data(s.points.filter((p) => okX(p[0]) && okY(p[1]))).join('circle')
         .attr('r', s.dotRadius || 2.5).attr('fill', s.color).attr('fill-opacity', s.dotOpacity || 1).attr('cx', (p) => x(p[0])).attr('cy', (p) => y(p[1]));
     });
 
+    if (pick) {
+      overlay.style('cursor', 'crosshair').on('pointermove', (e) => {
+        const [px, py] = d3.pointer(e, g.node());
+        const xv = x.invert(px);
+        let best = null;
+        let dist = Infinity;
+        for (const s of shown) {
+          const pts = s.points;
+          const k = Math.min(pts.length - 1, Math.max(1, d3.bisector((q) => q[0]).left(pts, xv)));
+          const [x0, y0] = pts[k - 1];
+          const [x1, y1] = pts[k];
+          const yv = x1 === x0 ? y1 : y0 + ((y1 - y0) * (xv - x0)) / (x1 - x0);
+          const dpx = Math.abs(y(yv) - py);
+          if (dpx < dist) {
+            dist = dpx;
+            best = s.id;
+          }
+        }
+        if (best !== hot) {
+          hot = best;
+          applyHot();
+          if (onPick) onPick(hot);
+        }
+      }).on('pointerleave', () => {
+        hot = null;
+        applyHot();
+        if (onPick) onPick(null);
+      });
+      return;
+    }
     if (!readout) return;
     overlay.on('pointermove', (e) => {
       const [px] = d3.pointer(e, g.node());
@@ -476,6 +536,13 @@ export function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog =
       if (ids !== d.series.map((s) => s.id).join()) legendChips();
       draw();
     },
+    setHot(id) {
+      hot = id;
+      applyHot();
+    },
+    onPick(cb) {
+      onPick = cb;
+    },
   };
 }
 
@@ -499,21 +566,26 @@ function greekLine(res, ref) {
 function overviewFigure(host) {
   const W = 1000;
   const H = 230;
-  const box = (x, y, w, label, href, head = false) => `<a href="${href}"><rect x="${x}" y="${y}" width="${w}" height="40" rx="2" class="${head ? 'head' : ''}"/><text x="${x + w / 2}" y="${y + 25}" text-anchor="middle">${label}</text></a>`;
-  const line = (x1, y1, x2, y2, cls = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}"/>`;
+  const box = (x, y, w, label, href, route, tipText, head = false) => `<a href="${href}" class="mm-box" data-route="${route}"><title>${tipText}</title><g class="mm-zoom" style="transform-origin: ${x + w / 2}px ${y + 20}px"><rect x="${x}" y="${y}" width="${w}" height="40" rx="2" class="${head ? 'head' : ''}"/><text x="${x + w / 2}" y="${y + 25}" text-anchor="middle">${label}</text></g></a>`;
+  const line = (x1, y1, x2, y2, route, cls = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}" data-route="${route}"/>`;
   host.innerHTML = `<svg class="map-methods" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="The map of methods: the PDE route and the expectation route, joined by Feynman-Kac">
-    <text x="150" y="16" text-anchor="middle" class="col">PDE route</text>
-    <text x="700" y="16" text-anchor="middle" class="col">expectation route</text>
-    ${line(260, 50, 560, 50, 'fk')}<text x="410" y="42" text-anchor="middle" class="fk-label">Feynman-Kac</text>
-    ${line(150, 70, 150, 150)}
-    ${line(700, 70, 700, 110)}${line(530, 110, 870, 110)}${line(530, 110, 530, 150)}${line(700, 110, 700, 150)}${line(870, 110, 870, 150)}
-    ${box(40, 30, 220, 'Black-Scholes PDE', '#pde', true)}
-    ${box(560, 30, 280, 'risk-neutral expectation', '#risk-neutral', true)}
-    ${box(40, 150, 220, 'finite differences', '#finite-differences')}
-    ${box(450, 150, 160, 'binomial trees', '#trees')}
-    ${box(620, 150, 160, 'Monte Carlo', '#monte-carlo')}
-    ${box(790, 150, 160, 'Fourier', '#fourier')}
+    <text x="150" y="16" text-anchor="middle" class="col" data-route="pde">PDE route</text>
+    <text x="700" y="16" text-anchor="middle" class="col" data-route="exp">expectation route</text>
+    ${line(260, 50, 560, 50, 'fk', 'fk')}<text x="410" y="42" text-anchor="middle" class="fk-label" data-route="fk">Feynman-Kac</text>
+    ${line(150, 70, 150, 150, 'pde')}
+    ${line(700, 70, 700, 110, 'exp')}${line(530, 110, 870, 110, 'exp')}${line(530, 110, 530, 150, 'both')}${line(700, 110, 700, 150, 'exp')}${line(870, 110, 870, 150, 'exp')}
+    ${box(40, 30, 220, 'Black-Scholes PDE', '#pde', 'pde', 'Section 02: the equation every price satisfies', true)}
+    ${box(560, 30, 280, 'risk-neutral expectation', '#risk-neutral', 'exp', 'Section 04: the price as a discounted expected payoff', true)}
+    ${box(40, 150, 220, 'finite differences', '#finite-differences', 'pde', 'Section 03: solve the PDE on a grid')}
+    ${box(450, 150, 160, 'binomial trees', '#trees', 'both', 'Section 05: both routes, an explicit scheme and a discrete expectation')}
+    ${box(620, 150, 160, 'Monte Carlo', '#monte-carlo', 'exp', 'Section 06: average simulated payoffs')}
+    ${box(790, 150, 160, 'Fourier', '#fourier', 'exp', 'Section 08: price from the characteristic function')}
   </svg>`;
+  // Hovering a box enlarges it and turns it blue; the rest of the figure does not change.
+  for (const a of host.querySelectorAll('.mm-box')) {
+    a.addEventListener('pointerenter', () => a.classList.add('hot'));
+    a.addEventListener('pointerleave', () => a.classList.remove('hot'));
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -765,9 +837,12 @@ function rnExplore(host) {
   host.appendChild(row);
   a.appendChild(el('p', 'panel-title small', 'under ℙ: drift μ'));
   b.appendChild(el('p', 'panel-title small', 'under ℚ: drift r'));
-  const opts = { height: 280, xLabel: 't (days)', yLabel: 'S', legend: false, readout: false };
+  const opts = { height: 280, xLabel: 't (days)', yLabel: 'S', legend: false, readout: false, pick: true };
   const cP = lineChart(a, opts);
   const cQ = lineChart(b, opts);
+  // Path i uses the same normals in both panels: hovering one lights it in both.
+  cP.onPick((id) => cQ.setHot(id));
+  cQ.onPick((id) => cP.setHot(id));
   host.appendChild(el('h4', 'chart-title', 'Density of the spot at expiry'));
   const chips = el('div', 'ctl-chips');
   const measures = [['Q', 'ℚ (bank account)', 'the risk-neutral measure, drift r'], ['S', 'ℚˢ (stock)', 'the stock measure, drift r + σ²']].map(([id, text, title]) => {
@@ -796,7 +871,7 @@ function rnExplore(host) {
       cP.render({ series: series(pp, GREY), guides: kLine, yDomain });
       cQ.render({ series: series(Q, C.accent), guides: kLine, yDomain });
       const price = referencePrice(p);
-      label.innerHTML = `<span class="lab">${productName()} price</span> ${Number.isFinite(price) ? fmt(price, 4) : 'computing…'} <span class="muted">· μ = ${fmt(RN.mu, 0)}%, 20 paths each, the same normals</span>`;
+      label.innerHTML = `<span class="lab">${productName()} price</span> ${Number.isFinite(price) ? fmt(price, 4) : 'computing…'} <span class="muted">· μ = ${fmt(RN.mu, 0)}%, 20 paths each, the same normals; hover a path to follow it in both panels</span>`;
       // Density of S_T: ln S_T normal, drift r - sigma^2/2 under Q, r + sigma^2/2 under Q^S.
       const m = Math.log(p.S) + (p.r + (RN.stock ? 0.5 : -0.5) * p.sigma * p.sigma) * p.T;
       const s = p.sigma * Math.sqrt(p.T);
@@ -970,16 +1045,47 @@ function smallTree(host, t, p) {
   const xOf = (j) => 70 + (j * (W - 140)) / n;
   const yOf = (j, k) => (H - 24) / 2 - (2 * k - j) * 30;
   const parts = [];
+  // Node (j, k): step j, k up moves; its children are (j + 1, k + 1) up and (j + 1, k) down.
   for (let j = 0; j < n; j++) for (let k = 0; k <= j; k++) {
-    parts.push(`<line x1="${xOf(j)}" y1="${yOf(j, k)}" x2="${xOf(j + 1)}" y2="${yOf(j + 1, k + 1)}"/><line x1="${xOf(j)}" y1="${yOf(j, k)}" x2="${xOf(j + 1)}" y2="${yOf(j + 1, k)}"/>`);
+    parts.push(`<line x1="${xOf(j)}" y1="${yOf(j, k)}" x2="${xOf(j + 1)}" y2="${yOf(j + 1, k + 1)}" data-from="${j}-${k}"/><line x1="${xOf(j)}" y1="${yOf(j, k)}" x2="${xOf(j + 1)}" y2="${yOf(j + 1, k)}" data-from="${j}-${k}"/>`);
   }
   for (let j = 0; j <= n; j++) for (let k = 0; k <= j; k++) {
     const ex = t.nodes.exercised && t.nodes.exercised[j][k];
-    parts.push(`<g class="node${ex ? ' ex' : ''}"><rect x="${xOf(j) - 46}" y="${yOf(j, k) - 18}" width="92" height="36" rx="2"/><text x="${xOf(j)}" y="${yOf(j, k) - 3}" text-anchor="middle">S ${fmt(t.nodes.S[j][k], 2)}</text><text x="${xOf(j)}" y="${yOf(j, k) + 12}" text-anchor="middle" class="v">V ${fmt(t.nodes.V[j][k], 3)}</text></g>`);
+    parts.push(`<g class="node${ex ? ' ex' : ''}" data-id="${j}-${k}" style="transform-origin: ${xOf(j)}px ${yOf(j, k)}px"><rect x="${xOf(j) - 46}" y="${yOf(j, k) - 18}" width="92" height="36" rx="2"/><text x="${xOf(j)}" y="${yOf(j, k) - 3}" text-anchor="middle">S ${fmt(t.nodes.S[j][k], 2)}</text><text x="${xOf(j)}" y="${yOf(j, k) + 12}" text-anchor="middle" class="v">V ${fmt(t.nodes.V[j][k], 3)}</text></g>`);
   }
   for (let j = 0; j <= n; j++) parts.push(`<text x="${xOf(j)}" y="${H - 6}" text-anchor="middle" class="t">t = ${fmt(days(t.nodes.t[j]), 1)} d</text>`);
+  const hint = 'Hover a node: its value is computed from the two nodes one step ahead.';
   host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Binomial tree with four steps">${parts.join('')}</svg>` +
+    `<p class="st-step small">${hint}</p>` +
     `<p class="muted small">u = ${fmt(t.u, 4)}, d = ${fmt(t.d, 4)}, q = ${fmt(t.q, 4)}${p.style === 'american' ? '; outlined in red: nodes where exercise is optimal' : ''}.</p>`;
+  const svg = host.querySelector('svg');
+  const step = host.querySelector('.st-step');
+  const dt = t.nodes.t[1] - t.nodes.t[0];
+  const disc = Math.exp(-p.r * dt);
+  const payoff = (S) => (p.type === 'call' ? Math.max(S - p.K, 0) : Math.max(p.K - S, 0));
+  const V = (j, k) => t.nodes.V[j][k];
+  for (const g of svg.querySelectorAll('.node')) {
+    const [j, k] = g.dataset.id.split('-').map(Number);
+    g.addEventListener('pointerenter', () => {
+      g.classList.add('hot');
+      if (j < n) {
+        svg.querySelector(`[data-id="${j + 1}-${k + 1}"]`).classList.add('kid');
+        svg.querySelector(`[data-id="${j + 1}-${k}"]`).classList.add('kid');
+        svg.querySelectorAll(`line[data-from="${j}-${k}"]`).forEach((l) => l.classList.add('hot'));
+        const cont = disc * (t.q * V(j + 1, k + 1) + (1 - t.q) * V(j + 1, k));
+        const sum = `e<sup>−rΔt</sup>[q · ${fmt(V(j + 1, k + 1), 3)} + (1 − q) · ${fmt(V(j + 1, k), 3)}] = ${fmt(disc, 4)} × [${fmt(t.q, 4)} · ${fmt(V(j + 1, k + 1), 3)} + ${fmt(1 - t.q, 4)} · ${fmt(V(j + 1, k), 3)}] = <span class="st-v">${fmt(cont, 3)}</span>`;
+        step.innerHTML = p.style === 'american'
+          ? `Step ${j}, S = ${fmt(t.nodes.S[j][k], 2)}: continuation ${sum}; exercise K − S = ${fmt(p.K - t.nodes.S[j][k], 3)}; V = the larger, <span class="st-v">${fmt(V(j, k), 3)}</span>.`
+          : `Step ${j}, S = ${fmt(t.nodes.S[j][k], 2)}: V = ${sum}.`;
+      } else {
+        step.innerHTML = `Expiry, S = ${fmt(t.nodes.S[j][k], 2)}: V = payoff = ${p.type === 'call' ? '(S − K)<sup>+</sup>' : '(K − S)<sup>+</sup>'} = <span class="st-v">${fmt(payoff(t.nodes.S[j][k]), 3)}</span>.`;
+      }
+    });
+    g.addEventListener('pointerleave', () => {
+      svg.querySelectorAll('.hot, .kid').forEach((x) => x.classList.remove('hot', 'kid'));
+      step.textContent = hint;
+    });
+  }
 }
 
 // "Where it breaks" for trees: q outside (0, 1).
@@ -1511,11 +1617,116 @@ function fourierExplore(host) {
 }
 
 // ---------------------------------------------------------------------------
+// Layout helpers shared by both pages.
+
+// A div.fbox in the page holds one display formula (div.eq) and, optionally, its
+// derivations (details.derivation): it becomes the site's formula box, the formula
+// centred in a frame with a "Derivation ↓" toggle that opens the derivation inside it.
+export function formulaBoxes(root) {
+  for (const w of root.querySelectorAll('div.fbox')) {
+    const eqs = [...w.querySelectorAll(':scope > .eq')];
+    const formula = el('div');
+    for (const e of eqs) formula.append(...e.childNodes);
+    w.replaceWith(formulaBox(formula, [...w.querySelectorAll(':scope > details.derivation')]));
+  }
+}
+
+// One chart at a time: the children of an Explore mount are split into panels, each
+// starting at an h4.chart-title (its label) or at an untitled chart; the controls and
+// the status line before the first panel stay visible. A row of chips switches panels.
+// Returns {show(label)}; does nothing with fewer than two panels.
+const VISUAL = ['panels', 'panel', 'pchart', 'small-tree', 'lsm', 'table-wrap'];
+const isVisual = (n) => VISUAL.some((c) => n.classList.contains(c)) || (n.tagName === 'DIV' && !n.className);
+export function panelTabs(mount, { untitled = 'Surfaces', rename = {} } = {}) {
+  const kids = [...mount.children];
+  const segs = [];
+  let cur = null;
+  kids.forEach((n, i) => {
+    const next = kids[i + 1];
+    const startsTitled = n.tagName === 'H4' && n.classList.contains('chart-title');
+    const statusBeforeChart = n.matches('p.pstatus') && next && isVisual(next) && cur && cur.els.some(isVisual);
+    const untitledChart = isVisual(n) && (!cur || cur.els.some(isVisual));
+    if (startsTitled) cur = { label: n.textContent.trim(), els: [] };
+    else if (statusBeforeChart || untitledChart) cur = { label: untitled, els: [] };
+    else if (!cur) return; // controls and status before the first panel
+    if (cur !== segs.at(-1)) segs.push(cur);
+    cur.els.push(n);
+  });
+  if (segs.length < 2) return { show() {} };
+  const row = el('div', 'ctl-chips panel-tabs');
+  row.appendChild(el('span', 'tabs-label small muted', 'Show'));
+  const chips = segs.map((sg) => {
+    const c = el('button', 'chip', rename[sg.label] || sg.label);
+    c.type = 'button';
+    c.addEventListener('click', () => show(sg.label));
+    row.appendChild(c);
+    return c;
+  });
+  segs[0].els[0].before(row);
+  function show(label) {
+    const k = Math.max(0, segs.findIndex((sg) => sg.label === label || rename[sg.label] === label));
+    segs.forEach((sg, i) => sg.els.forEach((n) => { n.style.display = i === k ? '' : 'none'; }));
+    chips.forEach((c, i) => setOn(c, i === k));
+  }
+  show(segs[0].label);
+  return { show, row };
+}
+
+// Whole subsections as tabs: the div.xpanel children of a div.xtabs (each with a
+// data-label) are shown one at a time, with a row of chips above them.
+const XTABS = new WeakMap();
+export function blockTabs(root) {
+  for (const box of root.querySelectorAll('div.xtabs')) {
+    const panels = [...box.querySelectorAll(':scope > .xpanel')];
+    if (panels.length < 2) continue;
+    const row = el('div', 'ctl-chips panel-tabs');
+    row.appendChild(el('span', 'tabs-label small muted', 'Show'));
+    const chips = panels.map((pn, i) => {
+      const c = el('button', 'chip', pn.dataset.label);
+      c.type = 'button';
+      c.addEventListener('click', () => show(i));
+      row.appendChild(c);
+      return c;
+    });
+    box.prepend(row);
+    function show(k) {
+      panels.forEach((pn, i) => { pn.style.display = i === k ? '' : 'none'; });
+      chips.forEach((c, i) => setOn(c, i === k));
+    }
+    panels.forEach((pn, i) => XTABS.set(pn, () => show(i)));
+    show(0);
+  }
+}
+// Shows the tab that holds a node, if it is in a hidden one.
+export function revealPanel(node) {
+  const pn = node && node.closest('.xpanel');
+  if (pn && XTABS.has(pn)) XTABS.get(pn)();
+}
+
+// The chips of a "Where it breaks" row also open the panel that shows the case and
+// bring it into view. panelOf: one label per chip, in order.
+export function breaksToPanels(breaksMount, tabs, panelOf) {
+  breaksMount.querySelectorAll('.chip').forEach((c, i) => c.addEventListener('click', () => {
+    if (!panelOf[i]) return;
+    tabs.show(panelOf[i]);
+    (tabs.row || breaksMount).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // A brief outline on the chart that the case changed.
+    const shown = tabs.row ? [...tabs.row.parentElement.children].filter((x) => x.style.display !== 'none' && /\b(panels|panel|pchart)\b/.test(x.className)) : [];
+    shown.forEach((x) => {
+      x.classList.remove('flash');
+      void x.offsetWidth;
+      x.classList.add('flash');
+    });
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // Start.
 
 async function start() {
   injectHeader();
   const main = q1('main.price');
+  formulaBoxes(main);
   wrapDerivations(main);
   renderMath(main);
   toc(q1('.toc'), [
@@ -1548,6 +1759,18 @@ async function start() {
   ['pde-explore', 'fd-explore', 'rn-explore', 'tree-explore', 'mc-explore', 'greeks-explore', 'fourier-explore'].forEach((key, i) => {
     sections[i].el = mountOf(key).closest('section');
   });
+  // One chart at a time in each Explore, and the "Where it breaks" chips open theirs.
+  const tabs = {
+    fd: panelTabs(mountOf('fd-explore'), { rename: { 'Convergence at S = K': 'Convergence' } }),
+    rn: panelTabs(mountOf('rn-explore'), { untitled: 'Paths under ℙ and ℚ', rename: { 'Density of the spot at expiry': 'Density of S(T)' } }),
+    tree: panelTabs(mountOf('tree-explore'), { rename: { 'A tree with four steps': 'Four steps' } }),
+    mc: panelTabs(mountOf('mc-explore'), { rename: { 'Price and error surfaces': 'Surfaces' } }),
+    greeks: panelTabs(mountOf('greeks-explore'), { rename: { 'Error against the bump size h': 'Error against h', 'Delta of a digital call': 'Digital delta' } }),
+    fourier: panelTabs(mountOf('fourier-explore'), { rename: { 'Implied volatility surface': 'Implied vol', 'Price surface under Heston': 'Price surface', 'Convergence of COS, and Monte Carlo for contrast': 'Convergence', 'The trap: two forms of the characteristic function': 'The trap', 'Check with Monte Carlo': 'Monte Carlo check' } }),
+  };
+  breaksToPanels(mountOf('fd-breaks'), tabs.fd, ['Surfaces', 'Gamma at one week', 'Surfaces']);
+  breaksToPanels(mountOf('tree-breaks'), tabs.tree, ['Surfaces']);
+  breaksToPanels(mountOf('mc-breaks'), tabs.mc, ['Variance reduction', 'Convergence']);
   modelChanged(); // every section starts stale; the observer draws those on screen
   watchVisibility();
   window.__priceReady = true;

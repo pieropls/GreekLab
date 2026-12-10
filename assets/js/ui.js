@@ -11,14 +11,29 @@ const SECTIONS = [
   ['volatility', 'Volatility'],
 ];
 
+// Sections with several pages: hovering (or focusing) the section's link in the header
+// opens a small menu of its pages. Written as objects so that the header test of
+// tests/bs.test.mjs, which reads the [slug, Name] pairs above, sees the six sections only.
+const SUBPAGES = {
+  price: [{ href: 'price/', label: 'Price 01: Theory and Vanillas' }, { href: 'price/exotics.html', label: 'Price 02: Exotics' }],
+};
+
 export const DAYS_PER_YEAR = 365;
 
 export function injectHeader() {
   const rel = location.pathname.startsWith(ROOT.pathname) ? location.pathname.slice(ROOT.pathname.length) : '';
   const current = rel.split('/')[0];
+  const here = location.pathname.replace(/index\.html$/, '');
   const links = SECTIONS.map(([slug, name]) => {
     const cur = slug === current ? ' class="current" aria-current="page"' : '';
-    return `<a href="${new URL(slug + '/', ROOT).pathname}"${cur}>${name}</a>`;
+    const link = `<a href="${new URL(slug + '/', ROOT).pathname}"${cur}>${name}</a>`;
+    const pages = SUBPAGES[slug];
+    if (!pages) return link;
+    const items = pages.map(({ href, label }) => {
+      const path = new URL(href, ROOT).pathname;
+      return `<a href="${path}"${path === here ? ' class="current" aria-current="page"' : ''}>${label}</a>`;
+    }).join('');
+    return `<span class="nav-item has-sub">${link}<span class="sub" role="menu" aria-label="${name} pages">${items}</span></span>`;
   }).join('');
   const header = document.createElement('header');
   header.className = 'site-header';

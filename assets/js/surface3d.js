@@ -2,6 +2,8 @@
 // orthographic projection with azimuth and elevation, painter's algorithm (farthest quads
 // drawn first). Drag rotates (elevation 10 to 80 degrees), double click resets the view;
 // hover highlights the nearest grid node and shows a readout. NaN cells are not drawn.
+// Two surfaces can be linked (onHover/onView with showNode/setView): they then rotate and
+// show the hovered node together.
 // project and sortQuads are pure and exported for the tests; nothing touches the DOM until
 // surface3d() is called. D3 (vendor/d3) is read from window when drawing.
 //
@@ -9,7 +11,8 @@
 //   s.update({z, lines});      fast path: same grid, new values
 //   s.update({x, y, z});       new grid
 // z: 2D array [y][x] or a flat array of length y.length * x.length (row per y).
-// mode: 'value' (sequential ramp from the page tone to the accent) or 'diverging' (two
+// mode: 'value' (sequential ramp from the page tone to the accent) or 'diverging' (red below
+// zero, green above, as the P&L charts of the strategy pages; two
 // hues around a neutral 0, bounds +-max|z|). lines: [{points: [[x, y, z], ...], style}].
 // readout(xv, yv, zv): a string, or {head, rows: [[label, value], ...]}.
 
@@ -69,6 +72,8 @@ export function surface3d(mount, opts) {
     yLabel: opts.yLabel || 'y',
     zLabel: opts.zLabel || (opts.mode === 'diverging' ? 'error' : 'price'),
     readout: opts.readout || null,
+    onHover: opts.onHover || null, // (i, j) of the hovered node, or null: for a linked surface
+    onView: opts.onView || null, // the view after a rotation: for a linked surface
     zClip: opts.zClip || null,
     view: { ...DEFAULT_VIEW },
     width: 0,
@@ -235,10 +240,11 @@ export function surface3d(mount, opts) {
     // Quads, painted from the farthest.
     const accent = token('--accent', '#2F5BEA');
     const neg = token('--neg', '#C2362F');
+    const pos = token('--pos', '#1F8A4C');
     const bg = token('--bg', '#FAFAF8');
     const d3 = window.d3;
     const ramp = state.mode === 'diverging'
-      ? (t) => (t < 0.5 ? d3.interpolateRgb(neg, '#F2F2EE')(t * 2) : d3.interpolateRgb('#F2F2EE', accent)((t - 0.5) * 2))
+      ? (t) => (t < 0.5 ? d3.interpolateRgb(neg, '#F2F2EE')(t * 2) : d3.interpolateRgb('#F2F2EE', pos)((t - 0.5) * 2))
       : d3.interpolateRgb(d3.interpolateRgb(bg, accent)(0.08), accent);
     const quads = [];
     for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -298,6 +304,11 @@ export function surface3d(mount, opts) {
     }
     if (!hit) return unhover();
     const id = hit.reduce((best, n) => (Math.hypot(geo.PX[n] - px, geo.PY[n] - py) < Math.hypot(geo.PX[best] - px, geo.PY[best] - py) ? n : best));
+    showAt(id);
+    state.onHover?.(id % geo.nx, Math.floor(id / geo.nx));
+  }
+  function showAt(id) {
+    const r = svg.getBoundingClientRect();
     const i = id % geo.nx;
     const j = Math.floor(id / geo.nx);
     dot.style.display = '';
@@ -321,6 +332,7 @@ export function surface3d(mount, opts) {
   function unhover() {
     dot.style.display = 'none';
     tip.classList.remove('show');
+    state.onHover?.(null);
   }
 
   // Rotation.
@@ -335,6 +347,7 @@ export function surface3d(mount, opts) {
     state.view.azimuth = drag.view.azimuth - (e.clientX - drag.x) * 0.4;
     state.view.elevation = Math.min(80, Math.max(10, drag.view.elevation + (e.clientY - drag.y) * 0.3));
     draw();
+    state.onView?.({ ...state.view });
   });
   const end = () => {
     drag = null;
@@ -345,6 +358,7 @@ export function surface3d(mount, opts) {
   svg.addEventListener('dblclick', () => {
     state.view = { ...DEFAULT_VIEW };
     draw();
+    state.onView?.({ ...state.view });
   });
 
   const resize = () => {
@@ -365,6 +379,21 @@ export function surface3d(mount, opts) {
       if (next.mode) state.mode = next.mode;
       if ('zClip' in next) state.zClip = next.zClip;
       if (next.zLabel) state.zLabel = next.zLabel;
+      draw();
+    },
+    // For a linked surface: show node (i, j), or hide the marker with null; follow a view.
+    // Neither calls back, so two linked surfaces cannot loop.
+    showNode(i, j) {
+      if (!geo || drag) return;
+      if (i == null || i >= geo.nx || j >= geo.PX.length / geo.nx || !Number.isFinite(state.z[j * geo.nx + i])) {
+        dot.style.display = 'none';
+        tip.classList.remove('show');
+        return;
+      }
+      showAt(j * geo.nx + i);
+    },
+    setView(view) {
+      state.view = { ...view };
       draw();
     },
     get lastRenderMs() {
