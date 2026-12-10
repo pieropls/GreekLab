@@ -7,6 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { makeSurface, surfaceFrom, vol, forward, discount, option, black, strikeOf, run, backtest, metrics, factsheet, calendar, listedExpiry, rollDates, dayNumber, isoOf, PARTS, DAYS_PER_YEAR } from '../assets/js/backtest.js';
 import { mulberry32, polar } from '../assets/js/mc.js';
+import { withCash, validate, entryPnl } from '../assets/js/backtest.js';
+import { TEMPLATES, GUIDE_EXPIRIES, guideStrategy, guideOf, sameStrategy, searchGrid } from '../assets/js/trade-strategies.js';
 
 let passed = 0;
 const failures = [];
@@ -476,6 +478,56 @@ section('page run: backtest() returns the strategy, its twin with the hedge swit
   check('a timeline of the first 60 days', bt.main.timeline.length >= 2 && bt.main.timeline.every((b) => b.from < 60));
   const refused = backtest(s, strat([put(-1, 30, { pct: 20 })]), { step: 0.01 });
   check('a strike outside the data on every entry: one sentence', /outside the data/.test(refused.error || ''), refused.error);
+});
+
+// Batch 10: the guide's twelve structures (trade-strategies.js) on the full SPX surface, and
+// the mapping of the batch-09 search onto them.
+const GEN10 = new URL('../_gen/trade/', import.meta.url);
+const spxFull = (() => {
+  const meta = JSON.parse(readFileSync(new URL('spx-meta.json', GEN10), 'utf8'));
+  const buf = readFileSync(new URL('spx-surface.bin', GEN10));
+  return withCash(surfaceFrom(meta, new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4)), JSON.parse(readFileSync(new URL('tbill.json', GEN10), 'utf8')));
+})();
+const refusalsByTemplate = [];
+
+section('guide: each of the twelve templates at its default is a valid strategy and runs over the full SPX span', () => {
+  check('twelve templates', TEMPLATES.length === 12);
+  for (const T of TEMPLATES) {
+    const st = guideStrategy(T.defaults);
+    check(`${T.id}: valid`, validate(st) === null, validate(st));
+    check(`${T.id}: default choice is the first`, T.defaults.k === T.choices[0]);
+    check(`${T.id}: expiries offered`, T.expiries.every((e) => GUIDE_EXPIRIES[e]) && T.expiries.includes(T.defaults.e));
+    const res = run(spxFull, st, { step: 5, log: false });
+    check(`${T.id}: runs`, !res.error && res.entries.length > 0, res.error);
+    check(`${T.id}: NAV finite`, res.nav.every(Number.isFinite));
+    // A refused entry is reported in the result and counted (the page says so).
+    check(`${T.id}: refusals counted`, Array.isArray(res.refused) && res.refused.every((r) => r.date && r.error));
+    refusalsByTemplate.push(`${T.id} ${res.refused.length}/${res.entries.length + res.refused.length}`);
+  }
+  console.log(`      refused / entries on SPX, full span: ${refusalsByTemplate.join(', ')}`);
+});
+
+section('guide: every search strategy maps onto a template with the identical strategy object, or is the builder\'s only', () => {
+  const grid = searchGrid();
+  const stored = JSON.parse(readFileSync(new URL('spx-search.json', GEN10), 'utf8')).strategies;
+  check('the stored search is the grid', stored.length === grid.length && stored.every((x, i) => sameStrategy(x.strategy, grid[i].strategy)));
+  const only = [];
+  for (const x of grid) {
+    const g = guideOf(x.strategy);
+    if (!g) {
+      only.push(x.name);
+      continue;
+    }
+    const st = guideStrategy(g);
+    check(`${x.name}: identical object`, JSON.stringify(st) === JSON.stringify(x.strategy), `${JSON.stringify(st)} vs ${JSON.stringify(x.strategy)}`);
+  }
+  check('builder only: the four collars outside the guide\'s strike pairs', JSON.stringify(only) === JSON.stringify(['Collar 90/102, monthly', 'Collar 90/102, 91 days', 'Collar 95/110, monthly', 'Collar 95/110, 91 days']), only.join('; '));
+  console.log(`      ${grid.length - only.length} of ${grid.length} map onto a template; builder only: ${only.join(', ')}`);
+  // Every guide state maps back onto itself.
+  for (const T of TEMPLATES) for (const k of T.choices) {
+    const g = { ...T.defaults, k };
+    check(`${T.id} ${k}: guideOf(guideStrategy) is the same strategy`, sameStrategy(guideStrategy(guideOf(guideStrategy(g))), guideStrategy(g)));
+  }
 });
 
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);
