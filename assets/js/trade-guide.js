@@ -381,7 +381,7 @@ RENDER[1] = (job) => {
   STEP.body.appendChild(grid);
   for (const u of LIVE) {
     const c = card({
-      name: u.label, text: LINES[u.key], on: state.u === u.key, bar: false, facts: '<span class="g-busy">computing…</span>',
+      name: u.label, text: LINES[u.key], on: state.u === u.key, bar: false, facts: 'computing…',
       onClick: async () => {
         if (state.u === u.key) return;
         state.u = u.key;
@@ -560,7 +560,7 @@ RENDER[4] = (job) => {
     items.push({ g: { ...state, e }, bar: c.bar, card: c.el });
   }
   if (fridays) {
-    const note = el('p', 'g-note', 'You chose to re-strike on the 2nd and last Friday (step 6): each option then expires at the next roll, so there is no expiry to choose. ');
+    const note = el('p', 'g-hint', 'You chose to re-strike on the 2nd and last Friday (step 6): each option then expires at the next roll, so there is no expiry to choose. ');
     const a = el('a', null, 'Change it in step 6');
     a.href = '#';
     a.addEventListener('click', (ev) => { ev.preventDefault(); openStep(6); });
@@ -609,8 +609,8 @@ RENDER[5] = (job) => {
   // The payoff at expiry of the chosen structure, its strikes marked, and the implied odds.
   const pr = priced(state);
   const date = fmtDate(surf.dates[surf.dates.findLastIndex((d) => d <= period().end)]);
-  side.appendChild(el('p', 'g-note', `${T.name} at ${choiceName(T, state.k).toLowerCase()}, priced on ${date}, the last day of the period: its P&L at expiry, per 100 of notional, against the index at expiry.`));
-  if (pr.error) side.appendChild(el('p', 'g-note', pr.error));
+  side.appendChild(el('p', 'g-hint', `${T.name} at ${choiceName(T, state.k).toLowerCase()}, priced on ${date}, the last day of the period: its P&L at expiry, per 100 of notional, against the index at expiry.`));
+  if (pr.error) side.appendChild(el('p', 'g-hint', pr.error));
   else {
     const fig = el('figure', 'chart');
     side.appendChild(fig);
@@ -665,8 +665,8 @@ RENDER[6] = (job) => {
     if (weekly) c.bar.remove();
     else i1.push({ g: { ...state, r }, bar: c.bar, card: c.el });
   }
-  const tlText = el('p', 'g-note');
-  const tl = el('div', 'timeline');
+  const tlText = el('p', 'g-hint');
+  const tl = el('div', 'timeline plot');
   b1.append(tlText, tl);
   const b2 = block('Size', '1× means the options cover the strategy\'s value once. Desks often lever out-of-the-money option selling so it runs at a volatility close to the index\'s; leverage multiplies the gains and the crashes alike.');
   const g2 = el('div', 'g-cards c4');

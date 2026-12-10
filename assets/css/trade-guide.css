@@ -17,7 +17,6 @@
 .g-chip:hover { border-color: var(--accent); }
 .g-chip.on { border-color: var(--ink); }
 .g-go { flex: none; }
-.g-go[hidden] { display: none; }
 
 /* The step frame. */
 .g-step { border: 1px solid var(--line); border-radius: 2px; padding: 22px 26px 20px; margin: 24px 0 0; }
@@ -26,9 +25,7 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-explain { max-width: 820px; }
 .g-explain p { margin: 0 0 14px; }
 .g-star-note { font-size: 12px; color: var(--muted); margin: 18px 0 0; }
-.g-star-note[hidden] { display: none; }
 .g-nav { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
-.g-nav .chip[hidden] { display: none; }
 .g-nav .chip:first-child { margin-right: auto; }
 
 /* Choice cards: name, line, the bar, its numbers; the chosen one outlined in ink. */
@@ -90,14 +87,15 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-block { margin: 0 0 22px; }
 .g-block h3 { font-size: 15px; margin: 0 0 2px; }
 .g-block > p.def { font-size: 12px; color: var(--muted); margin: 0 0 10px; max-width: 860px; }
-.g-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
-.g-note:empty { display: none; }
+.g-hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.g-hint:empty { display: none; }
+/* The step-6 timeline's tip: sentences, not the plot tip's rows. */
+.timeline.plot .tip { display: block; }
 .g-custom { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 4px; }
 
 /* Results. */
 .g-results { margin-top: 8px; }
 main.guide .g-results h2 { font-size: 24px; margin: 48px 0 16px; }
-.g-results h3 { font-size: 17px; margin: 36px 0 12px; }
 .g-sentence { font-size: 19px; line-height: 1.55; letter-spacing: -0.01em; max-width: 900px; margin: 0 0 18px; }
 .g-results .refused:empty { display: none; }
 .g-ends { display: flex; gap: 8px; margin: 40px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }

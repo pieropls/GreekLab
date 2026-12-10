@@ -3,7 +3,6 @@
    their captions, her tables (right-aligned columns on the decimal point), the four figures
    redrawn natively, and each note's section "On GreekLab's data". */
 
-.note .crumbs { margin-bottom: 12px; }
 .note .strat-head h1 { margin-bottom: 18px; }
 .note .lead { margin: 0 0 8px; }
 
@@ -43,9 +42,6 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; }
 .on-data .chart { margin: 0 0 8px; }
 .on-data p.computed { margin: 12px 0 8px; }
 .on-data .limit { font-size: 13px; color: var(--muted); }
-.on-data .events { display: inline-flex; gap: 6px; margin-left: 18px; }
-.on-data .events:empty { display: none; }
-.on-data .plot .brush { fill: var(--accent); fill-opacity: 0.08; }
 .on-data .up { color: var(--pos); }
 .on-data .down { color: var(--neg); }
 

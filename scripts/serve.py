@@ -1,8 +1,6 @@
 """Serve GreekLab locally: python3 scripts/serve.py [port] (default 8000), from any directory.
-
-Every response carries Cache-Control: no-store, so a browser never mixes cached modules
-with new ones after an update. Serves the repo root on 127.0.0.1 only; dotfiles (.env,
-.git) are refused."""
+Every response carries Cache-Control: no-store, so a browser never mixes cached modules with
+new ones after an update. Serves the repo root on 127.0.0.1 only; dotfiles (.env, .git) are refused."""
 import functools, http.server, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -20,5 +18,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
 
 
+http.server.ThreadingHTTPServer.request_queue_size = 128  # a page asks for dozens of files at once
 print(f'GreekLab at http://localhost:{PORT}/ (Ctrl-C to stop)', flush=True)
 http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(Handler, directory=str(ROOT))).serve_forever()
