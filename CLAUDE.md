@@ -88,7 +88,11 @@
 - Tables: fixed layout, shared widths per kind; math-only columns centered.
 
 ## Trade page
-- trade/index.html, rendered by assets/js/trade.js; engine assets/js/backtest.js (pure, no DOM);
+- trade/index.html is the guide (trade-guide.js, trade-guide.css): six steps, one decision each (underlying,
+  period, goal and structure, expiry, strike, how it is run), every choice with its Sharpe bar computed live
+  (★ on the best, with hindsight), then the result. Its twelve structures are templates in
+  trade-strategies.js (guideStrategy, guideOf); every run in a Web Worker (backtest-worker.js) with a cache.
+- trade/builder.html (the advanced builder), rendered by assets/js/trade.js; engine assets/js/backtest.js (pure, no DOM);
   shelf, search grid, sentence, rulebook and URL in assets/js/trade-strategies.js (pure).
   A sticky bar (underlying, period, Find the best), then 01 Strategy shelf · 02 Your strategy ·
   03 Factsheet · 04 Why · 05 When it pays · 06 Delta hedging · 07 Find the best · 08 Data and
@@ -112,8 +116,14 @@
 - Formats: returns in % with one decimal and a sign (daily averages two), dates 12 Mar 2026,
   missing values n/a with the reason on hover, numeric columns right-aligned (rN classes).
 
+## Notes
+- Isabella Lai's notes: volatility/box-spreads.html and trade/pnl-distribution.html, her LaTeX converted
+  verbatim (math between \( \) and \[ \] only, rendered by notes.js), her data figures as images in
+  assets/img/notes/; no bylines. Each ends with GreekLab's own section "On GreekLab's data". Methods in
+  kde.js and box.js (pure).
+
 ## Tests
-- node tests/bs.test.mjs, tests/barrier-mc.mjs and tests/backtest.test.mjs pass. Every formula in code is covered (finite differences,
+- node tests/bs.test.mjs, tests/barrier-mc.mjs, tests/backtest.test.mjs and tests/notes.test.mjs pass. Every formula in code is covered (finite differences,
   parity, reference values, PDE, bounds). Each live strategy has its exposure tags for all
   ten Greeks, its breakevens, and one <article> per Greek in GREEKS order.
 

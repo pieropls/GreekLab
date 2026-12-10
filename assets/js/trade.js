@@ -15,7 +15,7 @@ import {
   GREY, MONTHS, clone, q1, na, pctS, pct, num, signCls, monthText, shortDate, plural, pts, level, parseDate, dateTicks, xsOf, snapper, yRange, logTicks, table, legend, select, numberInput, foldBox, loadSearch, monthlyMetrics, monthsIn, METRICS, GEN, timelineText, drawTimeline,
 } from './trade-ui.js';
 import { tradePanel } from './notes.js';
-import { SHELF, FAMILIES, sentence, rulebook, encode, decode, fromVanilla, strikeWords } from './trade-strategies.js';
+import { SHELF, FAMILIES, sentence, rulebook, encode, decode, fromVanilla, strikeWords, guideOf } from './trade-strategies.js';
 
 const d3 = window.d3;
 
@@ -71,6 +71,21 @@ function writeURL() {
     if (state.to) q.set('to', state.to);
   } else if (state.period !== 'all') q.set('p', state.period);
   history.replaceState(null, '', `${location.pathname}?${q.toString()}`);
+  // Back to the guide with the same strategy, when it is one of the guide's.
+  const g = guideOf(state.st);
+  const back = q1('.crumb-side');
+  if (back) {
+    const b = new URLSearchParams({ u: state.u });
+    const P = { all: 'all', '2013-19': 'calm', 2020: 'covid', 2022: 'bear', '3y': '3y', '1y': '1y' };
+    if (state.period === 'custom') {
+      const p = periodDates();
+      b.set('from', p.start);
+      b.set('to', p.end);
+    } else b.set('p', P[state.period]);
+    if (g) for (const [k, v] of Object.entries(g)) b.set(k, k === 'h' ? (v ? '1' : '0') : String(v));
+    back.href = g ? `index.html?${b.toString()}` : 'index.html';
+    back.title = g ? 'The same strategy in the guided mode' : 'This strategy is not one of the guide\'s twelve: the guided mode starts from its first step';
+  }
 }
 // The numbers typed in the roll rules, kept when switching rule.
 function rememberNums() {

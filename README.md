@@ -75,7 +75,10 @@ vanillas/_template.html    empty strategy page: copy it to add a strategy
 vanillas/greek.html        one Greek of one page: greek.html?s=<slug>&g=<greek>
 exotics/                   the same for the exotic products (index, pages, _template.html, greek.html)
 exotics/barriers.html      How barriers work: the eight barriers, the pricing rule, regular and reverse
-trade/index.html           Trade: systematic option strategies on index options, tested on real prices (trade.js)
+trade/index.html           Trade, the guide: six steps from the underlying to the result (trade-guide.js)
+trade/builder.html         Trade, the strategy builder (advanced): every input, the shelf, the search (trade.js)
+trade/pnl-distribution.html  Isabella Lai's note: kernel density estimation of option P&L (notes.js, kde.js)
+volatility/box-spreads.html  Isabella Lai's note: recovering many objects from box spreads (notes.js, box.js)
 price/ volatility/         placeholders with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
@@ -89,7 +92,11 @@ assets/js/greek-page.js    renders every Greek page from the strategy file's <ar
 assets/js/charts.js        D3 charts: payoff and P&L, replication, Greek tiles, Greek chart, sparkline; strike controls
 assets/js/ui.js            header, control rows, table of contents, tags, closed-form box, KaTeX
 assets/js/backtest.js      Trade engine: the surface, Black on the forward, the calendar, the run, the metrics (pure functions)
-assets/js/trade.js         the Trade page: shelf, builder, factsheet, charts, tables, the ranking
+assets/js/trade.js         the strategy builder: shelf, builder, factsheet, charts, tables, the ranking
+assets/js/trade-guide.js   the Trade guide: the summary strip, the six steps, the result; backtest-worker.js runs the engine off the main thread, with a cache
+assets/js/trade-ui.js      shared by the Trade pages and the notes: formats, date axes, tables, controls, metrics, the timeline
+assets/js/notes.js         the two notes: math with their own delimiters, their figures, "On GreekLab's data", the trade P&L panel
+assets/js/kde.js, box.js   the notes' methods (pure): the Gaussian KDE and expected shortfall; the box-spread worked example
 assets/js/trade-strategies.js  the shelf, the search grid, the strategy's sentence and rulebook, the URL (pure)
 assets/js/trade-underlyings.js  the underlyings of the Trade page (data only, mirrors scripts/trade/config.py)
 scripts/trade/             Databento pull, T-bills, surface build (Python), search.mjs (Node); config.py holds every setting
@@ -98,6 +105,7 @@ assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite
 tests/barrier-mc.mjs       barrier Monte Carlo check (run by hand)
+tests/notes.test.mjs       the notes: the KDE's properties, the box example's printed values
 tests/backtest.test.mjs    Trade engine tests
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
 docs/screenshots/<batch>/  visual checks per batch, at 1440px

@@ -346,7 +346,7 @@ function sparkPayoff(pts2) {
 // The structure of a guide state priced on day i of the surface (the last day of the period
 // by default): its legs with their strikes and premiums, and its P&L at expiry per 100 of
 // notional against the index at expiry in % of the entry level.
-function priced(g, i = surf.dates.indexOf(period().end)) {
+function priced(g, i = surf.dates.findLastIndex((d) => d <= period().end)) {
   const T = templateOf(g.t);
   const st = guideStrategy({ ...g, r: g.r === 'fridays' ? 'expiry' : g.r });
   const isT = calendar(surf);
@@ -616,7 +616,7 @@ RENDER[5] = (job) => {
   }
   // The payoff at expiry of the chosen structure, its strikes marked, and the implied odds.
   const pr = priced(state);
-  const date = fmtDate(surf.dates[pr.i ?? surf.n - 1]);
+  const date = fmtDate(surf.dates[surf.dates.findLastIndex((d) => d <= period().end)]);
   side.appendChild(el('p', 'g-note', `${T.name} at ${choiceName(T, state.k).toLowerCase()}, priced on ${date}, the last day of the period: its P&L at expiry, per 100 of notional, against the index at expiry.`));
   if (pr.error) side.appendChild(el('p', 'g-note', pr.error));
   else {
@@ -921,7 +921,7 @@ async function renderResults() {
   R.zoom = null;
   R.reset.hidden = true;
   drawValue();
-  R.caption.textContent = 'Both start at 100. Drag across a chart to zoom, double-click to reset.';
+  R.caption.textContent = 'Every line starts at 100. Drag across a chart to zoom, double-click to reset.';
   R.trades.draw(res.perTrade, { capped: templateOf(state.t).kind === 'pair', ladder: res.ladder });
   // Year by year.
   R.years.replaceChildren(table([28, 24, 24, 24], ['Year', 'Strategy', 'Cash', `${u.label} with dividends`], sh.calendar.map((y, k) => {
