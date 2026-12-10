@@ -108,7 +108,7 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .svi-how { margin: 0 0 14px; }
 
 /* 3D surface (steps 8 and 9) */
-.vol .s3d { position: relative; height: 520px; cursor: grab; outline: none; user-select: none; touch-action: none; }
+.vol .s3d { position: relative; height: 580px; cursor: grab; outline: none; user-select: none; touch-action: none; }
 .vol .s3d:active { cursor: grabbing; }
 .vol .s3d:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .vol .s3d canvas { display: block; width: 100%; height: 100%; }
@@ -123,7 +123,7 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .hint button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
 .vol .hint button:hover { text-decoration: underline; }
 .vol .surface-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
-.vol .surface-pair .s3d { height: 440px; }
+.vol .surface-pair .s3d { height: 500px; }
 .vol .contour-label { font-size: 10px; fill: #111111; paint-order: stroke; stroke: rgba(250, 250, 248, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 
 /* The VIX (step 10) */

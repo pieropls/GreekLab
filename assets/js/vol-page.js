@@ -410,7 +410,7 @@ function markDot(i) {
 
 // Each figure's height once drawn (1440px, the calm day): the placeholder takes it, so that
 // nothing moves when the figures arrive.
-const FIG_H = { quotes: 429, 'quote-table': 40, clean: 483, parity: 556, rates: 330, solve: 489, ivs: 418, smiles: 408, term: 352, skew: 352, svi: 599, 'svi-table': 777, 'arb-switch': 90, density: 431, g: 200, calendar: 408, surface: 639, local: 711, 'local-slice': 328, vix: 761 };
+const FIG_H = { quotes: 429, 'quote-table': 40, clean: 483, parity: 556, rates: 330, solve: 489, ivs: 418, smiles: 408, term: 352, skew: 352, svi: 599, 'svi-table': 777, 'arb-switch': 90, density: 431, g: 200, calendar: 408, surface: 699, local: 771, 'local-slice': 328, vix: 761 };
 // The captions above the callouts (what their numbers are computed on): their heights too
 const ASIDE_H = { raw: 28, clean: 28, parity: 28, iv: 28, svi: 28, arbitrage: 28, surface: 28, local: 28, vix: 50 };
 function loading() {

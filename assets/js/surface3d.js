@@ -138,8 +138,12 @@ export class Surface3D {
     const yy = X * s + Y * c;
     const v = Z * ce + yy * se;
     const depth = yy * ce - Z * se;
-    const scale = Math.min(this.W * 0.3, this.H * 0.4) * zoom;
-    return [this.W * 0.5 + scale * u, this.H * 0.47 - scale * (v - 0.55 * ce), depth];
+    // The box's highest point, whatever the azimuth (Z = 1.1 at a corner, depth sqrt 2), sits 46 px
+    // below the top of the canvas (room for the vertical axis's title); at the default elevation
+    // the box is 2.321 scales tall, and its labels need 60 px under it: the scale fits both.
+    const scale = Math.min(this.W * 0.3, (this.H - 106) / 2.321) * zoom;
+    const vTop = 1.1 * ce + Math.SQRT2 * se;
+    return [this.W * 0.5 + scale * u, 46 + scale * (vTop - v), depth];
   }
 
   world(i, j, v) {
@@ -311,7 +315,7 @@ export class Surface3D {
     ctx.font = '12px "JetBrains Mono", monospace';
     const [tx, ty] = this.project(back.X, back.Y, 1.1);
     ctx.textAlign = 'center';
-    ctx.fillText(o.z.title, tx, Math.max(14, ty - 38));
+    ctx.fillText(o.z.title, tx, Math.max(14, ty - 28));
   }
 
   hover(e) {
