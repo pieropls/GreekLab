@@ -83,6 +83,8 @@ trade/index.html           Trade, the guide: six steps from the underlying to th
 trade/pnl-distribution.html  Isabella Lai's note: kernel density estimation of option P&L (notes.js, kde.js)
 volatility/box-spreads.html  Isabella Lai's note: recovering many objects from box spreads (notes.js, box.js)
 volatility/surface.html    Build a volatility surface from scratch (vol-page.js; pipeline vol.js in vol-worker.js, 3D view vol-surface3d.js, vol.css); vol.js matches scripts/vol/surface.py on _gen/vol/ bit for bit (node tests/vol.test.mjs)
+scripts/vol/               build_days.py (the tutorial's two days of quotes, from the Trade pipeline's snapshots), surface.py (the reference pipeline)
+_gen/vol/                  the two days (spx-<date>.json), the reference results (spx-<date>-ref.json), days.json, Cboe's VIX example
 price/index.html           Price: the planned chapters (placeholder)
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
