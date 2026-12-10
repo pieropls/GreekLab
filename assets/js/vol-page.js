@@ -1201,5 +1201,124 @@ function drawMap(box, Z, lo, hi) {
   svg.addEventListener('pointerleave', () => tip.classList.remove('show'));
 }
 
+// ---------------------------------------------------------------------------
+// Step 9: local volatility
+
+let localCtl, sliceChart;
+function localDomain() {
+  const iv = S.R.surface.flat().filter(Number.isFinite), lv = S.R.localVol.flat().filter(Number.isFinite).sort(d3.ascending);
+  const lo = Math.floor(20 * Math.min(d3.min(iv), d3.quantile(lv, 0.01))) / 20;
+  const hi = Math.ceil(20 * Math.max(d3.max(iv), d3.quantile(lv, 0.97))) / 20;
+  return [Math.max(0, lo), hi];
+}
+STEPS[8] = (dur) => {
+  const f = figure('local');
+  if (!S.R.surface) { localCtl = null; plain(f, 'No surface, so no local volatility: keep more quotes in step 2.'); return; }
+  if (!localCtl) {
+    f.innerHTML = '';
+    const ch = chips(f, [{ k: 'implied', label: 'implied', on: S.ui.local === 'implied' }, { k: 'local', label: 'local', on: S.ui.local === 'local' }, { k: 'both', label: 'side by side', on: S.ui.local === 'both' }], (k) => { S.ui.local = k; STEPS[8](CHANGE_MS); });
+    const leg = document.createElement('div');
+    leg.className = 'legend-row';
+    f.appendChild(leg);
+    const pair = document.createElement('div');
+    f.appendChild(pair);
+    const one = document.createElement('div'), two = document.createElement('div');
+    pair.append(one, two);
+    const opts = (z) => ({ color: viridis, x: { title: 'moneyness, % of forward', ticks: M_TICKS }, y: { title: 'maturity', ticks: T_TICKS }, z: { title: z, format: volFmt }, tip: surfaceTip(null, z.split(',')[0]), aria: `The ${z.split(',')[0]} surface in 3D` });
+    localCtl = { ch, leg, pair, a: new Surface3D(one, opts('local volatility, %')), b: new Surface3D(two, opts('implied volatility, %')) };
+    localCtl.a.o.tip = surfaceTip(null, 'local vol');
+    localCtl.b.o.tip = surfaceTip(null, 'implied vol');
+  }
+  const { ch, leg, pair, a, b } = localCtl;
+  $$('button', ch).forEach((x) => setChip(x, x.dataset.k === S.ui.local));
+  const dom = localDomain();
+  surfaceLegend(leg, dom[0], dom[1], 'volatility');
+  leg.insertAdjacentHTML('beforeend', `<span>the same colours for both; local vol above ${volFmt(dom[1])} is drawn at the top of the scale</span>`);
+  if (!f.querySelector('.terraces')) f.insertAdjacentHTML('beforeend', '<p class="fig-caption terraces">Local vol is drawn where the market quotes: outside, its derivatives would come from the extrapolated wings of the fits. Its terraces along maturity are real: total variance is linear in time between two expiries, so ∂w/∂T is constant between them and jumps at each one.</p>');
+  const both = S.ui.local === 'both';
+  pair.className = both ? 'surface-pair' : '';
+  b.el.parentNode.hidden = !both;
+  const showLocal = S.ui.local !== 'implied';
+  a.o.z.title = showLocal ? 'local volatility, %' : 'implied volatility, %';
+  a.o.tip = surfaceTip(null, showLocal ? 'local vol' : 'implied vol');
+  const base = { xs: V.SURF_M, ys: V.SURF_T, zDomain: dom, xPos: mPos, yPos: tPos };
+  a.setData({ ...base, z: showLocal ? S.R.localVol : S.R.surface }, dur >= CHANGE_MS ? (dur >= DAY_MS ? DAY_MS : DAY_MS) : 0);
+  if (both) { b.setData({ ...base, z: S.R.surface }, 0); a.setView(b.view); }
+  // The slice at the selected expiry
+  const g = figure('local-slice');
+  if (!sliceChart) sliceChart = new VChart(g, { height: 300, aria: 'Implied and local smiles at the selected expiry' });
+  const r = fitOf(S.sel);
+  const T = r && r.pa ? r.tau : 30 / 365;
+  const ks = d3.range(0, 121).map((j) => Math.log(0.7 + 0.005 * j));
+  const sl = V.sliceAt(S.R.svi, T, ks);
+  const lab = r && r.pa ? expiryLabel(sel()) : '30 days';
+  const ivPts = sl.map((q) => [100 * Math.exp(q.k), q.iv]), lvPts = sl.map((q) => [100 * Math.exp(q.k), q.lv]);
+  const yv = [...ivPts, ...lvPts].map((q) => q[1]).filter(Number.isFinite).sort(d3.ascending);
+  sliceChart.render({
+    x: { domain: [70, 130], title: 'moneyness, % of forward', format: (v) => `${v}%` },
+    y: { domain: [0, Math.min(d3.quantile(yv, 0.98) * 1.15, 3)], title: `volatility at ${lab}, %`, format: pctAxis },
+    layers: [
+      { kind: 'line', id: 'iv', points: ivPts, color: COL.ink, width: 2, tip: (q) => tipHTML(`${q[0].toFixed(1)}% of the forward`, [[COL.ink, 'implied', pct(q[1], 2)], [COL.accent, 'local', pct(sl[Math.round((q[0] - 70) / 0.5)]?.lv, 2)]]) },
+      { kind: 'line', id: 'lv', points: lvPts, color: COL.accent, width: 2.5, tip: (q) => tipHTML(`${q[0].toFixed(1)}% of the forward`, [[COL.ink, 'implied', pct(sl[Math.round((q[0] - 70) / 0.5)]?.iv, 2)], [COL.accent, 'local', pct(q[1], 2)]]) },
+    ],
+    markers: [{ id: 'atm', axis: 'x', value: 100, label: 'at the money', cls: 'strike' }],
+  }, dur);
+  if (!g.querySelector('.legend-row')) g.insertAdjacentHTML('afterbegin', legendHTML([['sw-ink', 'implied'], ['sw-fit', 'local']]));
+  const ratio = V.skewRatio(S.R.svi, T);
+  notice('local', `Near the money, the local skew is about twice the implied one (${ratio.toFixed(1)}× here): the implied smile is an average of the local one over the option's life.<span class="muted"> (Slopes at the money, at ${lab}.)</span>`);
+};
+SELECTED.add(8);
+
+// ---------------------------------------------------------------------------
+// Step 10: your VIX
+
+let vixCtl, stripCharts;
+STEPS[9] = (dur) => {
+  const f = figure('vix');
+  const rule = S.ui.vixRule, res = S.R.vix[rule];
+  if (!vixCtl) {
+    f.innerHTML = '';
+    const ch = chips(f, [{ k: 'cboe', label: "Cboe's strike rule", on: rule === 'cboe' }, { k: 'all', label: 'all cleaned quotes', on: rule === 'all' }], (k) => { S.ui.vixRule = k; STEPS[9](CHANGE_MS); });
+    f.insertAdjacentHTML('beforeend', '<div class="vix-result"></div><p class="vix-steps"></p>');
+    f.insertAdjacentHTML('beforeend', legendHTML([['sw-put', 'put'], ['sw-call', 'call'], ['sw-ink', 'K₀: the average of the call and the put']]));
+    const one = document.createElement('div'), two = document.createElement('div');
+    f.append(one, two);
+    stripCharts = [new VChart(one, { height: 240, aria: "Each strike's contribution to the near-term variance" }), new VChart(two, { height: 240, aria: "Each strike's contribution to the next-term variance" })];
+    vixCtl = { ch };
+  }
+  $$('button', vixCtl.ch).forEach((x) => setChip(x, x.dataset.k === rule));
+  const off = S.day.vix_close;
+  if (!res) {
+    $('.vix-result', f).innerHTML = `<div class="ours"><span class="k">Your VIX</span><span class="v">n/a</span></div><div><span class="k">Cboe's official close</span><span class="v">${off.toFixed(2)}</span></div>`;
+    $('.vix-steps', f).textContent = 'The quotes left after step 2 leave no expiry on one side of 30 days: switch a filter back on.';
+    notice('vix', 'No VIX without two expiries around 30 days.');
+    return;
+  }
+  $('.vix-result', f).innerHTML = `<div class="ours"><span class="k">Your VIX</span><span class="v">${res.vix.toFixed(2)}</span></div><div><span class="k">Cboe's official close</span><span class="v">${off.toFixed(2)}</span></div>`;
+  const t = (x) => `${expiryLabel(S.Q.expiries[x.e])} (${int(x.T * 525600)} minutes): r ${pct(x.R, 2)}, F ${pts(x.F)}, K₀ ${kFmt(x.K0)}, ${int(x.strip.length)} options, σ² = <b>${x.var.toFixed(5)}</b>`;
+  const N1 = res.near.T * 525600, N2 = res.next.T * 525600, N30 = 43200;
+  const w1 = (N2 - N30) / (N2 - N1);
+  $('.vix-steps', f).innerHTML = `Near: ${t(res.near)}.<br>Next: ${t(res.next)}.<br>30 days: ${(100 * w1).toFixed(1)}% of the near term's variance and ${(100 * (1 - w1)).toFixed(1)}% of the next term's, by time; √ of the 30-day variance × 100 = <b>${res.vix.toFixed(2)}</b>.`;
+  [res.near, res.next].forEach((x, n) => {
+    const items = x.strip.map((q) => ({ key: q[0], x: q[0], y0: 0, y1: 1e6 * q[4], color: q[1] === 'P' ? COL.put : q[1] === 'C' ? COL.call : COL.ink,
+      tip: tipHTML(`${q[1] === 'PC' ? 'K₀' : q[1] === 'P' ? 'put' : 'call'} ${kFmt(q[0])}`, [[null, 'mid Q', pts(q[2], 3)], [null, 'ΔK', String(q[3])], [null, 'ΔK/K² e^{rT} Q', `${(1e6 * q[4]).toFixed(3)} × 10⁻⁶`]]) }));
+    const lo = d3.min(items, (d) => d.x), hi = d3.max(items, (d) => d.x);
+    stripCharts[n].render({
+      x: { domain: [lo, hi], title: `strike, ${n ? 'next' : 'near'} term: ${fmtDate(S.Q.expiries[x.e].date)}`, format: kFmt },
+      y: { domain: [0, d3.max(items, (d) => d.y1) * 1.1], title: 'ΔK/K² e^{rT} Q(K), × 10⁻⁶' },
+      layers: [{ kind: 'bars', id: 'c', items, width: Math.max(1.5, Math.min(4, 900 / items.length)) }],
+      markers: [{ id: 'F', axis: 'x', value: x.F, label: 'F', cls: 'strike' }],
+    }, dur);
+  });
+  // How much the wings add: strikes more than 10% from the forward
+  const wing = [res.near, res.next].map((x) => x.strip.filter((q) => Math.abs(q[0] / x.F - 1) > 0.1).reduce((s2, q) => s2 + q[4], 0) / x.sum);
+  const diff = res.vix - off;
+  notice('vix', `The difference, ${Math.abs(diff).toFixed(2)} points, comes from the 30 minutes between our 15:45 snapshot and the 16:15 official close, and from the strikes each version includes.<span class="muted"> (Ours is ${diff >= 0 ? 'above' : 'below'} the close. Strikes more than 10% from the forward add ${Math.round(100 * wing[0])}% and ${Math.round(100 * wing[1])}% of the two sums: the wings matter. The other rule gives ${S.R.vix[rule === 'cboe' ? 'all' : 'cboe']?.vix.toFixed(2) ?? 'n/a'}.)</span>`);
+};
+
+STEPS.closing = () => {
+  setV('closing', `You started from ${int(S.Q.n)} raw quotes and ended with a smooth, arbitrage-free surface, its local volatility, and the VIX. Desks do the same every few seconds. In GreekLab, the <a href="../trade/">Trade section</a> prices every backtest from such a surface, built for every trading day since 2013.`);
+};
+
 export { S, STEPS, SELECTED, figure, notice, setV, compute, COL, int, num, pct, volPts, fmtDays, plural, expiryLabel, DAY_MS, CHANGE_MS };
 init();

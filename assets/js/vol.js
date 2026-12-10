@@ -665,7 +665,7 @@ export function rawDensity(Q, V, P, rec) {
 // Stages 8 and 9: the surface (total variance linear in maturity between the fitted expiries
 // at fixed k = ln K/F, constant implied vol before the first and after the last) and local vol.
 
-export const slicesOf = (fits, key = 'pa') => fits.filter((r) => r[key]).map((r) => [r.tau, r[key]]);
+export const slicesOf = (fits, key = 'pa') => fits.filter((r) => r[key]).map((r) => [r.tau, r[key], r.grid]);
 
 // w, dw/dT, dw/dk, d2w/dk2 at (k, T)
 export function wAt(sl, k, T) {
@@ -688,6 +688,14 @@ export function wAt(sl, k, T) {
   return [wa + f * (wb - wa), (wb - wa) / (tb - ta), wa1 + f * (wb1 - wa1), wa2 + f * (wb2 - wa2)];
 }
 
+// Is k quoted on the expiries that make the surface at T (both neighbours, or the nearest one)?
+export function quotedAt(sl, k, T) {
+  let j = 0;
+  while (j + 1 < sl.length && sl[j + 1][0] <= T) j++;
+  const g = T < sl[0][0] || j + 1 === sl.length ? sl[T < sl[0][0] ? 0 : j][2] : [Math.max(sl[j][2][0], sl[j + 1][2][0]), Math.min(sl[j][2][1], sl[j + 1][2][1])];
+  return k >= g[0] && k <= g[1];
+}
+
 // Gatheral's local variance from the total-variance surface; NaN where it is not defined
 export function localVar(w, wT, w1, w2, k) {
   const den = 1 - k / w * w1 + 0.25 * (-0.25 - 1 / w + k * k / (w * w)) * w1 * w1 + 0.5 * w2;
@@ -699,10 +707,13 @@ export function surface(fits, M = SURF_M, Ts = SURF_T) {
   return Ts.map((T) => M.map((x) => { const w = wAt(sl, xlog(x), T)[0]; return w > 0 ? Math.sqrt(w / T) : NaN; }));
 }
 
+// Local vol on the grid, where the market quotes (beyond, its derivatives come from the
+// extrapolated wings of the fits and mean nothing)
 export function localVol(fits, M = SURF_M, Ts = SURF_T) {
   const sl = slicesOf(fits);
   return Ts.map((T) => M.map((x) => {
     const k = xlog(x);
+    if (!quotedAt(sl, k, T)) return NaN;
     const [w, wT, w1, w2] = wAt(sl, k, T);
     const v = localVar(w, wT, w1, w2, k);
     return v === v ? Math.sqrt(v) : NaN;
@@ -714,7 +725,7 @@ export function sliceAt(fits, T, ks) {
   const sl = slicesOf(fits);
   return ks.map((k) => {
     const [w, wT, w1, w2] = wAt(sl, k, T);
-    const lv = localVar(w, wT, w1, w2, k);
+    const lv = quotedAt(sl, k, T) ? localVar(w, wT, w1, w2, k) : NaN;
     return { k, iv: w > 0 ? Math.sqrt(w / T) : NaN, lv: lv === lv ? Math.sqrt(lv) : NaN };
   });
 }

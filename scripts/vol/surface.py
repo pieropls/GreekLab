@@ -702,12 +702,24 @@ def raw_density(Q, V, P, rec):
 # expiries at fixed k = ln K/F, constant implied vol before the first) and local vol.
 
 def slices(fits):
-    return [(r['tau'], r['pa']) for r in fits if 'pa' in r]
+    return [(r['tau'], r['pa'], r['grid']) for r in fits if 'pa' in r]
+
+
+def quoted_at(sl, k, T):
+    """Is k quoted on the expiries that make the surface at T (both neighbours, or the nearest)?"""
+    j = 0
+    while j + 1 < len(sl) and sl[j + 1][0] <= T:
+        j += 1
+    if T < sl[0][0] or j + 1 == len(sl):
+        g = sl[0 if T < sl[0][0] else j][2]
+    else:
+        g = [max(sl[j][2][0], sl[j + 1][2][0]), min(sl[j][2][1], sl[j + 1][2][1])]
+    return g[0] <= k <= g[1]
 
 
 def w_at(sl, k, T):
     """w, dw/dT, dw/dk, d2w/dk2 at (k, T)."""
-    t0, p0 = sl[0]
+    t0, p0 = sl[0][0], sl[0][1]
     if T < t0:
         w, w1, w2 = svi_d(p0, k)
         f = T / t0
@@ -719,7 +731,7 @@ def w_at(sl, k, T):
         w, w1, w2 = svi_d(sl[j][1], k)
         f = T / sl[j][0]
         return w * f, w / sl[j][0], w1 * f, w2 * f
-    (ta, pa), (tb, pb) = sl[j], sl[j + 1]
+    (ta, pa), (tb, pb) = sl[j][:2], sl[j + 1][:2]
     wa, wa1, wa2 = svi_d(pa, k)
     wb, wb1, wb2 = svi_d(pb, k)
     f = (T - ta) / (tb - ta)
@@ -740,7 +752,7 @@ def surface(fits):
             k = xlog(x)
             w, wT, w1, w2 = (float(v) for v in w_at(sl, k, T))
             row_i.append(math.sqrt(w / T) if w > 0 else math.nan)
-            lvar = local_var(w, wT, w1, w2, k)
+            lvar = local_var(w, wT, w1, w2, k) if quoted_at(sl, k, T) else math.nan
             row_l.append(math.sqrt(lvar) if lvar == lvar else math.nan)
         iv.append(row_i)
         lv.append(row_l)

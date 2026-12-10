@@ -29,8 +29,8 @@ export class Surface3D {
     this.hint = document.createElement('div');
     this.hint.className = 'hint';
     this.hint.textContent = 'drag or arrow keys to rotate · scroll or + − to zoom · double click or 0 to reset';
-    this.el.appendChild(this.hint);
     mount.appendChild(this.el);
+    mount.appendChild(this.hint);
     this.ctx = this.canvas.getContext('2d');
     this.view = { az: -0.6, el: 0.5, zoom: 1 };
     this.home = { ...this.view };
