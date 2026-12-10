@@ -46,7 +46,7 @@
 
 <section id="parity">
 <h2><span class="n">03</span>Forward and discount</h2>
-<p>Before any volatility, every expiry needs two numbers: the forward $F$, the index level the market prices for that date once rates and dividends are accounted for, and the discount factor $D$. Put–call parity gives both with no model at all: for every strike, $C - P = D\,(F - K)$. Plot call minus put against the strike and you get a straight line: its slope is $-D$, and it crosses zero at $F$.</p>
+<p>Before any volatility, every expiry needs two numbers: the forward F, the index level the market prices for that date once rates and dividends are accounted for, and the discount factor D. Put–call parity gives both with no model at all: for every strike, $C - P = D\,(F - K)$. Plot call minus put against the strike and you get a straight line: its slope is −D, and it crosses zero at F.</p>
 <div class="fig" data-fig="parity"></div>
 <div class="fig" data-fig="rates"></div>
 <aside class="notice" data-notice="parity"></aside>
@@ -54,7 +54,7 @@
 
 <section id="iv">
 <h2><span class="n">04</span>Implied volatility</h2>
-<p>Black's formula turns a volatility into a price: $C = D\,[F\,N(d_1) - K\,N(d_2)]$, with $d_{1,2} = \dfrac{\ln(F/K) \pm \sigma^2\tau/2}{\sigma\sqrt{\tau}}$. Implied volatility runs it backwards: it is the one $\sigma$ that makes the formula give the market price. There is no closed form, so it is solved numerically, here with Newton's method and bisection as a safety net. Only out-of-the-money options are used, puts below the forward and calls above it: they are the liquid ones, and parity makes the others redundant.</p>
+<p>Black's formula turns a volatility into a price: $C = D\,[F\,N(d_1) - K\,N(d_2)]$, with $d_{1,2} = \dfrac{\ln(F/K) \pm \sigma^2\tau/2}{\sigma\sqrt{\tau}}$. Implied volatility runs it backwards: it is the one σ that makes the formula give the market price. There is no closed form, so it is solved numerically, here with Newton's method and bisection as a safety net. Only out-of-the-money options are used, puts below the forward and calls above it: they are the liquid ones, and parity makes the others redundant.</p>
 <h3>Solve one yourself</h3>
 <div class="fig" data-fig="solve"></div>
 <h3>Every strike of the expiry</h3>
@@ -75,7 +75,7 @@
 
 <section id="svi">
 <h2><span class="n">06</span>A smooth smile: SVI</h2>
-<p>Quotes are discrete and noisy; a surface must be smooth. SVI, Gatheral's "stochastic volatility inspired" parametrisation, describes each expiry's total variance $w(k) = \sigma^2\tau$ with five numbers: $w(k) = a + b\left(\rho\,(k - m) + \sqrt{(k - m)^2 + \sigma^2}\right)$. Here $a$ sets the level, $b$ the steepness of the wings, $\rho$ the tilt (the skew), $m$ slides the smile sideways, and $\sigma$ rounds its bottom. Move them yourself, then press Fit and let the computer find the best five.</p>
+<p>Quotes are discrete and noisy; a surface must be smooth. SVI, Gatheral's "stochastic volatility inspired" parametrisation, describes each expiry's total variance $w(k) = \sigma^2\tau$ with five numbers: $w(k) = a + b\left(\rho\,(k - m) + \sqrt{(k - m)^2 + \sigma^2}\right)$. Here a sets the level, b the steepness of the wings, ρ the tilt (the skew), m slides the smile sideways, and σ rounds its bottom. Move them yourself, then press Fit and let the computer find the best five.</p>
 <div class="fig" data-fig="svi"></div>
 <div class="fig" data-fig="svi-table"></div>
 <aside class="notice" data-notice="svi"></aside>
@@ -84,7 +84,7 @@
 <section id="arbitrage">
 <h2><span class="n">07</span>No free lunch: arbitrage checks</h2>
 <p>A surface can fit every quote and still be wrong, if it implies a trade that makes money for nothing. Two checks matter.</p>
-<p><em>Butterfly.</em> Across strikes, call prices must be convex; otherwise a butterfly (buy the $K - h$ call, sell two $K$ calls, buy the $K + h$ call) would cost less than nothing. Equivalently, the density the prices imply, $p(K) = \dfrac{1}{D}\,\dfrac{\partial^2 C}{\partial K^2}$ (Breeden and Litzenberger), must never be negative. For SVI, Gatheral's function $g(k) = \left(1 - \dfrac{k\,w'}{2w}\right)^2 - \dfrac{w'^2}{4}\left(\dfrac{1}{w} + \dfrac{1}{4}\right) + \dfrac{w''}{2}$ must stay non-negative.</p>
+<p><em>Butterfly.</em> Across strikes, call prices must be convex; otherwise a butterfly (buy the K − h call, sell two K calls, buy the K + h call) would cost less than nothing. Equivalently, the density the prices imply, $p(K) = \dfrac{1}{D}\,\dfrac{\partial^2 C}{\partial K^2}$ (Breeden and Litzenberger), must never be negative. For SVI, Gatheral's function $g(k) = \left(1 - \dfrac{k\,w'}{2w}\right)^2 - \dfrac{w'^2}{4}\left(\dfrac{1}{w} + \dfrac{1}{4}\right) + \dfrac{w''}{2}$ must stay non-negative.</p>
 <p><em>Calendar.</em> At a fixed moneyness, total variance must not fall as maturity rises; otherwise selling the longer option and buying the shorter one locks in a profit. On the chart, the total-variance curves of successive expiries must never cross.</p>
 <div class="fig" data-fig="arb-switch"></div>
 <h3>Butterfly</h3>
@@ -115,7 +115,7 @@ $$\sigma_{\text{loc}}^2 = \dfrac{\partial w / \partial T}{1 - \dfrac{k}{w}\dfrac
 <h2><span class="n">10</span>Your VIX</h2>
 <p>The VIX is not a model. It is the 30-day variance swap rate, computed by Cboe from these same S&amp;P 500 option quotes: for each of the two expiries around 30 days,</p>
 $$\sigma^2 = \frac{2}{T}\sum_i \frac{\Delta K_i}{K_i^2}\,e^{rT}\,Q(K_i) - \frac{1}{T}\left(\frac{F}{K_0} - 1\right)^2,$$
-<p>where $Q(K)$ is the out-of-the-money option's mid and $K_0$ the first strike below the forward; the two variances are then interpolated to exactly 30 days. Here it is, computed from the quotes you cleaned.</p>
+<p>where Q(K) is the out-of-the-money option's mid and K₀ the first strike below the forward; the two variances are then interpolated to exactly 30 days. Here it is, computed from the quotes you cleaned.</p>
 <div class="fig" data-fig="vix"></div>
 <aside class="notice" data-notice="vix"></aside>
 </section>
@@ -123,6 +123,7 @@ $$\sigma^2 = \frac{2}{T}\sum_i \frac{\Delta K_i}{K_i^2}\,e^{rT}\,Q(K_i) - \frac{
 <section id="closing" class="closing">
 <p data-v="closing">…</p>
 <p class="next-links"><a href="../trade/">Trade</a> · <a href="../vanillas/">Vanillas</a></p>
+<p class="sources" data-v="sources"></p>
 </section>
   </main>
 </div>
