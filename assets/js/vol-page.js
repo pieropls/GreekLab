@@ -517,10 +517,19 @@ function failed(err) {
 
 async function switchDay(key) {
   if (key === S.dayKey) return;
+  const prev = S.dayKey;
   S.dayKey = key;
   syncBar();
   let day;
-  try { day = await loadDay(key); } catch (err) { failed(err); return; }
+  try { day = await loadDay(key); } catch (err) {
+    if (!S.R) return failed(err); // nothing drawn yet: every figure says so
+    if (S.dayKey !== key) return;
+    // The other day stays on screen, and the bar says why the switch did not happen.
+    S.dayKey = prev;
+    syncBar();
+    $('.plabel', bar).textContent = `could not load ${fmtDate(S.days[key].date)} (${err.message}): reload the page to try again`;
+    return;
+  }
   if (S.dayKey !== key) return; // switched again while this one loaded
   compute(0, day); // its results bring the day in, with its default expiry
 }
