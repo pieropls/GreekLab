@@ -12,8 +12,8 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | 01 | Vanillas | Calls and puts, and the strategies built from them. Forty pages, ten Greeks each. | 40 pages, all live |
 | 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 24 pages and an explainer, all live |
 | 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
-| 04 | Trade | Build an option strategy the way a desk does, and test it on real option prices. | live: SPX, NDX and RUT, April 2013 to November 2026 |
-| 05 | Volatility | Build an implied volatility surface and trade it against the market's. | live: build the S&P 500 surface from scratch, on a calm day and on 16 Mar 2020 |
+| 04 | Trade | Set up a systematic option strategy one step at a time, the way a desk does, and test it on real option prices. | live: SPX, NDX and RUT, April 2013 to November 2026 |
+| 05 | Volatility | Recover rates from box spreads, then build the implied volatility surface from raw option quotes, step by step. | live: build the S&P 500 surface from scratch, on a calm day and on 16 Mar 2020 |
 
 Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), under the supervision of Prof. Dmitry Livdan.
 
