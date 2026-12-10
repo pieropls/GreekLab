@@ -75,7 +75,7 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-best li:first-child { border-top: 0; }
 .g-best .after { font-size: 11px; color: var(--muted); }
 .g-best .chip { font-size: 11px; padding: 4px 8px; }
-.g-best .warn { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.g-best .warn, .g-best .g-noafter { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 .g-goal { margin: 0 0 18px; }
 .g-goal h3, .g-block h3 { font-size: 15px; margin: 0 0 2px; }
 .g-goal > p { font-size: 12px; color: var(--muted); margin: 0 0 8px; }

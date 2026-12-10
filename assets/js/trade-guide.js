@@ -512,7 +512,7 @@ function bestStrip(mount) {
     ol.appendChild(li);
   }
   box.append(ol);
-  if (noAfter && rows.length) box.appendChild(el('p', 'muted small g-noafter', 'The period ends with the data, so there is no after-period to check these against.'));
+  if (noAfter && rows.length) box.appendChild(el('p', 'g-noafter', 'The period ends with the data, so there is no after-period to check these against.'));
   box.appendChild(el('p', 'warn', `Picked with hindsight from ${named.length} tested strategies. The best of many backtests is partly luck.`));
 }
 RENDER[3] = (job) => {
