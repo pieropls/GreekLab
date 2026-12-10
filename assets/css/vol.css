@@ -39,8 +39,6 @@
 
 /* Figures: reserved height while loading (no layout shift), then the chart. */
 .vol .fig { position: relative; margin: 8px 0 28px; }
-.vol .fig.loading { min-height: 320px; }
-.vol .fig.loading.short { min-height: 160px; }
 .vol .fig > .loading-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 2px; }
 .vol .fig .plain { color: var(--muted); font-size: 14px; margin: 0; padding: 24px 0; }
 .vol .fig .chart-note { display: flex; align-items: center; justify-content: center; text-align: center; border: 1px dashed var(--line); border-radius: 2px; padding: 24px; box-sizing: border-box; }
@@ -61,7 +59,8 @@
 .vol .notice { border-left: 1px solid var(--line); padding: 2px 0 2px 18px; margin: 4px 0 8px; }
 .vol .notice .nh { color: var(--muted); font-size: 13px; margin: 0 0 4px; }
 .vol .notice p:last-child { margin-bottom: 0; }
-.vol .notice.loading { min-height: 64px; }
+.vol .notice.loading { min-height: 81px; }
+.vol [data-fig=quote-table] { min-height: 40px; }
 
 /* Swatches and legends */
 .vol .sw-call, .vol .sw-put, .vol .sw-removed { display: inline-block; width: 10px; height: 10px; border-radius: 1px; vertical-align: -1px; margin-right: 6px; }
@@ -112,6 +111,11 @@
 .vol .s3d canvas { display: block; width: 100%; height: 100%; }
 .vol .s3d .tip { position: absolute; z-index: 2; pointer-events: none; width: max-content; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 6px 10px; font-size: 12px; line-height: 1.6; opacity: 0; transition: opacity 100ms; }
 .vol .s3d .tip.show { opacity: 1; }
+.vol .s3d .tip .head { color: var(--muted); margin-bottom: 2px; white-space: nowrap; }
+.vol .s3d .tip .row { display: grid; grid-template-columns: 24px auto auto; column-gap: 10px; align-items: center; }
+.vol .s3d .tip .lab { color: var(--muted); white-space: nowrap; }
+.vol .s3d .tip .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vol .s3d .tip .sw { display: flex; align-items: center; }
 .vol .hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
 .vol .surface-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 .vol .surface-pair .s3d { height: 440px; }

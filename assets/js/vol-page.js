@@ -28,6 +28,7 @@ const num = (x, dp = 2) => (Number.isFinite(x) ? minus(x.toLocaleString('en-US',
 const pct = (x, dp = 1) => (Number.isFinite(x) ? minus(`${(100 * x).toFixed(dp)}%`) : 'n/a');
 const volPts = (x, dp = 2) => (Number.isFinite(x) ? minus((100 * x).toFixed(dp)) : 'n/a');
 const param = (v) => (Math.abs(v) < 5e-5 ? '0.0000' : minus(v.toFixed(4)));
+const sg = (x, dp = 3) => minus(x.toFixed(dp));
 const daysOf = (tau) => tau * 365;
 const plural = (n, one, many) => `${int(n)} ${n === 1 ? one : many}`;
 const fmtDays = (tau) => {
@@ -375,19 +376,24 @@ function markDot(i) {
 // ---------------------------------------------------------------------------
 // Loading states: every figure says what it waits for, at its final height.
 
+// Each figure's height once drawn (1440px, the calm day): the placeholder takes it, so that
+// nothing moves when the figures arrive.
+const FIG_H = { quotes: 429, 'quote-table': 40, clean: 483, parity: 556, rates: 330, solve: 489, ivs: 418, smiles: 408, term: 352, skew: 352, svi: 548, 'svi-table': 777, 'arb-switch': 90, density: 358, g: 200, calendar: 408, surface: 613, local: 685, 'local-slice': 328, vix: 739 };
+const NOTE_H = { raw: 107, clean: 107, parity: 107, arbitrage: 107, vix: 107 };
 function loading() {
   const name = S.days ? fmtDate(S.days[S.dayKey].date) : 'the day';
   $$('.vol .fig').forEach((f) => {
     if (f.dataset.drawn) return;
     f.classList.add('loading');
+    f.style.minHeight = `${FIG_H[f.dataset.fig] || 320}px`;
     f.innerHTML = `<div class="loading-note">Loading ${name}'s quotes…</div>`;
   });
-  $$('.vol .notice').forEach((n) => { if (!n.dataset.drawn) { n.classList.add('loading'); n.innerHTML = '<p class="nh">What to notice</p><p class="muted">…</p>'; } });
+  $$('.vol .notice').forEach((n) => { if (!n.dataset.drawn) { n.classList.add('loading'); n.style.minHeight = `${NOTE_H[n.dataset.notice] || 81}px`; n.innerHTML = '<p class="nh">What to notice</p><p class="muted">…</p>'; } });
 }
 
 function figure(name) {
   const f = $(`[data-fig="${name}"]`);
-  if (!f.dataset.drawn) { f.dataset.drawn = '1'; f.classList.remove('loading'); f.innerHTML = ''; }
+  if (!f.dataset.drawn) { f.dataset.drawn = '1'; f.classList.remove('loading'); f.style.minHeight = ''; f.innerHTML = ''; }
   f.classList.remove('stale');
   return f;
 }
@@ -396,6 +402,7 @@ function notice(name, html) {
   const n = $(`[data-notice="${name}"]`);
   n.dataset.drawn = '1';
   n.classList.remove('loading');
+  n.style.minHeight = '';
   n.innerHTML = `<p class="nh">What to notice</p><p>${html}</p>`;
 }
 
@@ -886,7 +893,7 @@ STEPS[4] = (dur) => {
     const x = S.Q.expiries[r.e], c = matColor(r.tau * 365, dlo, dhi);
     return { kind: 'line', id: `s${x.date}${x.root}`, group: r.e, color: c, width: r.e === S.sel ? 2.5 : 1.5,
       points: r.idx.filter((i) => IV.k[i] >= kLo && IV.k[i] <= kHi).map((i) => [IV.k[i], IV.mid[i]]),
-      tip: (pt) => tipHTML(expiryLabel(x), [[c, 'k = ln(K/F)', pt[0].toFixed(3)], [c, 'implied vol', pct(pt[1], 2)], [null, 'at the money', pct(r.atm, 2)]]) };
+      tip: (pt) => tipHTML(expiryLabel(x), [[c, 'k = ln(K/F)', sg(pt[0])], [c, 'implied vol', pct(pt[1], 2)], [null, 'at the money', pct(r.atm, 2)]]) };
   });
   const allV = L.flatMap((r) => r.idx.filter((i) => IV.k[i] >= kLo && IV.k[i] <= kHi).map((i) => IV.mid[i]));
   smileChart.render({
@@ -993,7 +1000,7 @@ function paintSvi(dur) {
   const st = V.fitStats(p, F);
   const minvar = p[0] + p[1] * p[4] * Math.sqrt(Math.max(0, 1 - p[2] * p[2]));
   const bars = F.idx.map((i, j) => (F.k[j] < kl || F.k[j] > kh ? null : { key: i, x: F.k[j], y0: F.bid[j], y1: F.ask[j], color: colorOf(i), opacity: 0.55,
-    tip: tipHTML(`${typeName(i)} ${kFmt(S.Q.K[i])} · k ${F.k[j].toFixed(3)}`, [[colorOf(i), 'ask vol', pct(F.ask[j], 2)], [colorOf(i), 'mid vol', pct(F.mid[j], 2)], [colorOf(i), 'bid vol', pct(F.bid[j], 2)], [COL.accent, 'SVI', pct(Math.sqrt(Math.max(V.sviW(p, F.k[j]), 0) / tau), 2)]]) })).filter(Boolean);
+    tip: tipHTML(`${typeName(i)} ${kFmt(S.Q.K[i])} · k ${sg(F.k[j])}`, [[colorOf(i), 'ask vol', pct(F.ask[j], 2)], [colorOf(i), 'mid vol', pct(F.mid[j], 2)], [colorOf(i), 'bid vol', pct(F.bid[j], 2)], [COL.accent, 'SVI', pct(Math.sqrt(Math.max(V.sviW(p, F.k[j]), 0) / tau), 2)]]) })).filter(Boolean);
   const same = p.every((v, j) => Math.abs(v - r.p[j]) < 1e-9);
   sviChart.render({
     x: { domain: [kl, kh], title: 'log-moneyness k = ln(K/F)', format: d3.format('.2f') },
@@ -1081,9 +1088,9 @@ STEPS[6] = (dur) => {
       y: { domain: [loY, hiY], title: 'probability per 100 points' },
       layers: [
         { kind: 'area', id: 'neg', points: neg, base: 0, color: COL.neg, fillOpacity: 0.35 },
-        { kind: 'line', id: 'raw', points: raw, color: COL.muted, width: 1.25, tip: (q) => tipHTML(`Strike ${kFmt(q[0])}`, [[COL.muted, 'raw density', q[1].toFixed(3)]]) },
-        { kind: 'line', id: 'fit', points: fitD, color: COL.accent, width: 2.5, tip: (q) => tipHTML(`Strike ${kFmt(q[0])}`, [[COL.accent, 'fitted density', q[1].toFixed(3)]]) },
-        { kind: 'dots', id: 'dips', items: raw.filter((q) => q[1] < 0).map((q) => ({ key: q[0], x: q[0], y: q[1], r: 3, color: COL.neg, tip: tipHTML(`Strike ${kFmt(q[0])}`, [[COL.neg, 'raw density', `${q[1].toFixed(4)}: below zero`]]) })) },
+        { kind: 'line', id: 'raw', points: raw, color: COL.muted, width: 1.25, tip: (q) => tipHTML(`Strike ${kFmt(Math.round(q[0]))} · per 100 points`, [[COL.muted, 'raw density', sg(q[1], 4)]]) },
+        { kind: 'line', id: 'fit', points: fitD, color: COL.accent, width: 2.5, tip: (q) => tipHTML(`Strike ${kFmt(Math.round(q[0]))} · per 100 points`, [[COL.accent, 'fitted density', sg(q[1], 4)]]) },
+        { kind: 'dots', id: 'dips', items: raw.filter((q) => q[1] < 0).map((q) => ({ key: q[0], x: q[0], y: q[1], r: 3, color: COL.neg, tip: tipHTML(`Strike ${kFmt(Math.round(q[0]))} · per 100 points`, [[COL.neg, 'raw density', `${sg(q[1], 4)}: below zero`]]) })) },
       ],
       markers: [{ id: 'F', axis: 'x', value: F, label: 'F', cls: 'strike' }],
     }, dur);
@@ -1094,7 +1101,7 @@ STEPS[6] = (dur) => {
       y: { domain: [Math.min(0, d3.min(gv)) * 1.1, d3.max(gv) * 1.1], title: 'g(k), must stay ≥ 0' },
       layers: [
         { kind: 'area', id: 'neg', points: G.map(([k, v]) => [k, Math.min(v, 0)]), base: 0, color: COL.neg, fillOpacity: 0.35 },
-        { kind: 'line', id: 'g', points: G, color: COL.accent, width: 2, tip: (q) => tipHTML(`k ${q[0].toFixed(3)}`, [[COL.accent, 'g(k)', q[1].toFixed(4)]]) },
+        { kind: 'line', id: 'g', points: G, color: COL.accent, width: 2, tip: (q) => tipHTML(`k ${sg(q[0])}`, [[COL.accent, 'g(k)', sg(q[1], 4)]]) },
       ],
     }, dur);
   }
@@ -1113,12 +1120,12 @@ STEPS[6] = (dur) => {
   const layers = fitted.map((q) => {
     const x = S.Q.expiries[q.e], c = matColor(q.tau * 365, dlo, dhi);
     return { kind: 'line', id: `w${x.date}${x.root}`, group: q.e, color: c, width: q.e === S.sel ? 2.5 : 1.5, points: V.gridOf(q).filter((_, j) => j % 2 === 0).map((k) => [k, V.sviW(q[key], k)]),
-      tip: (pt) => tipHTML(expiryLabel(x), [[c, 'k', pt[0].toFixed(3)], [c, 'total variance w', pt[1].toFixed(5)], [null, 'implied vol', pct(Math.sqrt(pt[1] / q.tau), 2)]]) };
+      tip: (pt) => tipHTML(expiryLabel(x), [[c, 'k', sg(pt[0])], [c, 'total variance w', pt[1].toFixed(5)], [null, 'implied vol', pct(Math.sqrt(pt[1] / q.tau), 2)]]) };
   });
   const rings = [];
   viol.forEach((v, j) => {
     const q = S.R.svi.find((z) => z.e === v.e);
-    for (const k of [v.k0, v.k1]) rings.push({ key: `${j}-${k}`, x: k, y: V.sviW(q[key], k), r: 7, color: COL.neg, tip: tipHTML('Calendar crossing', [[COL.neg, 'later expiry', expiryLabel(S.Q.expiries[v.e])], [COL.neg, 'below', expiryLabel(S.Q.expiries[v.prev])], [null, 'from k', v.k0.toFixed(3)], [null, 'to k', v.k1.toFixed(3)]]) });
+    for (const k of [v.k0, v.k1]) rings.push({ key: `${j}-${k}`, x: k, y: V.sviW(q[key], k), r: 7, color: COL.neg, tip: tipHTML('Calendar crossing', [[COL.neg, 'later expiry', expiryLabel(S.Q.expiries[v.e])], [COL.neg, 'below', expiryLabel(S.Q.expiries[v.prev])], [null, 'from k', sg(v.k0)], [null, 'to k', sg(v.k1)]]) });
   });
   const all = layers.flatMap((l) => l.points.map((q) => q[0]));
   const ws = layers.flatMap((l) => l.points.map((q) => q[1])).filter((w) => w > 0);
