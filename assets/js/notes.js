@@ -348,7 +348,12 @@ export function pnlChart(mount, { height = 300 } = {}) {
       const grid = d3.range(0, 401).map((k) => lo + ((hi - lo) * k) / 400);
       const worst = sorted.filter((v) => v <= q05).length;
       const rug = sorted.map((v, k) => ({ id: `r${k}`, x: v, y: 0, cls: v <= q05 ? 'down' : '' }));
-      const region = [{ axis: 'x', from: -Infinity, to: q05, color: C.neg, opacity: 0.06 }];
+      // The worst 5% shaded under the curve, left of the quantile (not the whole plot height).
+      const tail = (fn) => ({
+        series: [{ id: 'tail', label: '', color: 'none', width: 0, noTip: true, endLabel: false, points: grid.map((t) => [t, t <= q05 ? fn(t) : 0]) },
+          { id: 'floor', label: '', color: 'none', width: 0, noTip: true, endLabel: false, points: grid.map((t) => [t, 0]) }],
+        band: { a: 'tail', b: 'floor', color: C.neg, opacity: 0.15 },
+      });
       const markers = [{ id: 'q05', axis: 'x', value: q05, label: `worst 5% (${worst}) below ${fmt(q05, 2)}%`, anchor: 'end', cls: 'level' }];
       if (view === 'cumulative') {
         const F = ecdf(xs);
@@ -356,19 +361,21 @@ export function pnlChart(mount, { height = 300 } = {}) {
         for (const st of F.steps) steps.push([st.x, steps.at(-1)[1]], [st.x, 100 * st.F]);
         steps.push([hi, 100]);
         const C2 = kdeCdf(xs, null, b);
+        const sh = tail((t) => 100 * C2(t));
         plot.render({
           x: { domain: [lo, hi], label: `P&L (${unit})` }, y: { domain: [0, 100], label: 'cumulative probability (%)' },
           tip: { head: (v) => `P&L ${fmtSigned2(v)}%`, val: (v) => `${fmt(v, 1)}%` },
-          series: [{ id: 'emp', label: 'empirical CDF', color: C.ink, width: 1.5, points: steps }, { id: 'kde', label: 'smoothed CDF', color: C.accent, width: 1.5, dash: '5 4', points: grid.map((t) => [t, 100 * C2(t)]) }],
-          regions: region, markers, ticks: rug,
+          series: [{ id: 'emp', label: 'empirical CDF', color: C.ink, width: 1.5, points: steps }, { id: 'kde', label: 'smoothed CDF', color: C.accent, width: 1.5, dash: '5 4', points: grid.map((t) => [t, 100 * C2(t)]) }, ...sh.series],
+          band: sh.band, markers, ticks: rug,
         }, false);
       } else {
         const f = kde(xs, null, b);
+        const sh = tail(f);
         plot.render({
           x: { domain: [lo, hi], label: `P&L (${unit})` }, y: { label: 'density (per percentage point)' },
           tip: { head: (v) => `P&L ${fmtSigned2(v)}%`, val: (v) => fmt(v, 3) },
-          series: [{ id: 'kde', label: 'density', color: C.ink, width: 1.75, points: grid.map((t) => [t, f(t)]) }],
-          regions: region, markers, ticks: rug,
+          series: [{ id: 'kde', label: 'density', color: C.ink, width: 1.75, points: grid.map((t) => [t, f(t)]) }, ...sh.series],
+          band: sh.band, markers, ticks: rug,
         }, false);
       }
       return { q05, worst };
