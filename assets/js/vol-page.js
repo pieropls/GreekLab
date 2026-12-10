@@ -506,6 +506,12 @@ async function loadDay(key) {
 function failed(err) {
   const name = S.days ? fmtDate(S.days[S.dayKey].date) : 'the day';
   bar.querySelector('[data-loading]')?.remove(); // the figures say what failed
+  // Notices still waiting for their first draw have nothing to say: hidden, with their caption slot.
+  $$('.vol .notice').forEach((n) => {
+    if (n.dataset.drawn) return;
+    n.hidden = true;
+    if (n.previousElementSibling?.classList.contains('notice-aside')) n.previousElementSibling.hidden = true;
+  });
   $$('.vol .fig').forEach((f) => { f.classList.remove('stale'); const n = f.querySelector('.loading-note'); if (n) n.textContent = `Could not load ${name}'s quotes (${err.message}). Reload the page to try again.`; });
 }
 
