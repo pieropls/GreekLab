@@ -4,7 +4,7 @@
 
 import { chip, el, setOn } from './charts.js';
 import { fmt, fmtSigned } from './ui.js';
-import { isoOf, dayNumber } from './backtest.js';
+import { isoOf, dayNumber, fmtDate } from './backtest.js';
 
 const d3 = window.d3;
 export const GEN = new URL('../../_gen/trade/', import.meta.url).href;
@@ -194,3 +194,73 @@ export async function loadSearch(key) {
   }
 }
 
+
+// Timeline of the first trading days of a run (the builder's and the guide's): one row per
+// line (slices of a ladder packed into rows), a bar from entry to exit with its strike, a dot
+// at each entry; hover for the trade. res: a run with its trade log; legs: its strategy's.
+export const timelineText = (res, days) => (res.ladder
+  ? `The first ${days} trading days: each bar is one slice, from the day it is opened to its expiry, its strike written on it. ${res.L} slices are alive once the ladder is built.`
+  : `The first ${days} trading days: each bar is one option, from the day it is opened to the day it expires or is rolled, its strike written on it; a dot marks each entry.`);
+export function drawTimeline(mount, res, legs, maxDays = 60) {
+  mount.replaceChildren();
+  const days = Math.min(maxDays, res.dates.length);
+  const bars = res.timeline.filter((b) => b.from < days);
+  if (!bars.length && !legs.some((L) => L.type === 'index')) return mount.appendChild(el('p', 'muted', 'No option was opened in these days.'));
+  // Rows: per line, the bars packed into the first row free at their start.
+  const rows = [];
+  const byLeg = d3.group(bars, (b) => b.leg);
+  for (const [n, list] of [...byLeg.entries()].sort((a, b) => a[0] - b[0])) {
+    const mine = [];
+    for (const b of list.sort((a, c) => a.from - c.from)) {
+      let r = mine.find((x) => x.end <= b.from);
+      if (!r) {
+        r = { leg: n, end: -1, bars: [], first: !mine.length };
+        mine.push(r);
+      }
+      r.bars.push(b);
+      r.end = b.to ?? Infinity;
+    }
+    rows.push(...mine);
+  }
+  const idx = legs.findIndex((L) => L.type === 'index');
+  if (idx >= 0) rows.unshift({ leg: idx, index: true, first: true, bars: [] });
+  const W = Math.max(600, mount.clientWidth || 1000);
+  const rowH = res.ladder ? 15 : 22;
+  const left = 150, right = 12, top = 4;
+  const H = top + rows.length * rowH + 28;
+  const x = d3.scaleLinear().domain([0, days]).range([left, W - right]);
+  const svg = d3.select(mount).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Timeline of the first trades');
+  const label = (L) => (L.type === 'index' ? `${L.side > 0 ? 'holds' : 'shorts'} the index` : `${L.side > 0 ? 'buys' : 'sells'} ${L.type} ${L.strike.delta != null ? `Δ${L.strike.delta}` : `${+L.strike.pct}%`}`);
+  const tip = d3.select(mount).append('div').attr('class', 'tip tl-tip');
+  rows.forEach((r, k) => {
+    const y = top + k * rowH;
+    const L = legs[r.leg];
+    if (r.first) svg.append('text').attr('class', 'tl-label').attr('x', 0).attr('y', y + rowH / 2).attr('dy', '0.32em').text(label(L));
+    svg.append('line').attr('class', 'tl-row').attr('x1', left).attr('x2', W - right).attr('y1', y + rowH / 2).attr('y2', y + rowH / 2);
+    if (r.index) {
+      svg.append('rect').attr('class', 'tl-bar index').attr('x', x(0)).attr('y', y + 3).attr('width', x(days) - x(0)).attr('height', rowH - 6);
+      return;
+    }
+    for (const b of r.bars) {
+      const x0 = x(b.from), x1 = x(Math.min(days, b.to ?? days));
+      const g = svg.append('g').attr('class', `tl-item ${b.side > 0 ? 'bought' : 'sold'}`);
+      g.append('rect').attr('class', 'tl-bar').attr('x', x0).attr('y', y + 3).attr('width', Math.max(2, x1 - x0 - 1)).attr('height', rowH - 6);
+      if (x1 - x0 > 44) g.append('text').attr('class', 'tl-strike').attr('x', x0 + 8).attr('y', y + rowH / 2).attr('dy', '0.32em').text(level(b.K));
+      if (!res.ladder) g.append('circle').attr('class', 'tl-dot').attr('cx', x0).attr('cy', y + rowH / 2).attr('r', 3.5);
+      g.on('pointerenter', (ev) => {
+        const verb = b.side > 0 ? 'Bought' : 'Sold';
+        const exit = b.to == null ? 'still held at the end of the period' : `${b.end === 'settle' ? 'settled' : 'closed'} on ${fmtDate(res.dates[b.to])} at ${pts(b.exitPrice)}`;
+        tip.html(`<div class="head">${res.ladder ? `slice ${b.slice}` : `position ${b.slice}`}</div><div>${verb} the ${b.type} at strike ${level(b.K)} on ${fmtDate(res.dates[b.from])}, at ${pts(b.price)}; expiry ${fmtDate(b.expiry)}; ${exit}.</div>`)
+          .classed('show', true);
+        const [px] = d3.pointer(ev, mount);
+        const tw = tip.node().offsetWidth;
+        tip.style('left', `${Math.max(0, Math.min(px + 12, W - tw))}px`).style('top', `${y + rowH + 6}px`);
+      }).on('pointerleave', () => tip.classed('show', false));
+    }
+  });
+  const t = dateTicks([dayNumber(res.dates[0]), dayNumber(res.dates[days - 1])]);
+  const xs = res.dates.slice(0, days).map(dayNumber);
+  const ax = svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${top + rows.length * rowH + 4})`);
+  const xd = d3.scaleLinear().domain([0, days]).range([left, W - right]);
+  ax.call(d3.axisBottom(xd).tickValues(t.ticks.map((d) => xs.findIndex((v) => v >= d)).filter((k) => k >= 0)).tickFormat((k) => t.format(xs[k])).tickSize(4).tickPadding(6));
+}
