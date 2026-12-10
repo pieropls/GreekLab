@@ -876,5 +876,222 @@ STEPS[4] = (dur) => {
     : 'Too few expiries are shown to read one month and one year: switch Expiries shown to all, or keep more quotes in step 2.');
 };
 
+// ---------------------------------------------------------------------------
+// Step 6: SVI
+
+let sviChart, sviCtl;
+const PARAMS = [
+  { key: 'a', label: 'a', title: 'a: the level (valid as long as a + bσ√(1 − ρ²) ≥ 0: no negative variance)' },
+  { key: 'b', label: 'b', title: 'b: the steepness of the wings (valid: b ≥ 0)' },
+  { key: 'rho', label: 'ρ', title: 'ρ: the tilt, the skew (valid: −1 ≤ ρ ≤ 1)' },
+  { key: 'm', label: 'm', title: 'm: slides the smile sideways (any value)' },
+  { key: 'sigma', label: 'σ', title: 'σ: rounds the bottom (valid: σ > 0)' },
+];
+const fitOf = (e) => S.R.svi.find((r) => r.e === e);
+// A first guess the reader starts from: flat at the at-the-money variance, gently curved.
+function firstGuess(r) {
+  const W0 = V.interp(0, r.F.k, r.F.W);
+  return [0.8 * W0, 0.05, 0, 0, 0.1];
+}
+function sviRanges(r) {
+  const wmax = d3.max(r.F.W), p = r.p;
+  const bmax = Math.max(0.5, Math.ceil(2 * p[1] * 10) / 10), smax = Math.max(0.5, Math.ceil(2 * p[4] * 10) / 10);
+  const am = Math.ceil(Math.max(wmax, Math.abs(p[0]) * 1.5) * 1000) / 1000;
+  return { a: [-am, am, am / 500], b: [0, bmax, bmax / 500], rho: [-1, 1, 0.001], m: [-1.5, 1.5, 0.001], sigma: [0.001, smax, smax / 500] };
+}
+const roundTo = (v, step) => +(Math.round(v / step) * step).toPrecision(6);
+function buildSvi(f, r) {
+  f.innerHTML = '';
+  const actions = document.createElement('div');
+  actions.className = 'svi-actions';
+  actions.innerHTML = '<button type="button" class="chip go" data-act="fit">Fit</button><button type="button" class="chip" data-act="reset">Reset to fit</button><button type="button" class="chip" data-act="guess">Start again</button><span class="muted small svi-valid">valid: b ≥ 0, −1 ≤ ρ ≤ 1, σ > 0, and a + bσ√(1 − ρ²) ≥ 0 (no negative variance)</span>';
+  f.appendChild(actions);
+  const ctl = document.createElement('div');
+  ctl.className = 'controls';
+  f.appendChild(ctl);
+  f.insertAdjacentHTML('beforeend', '<div class="readouts svi-read"></div>');
+  sviChart = new VChart(f, { aria: 'Bid-ask implied vols of the selected expiry and the SVI curve' });
+  sviCtl = { mount: ctl, actions, e: null };
+  $$('[data-act]', actions).forEach((btn) => btn.addEventListener('click', () => {
+    const r2 = fitOf(S.sel);
+    if (!r2 || !r2.p) return;
+    if (btn.dataset.act === 'fit') animateSvi(r2.p, DAY_MS);
+    else if (btn.dataset.act === 'reset') animateSvi(r2.p, 0);
+    else animateSvi(firstGuess(r2), CHANGE_MS);
+  }));
+}
+function setSviControls(r, p) {
+  const R = sviRanges(r);
+  sviCtl.st = { a: p[0], b: p[1], rho: p[2], m: p[3], sigma: p[4] };
+  sviCtl.mount.innerHTML = '';
+  sviCtl.row = controlRow(sviCtl.mount, PARAMS.map((q) => ({ ...q, min: R[q.key][0], max: R[q.key][1], step: R[q.key][2], unit: '' })), sviCtl.st, () => paintSvi(0));
+  for (const q of PARAMS) sviCtl.row.set(q.key, { value: roundTo(sviCtl.st[q.key], R[q.key][2] / 10) });
+}
+function animateSvi(target, ms) {
+  const from = PARAMS.map((q) => sviCtl.st[q.key]);
+  const R = sviRanges(fitOf(S.sel));
+  cancelAnimationFrame(sviCtl.raf);
+  const t0 = performance.now();
+  const stepFn = (now) => {
+    const t = ms ? Math.min(1, (now - t0) / ms) : 1;
+    const e = d3.easeCubicOut(t);
+    PARAMS.forEach((q, j) => { const v = from[j] + e * (target[j] - from[j]); sviCtl.row.set(q.key, { value: t === 1 ? roundTo(target[j], R[q.key][2] / 10) : +v.toPrecision(5) }); sviCtl.st[q.key] = t === 1 ? target[j] : v; });
+    paintSvi(0);
+    if (t < 1) sviCtl.raf = requestAnimationFrame(stepFn);
+  };
+  sviCtl.raf = requestAnimationFrame(stepFn);
+}
+function paintSvi(dur) {
+  const r = fitOf(S.sel), F = r.F, tau = r.tau;
+  const p = PARAMS.map((q) => sviCtl.st[q.key]);
+  // Shown: about 4.5 standard deviations below the money, 3 above (the fit uses every quote)
+  const sd = Math.max(atmOf(r.e), 0.08) * Math.sqrt(Math.max(tau, 3 / 365));
+  const kl = Math.max(F.k[0], -4.5 * sd), kh = Math.min(F.k[F.k.length - 1], 3 * sd);
+  const ks = d3.range(kl, kh + 1e-12, (kh - kl) / 300);
+  const curve = ks.map((k) => { const w = V.sviW(p, k); return [k, w > 0 ? Math.sqrt(w / tau) : NaN]; });
+  const fitted = ks.map((k) => [k, Math.sqrt(Math.max(V.sviW(r.p, k), 0) / tau)]);
+  const st = V.fitStats(p, F);
+  const minvar = p[0] + p[1] * p[4] * Math.sqrt(Math.max(0, 1 - p[2] * p[2]));
+  const bars = F.idx.map((i, j) => (F.k[j] < kl || F.k[j] > kh ? null : { key: i, x: F.k[j], y0: F.bid[j], y1: F.ask[j], color: colorOf(i), opacity: 0.55,
+    tip: tipHTML(`${typeName(i)} ${kFmt(S.Q.K[i])} · k ${F.k[j].toFixed(3)}`, [[colorOf(i), 'ask vol', pct(F.ask[j], 2)], [colorOf(i), 'mid vol', pct(F.mid[j], 2)], [colorOf(i), 'bid vol', pct(F.bid[j], 2)], [COL.accent, 'SVI', pct(Math.sqrt(Math.max(V.sviW(p, F.k[j]), 0) / tau), 2)]]) })).filter(Boolean);
+  const same = p.every((v, j) => Math.abs(v - r.p[j]) < 1e-9);
+  sviChart.render({
+    x: { domain: [kl, kh], title: 'log-moneyness k = ln(K/F)', format: d3.format('.2f') },
+    y: { domain: [0, Math.min(3, d3.max(bars, (d) => d.y1) * 1.08)], title: 'implied vol, %', format: pctAxis },
+    layers: [
+      { kind: 'bars', id: 'ba', items: bars, width: 2 },
+      { kind: 'line', id: 'fit', points: same ? [] : fitted, color: COL.accent, width: 1, dash: '3 3', opacity: 0.6 },
+      { kind: 'line', id: 'svi', points: curve, color: COL.accent, width: 2.5 },
+    ],
+    markers: [{ id: 'atm', axis: 'x', value: 0, label: 'at the money', cls: 'strike' }],
+  }, dur);
+  $('.svi-read', sviChart.box.parentNode).innerHTML = `<span>${expiryLabel(sel())}</span><span>RMSE <b>${volPts(st.rmse)}</b> vol pts</span><span>inside the bid–ask <b>${Math.round(100 * st.inside)}%</b> of ${int(F.k.length)} quotes</span>${minvar < 0 ? '<span style="color:var(--neg)">negative variance somewhere: not a valid smile</span>' : ''}${same ? '<span>= the fit</span>' : `<span class="muted">dashed: the fit (RMSE ${volPts(r.rmse)})</span>`}`;
+}
+function sviTable() {
+  const f = figure('svi-table');
+  const rows = S.R.svi;
+  f.innerHTML = `<div class="table-wrap"><table class="svi-table"><colgroup><col style="width:24%"><col span="5" style="width:10%"><col style="width:13%"><col style="width:13%"></colgroup>
+  <thead><tr><th>expiry</th><th>a</th><th>b</th><th>ρ</th><th>m</th><th>σ</th><th>RMSE, vol pts</th><th>inside bid–ask</th></tr></thead><tbody>
+  ${rows.map((r) => { const x = S.Q.expiries[r.e]; if (!r.p) return `<tr data-e="${r.e}"><td>${expiryLabel(x)}</td><td colspan="7" class="muted" style="text-align:left">not fitted: ${r.reason}</td></tr>`;
+    return `<tr data-e="${r.e}"${r.e === S.sel ? ' class="sel"' : ''}><td>${expiryLabel(x)}</td>${r.p.map((v) => `<td>${v.toFixed(4)}</td>`).join('')}<td>${volPts(r.rmse)}</td><td>${Math.round(100 * r.inside)}%</td></tr>`; }).join('')}
+  </tbody></table></div><p class="fig-caption">Every expiry shown, fitted the same way; click a row to show it above.</p>`;
+  $$('tbody tr', f).forEach((tr) => tr.addEventListener('click', () => { S.sel = +tr.dataset.e; $('select', bar).value = S.sel; renderSelected(); }));
+}
+STEPS[5] = (dur) => {
+  const f = figure('svi');
+  const r = fitOf(S.sel);
+  sviTable();
+  if (!r || !r.p) {
+    sviChart = null;
+    plain(f, `${expiryLabel(sel())} is not fitted: ${r ? r.reason : 'not among the expiries shown'}. An SVI fit needs at least ${V.MIN_FIT} quotes with a bid and an ask vol.`);
+    notice('svi', `Pick an expiry with enough quotes to see the fit.`);
+    return;
+  }
+  if (!sviChart) buildSvi(f, r);
+  if (sviCtl.e !== r.e || sviCtl.day !== S.day.date) { sviCtl.e = r.e; sviCtl.day = S.day.date; setSviControls(r, firstGuess(r)); }
+  paintSvi(dur);
+  notice('svi', `Five numbers reproduce ${int(r.n)} quotes: the fit sits inside the bid–ask for ${Math.round(100 * r.inside)}% of them, with an error of ${volPts(r.rmse)} vol points.<span class="muted"> (${expiryLabel(sel())}, the fit's parameters; the sliders start from a rough first guess.)</span>`);
+};
+SELECTED.add(5);
+
+// ---------------------------------------------------------------------------
+// Step 7: arbitrage checks
+
+let arbCtl, densChart, gChart, calChart;
+const DENS_SCALE = 100; // density shown per 100 index points
+STEPS[6] = (dur) => {
+  const A = S.R.arbitrage, key = S.ui.arb === 'af' ? 'pa' : 'p';
+  const sw = figure('arb-switch');
+  if (!arbCtl) {
+    arbCtl = chips(sw, [{ k: 'p', label: 'raw fit', on: key === 'p' }, { k: 'pa', label: 'arbitrage-free fit', on: key === 'pa' }], (k) => { S.ui.arb = k === 'pa' ? 'af' : 'raw'; STEPS[6](CHANGE_MS); });
+    sw.insertAdjacentHTML('beforeend', '<div class="readouts arb-read"></div>');
+  }
+  $$('button', arbCtl).forEach((b) => setChip(b, b.dataset.k === key));
+  const line = (lab, a) => `<span>${lab}: butterfly <b>${plural(a.butterfly.length, 'expiry', 'expiries')}</b>, calendar <b>${plural(a.calendar.length, 'crossing', 'crossings')}</b>, RMSE <b>${volPts(a.rmse, 3)}</b> vol pts</span>`;
+  $('.arb-read', sw).innerHTML = line('raw fit', A.raw) + line('arbitrage-free fit', A.af);
+  const r = fitOf(S.sel);
+  const fitted = S.R.svi.filter((q) => q[key]);
+  // Butterfly: densities of the selected expiry
+  const fd = figure('density'), fg = figure('g');
+  let dips = 0;
+  if (!r || !r.p) {
+    densChart = gChart = null;
+    plain(fd, `${expiryLabel(sel())} is not fitted, so it has no fitted density.`);
+    fg.innerHTML = '';
+  } else {
+    if (!densChart) {
+      fd.insertAdjacentHTML('afterbegin', legendHTML([['sw-raw', 'from raw mids, by finite differences'], ['sw-fit', 'from the fit'], ['sw-neg', 'below zero']]));
+      densChart = new VChart(fd, { height: 300, aria: 'Risk-neutral density of the selected expiry: from raw quotes and from the fit' });
+      gChart = new VChart(fg, { height: 200, aria: "Gatheral's g(k) of the fit" });
+    }
+    const p = S.R.parity.get(r.e), rec = S.R.smiles.list.find((q) => q.e === r.e);
+    const rd = V.rawDensity(S.Q, S.R.iv, S.R.parity, rec);
+    dips = rd.dips;
+    const F = p.F, k0 = r.grid[0], k1 = r.grid[1];
+    const Ks = d3.range(0, 301).map((j) => F * Math.exp(k0 + (k1 - k0) * j / 300));
+    const fitD = Ks.map((K) => [K, DENS_SCALE * V.sviDensity(r[key], Math.log(K / F), F)]);
+    const raw = rd.K.map((K, j) => [K, DENS_SCALE * rd.density[j]]);
+    const neg = raw.map(([K, v]) => [K, Math.min(v, 0)]);
+    const yv = [...raw.map((q) => q[1]), ...fitD.map((q) => q[1])].filter(Number.isFinite);
+    const hiY = d3.quantile(yv.slice().sort(d3.ascending), 0.995) * 1.15, loY = Math.min(0, d3.min(yv)) * 1.15;
+    densChart.render({
+      x: { domain: [Ks[0], Ks[300]], title: 'index level at expiry (strike)', format: kFmt },
+      y: { domain: [loY, hiY], title: 'probability per 100 points' },
+      layers: [
+        { kind: 'area', id: 'neg', points: neg, base: 0, color: COL.neg, fillOpacity: 0.35 },
+        { kind: 'line', id: 'raw', points: raw, color: COL.muted, width: 1.25, tip: (q) => tipHTML(`Strike ${kFmt(q[0])}`, [[COL.muted, 'raw density', q[1].toFixed(3)]]) },
+        { kind: 'line', id: 'fit', points: fitD, color: COL.accent, width: 2.5, tip: (q) => tipHTML(`Strike ${kFmt(q[0])}`, [[COL.accent, 'fitted density', q[1].toFixed(3)]]) },
+        { kind: 'dots', id: 'dips', items: raw.filter((q) => q[1] < 0).map((q) => ({ key: q[0], x: q[0], y: q[1], r: 3, color: COL.neg, tip: tipHTML(`Strike ${kFmt(q[0])}`, [[COL.neg, 'raw density', `${q[1].toFixed(4)}: below zero`]]) })) },
+      ],
+      markers: [{ id: 'F', axis: 'x', value: F, label: 'F', cls: 'strike' }],
+    }, dur);
+    const G = V.gridOf(r).map((k) => [k, V.gFn(r[key], k)]);
+    const gv = G.map((q) => q[1]);
+    gChart.render({
+      x: { domain: [k0, k1], title: 'log-moneyness k', format: d3.format('.2f') },
+      y: { domain: [Math.min(0, d3.min(gv)) * 1.1, d3.max(gv) * 1.1], title: 'g(k), must stay ≥ 0' },
+      layers: [
+        { kind: 'area', id: 'neg', points: G.map(([k, v]) => [k, Math.min(v, 0)]), base: 0, color: COL.neg, fillOpacity: 0.35 },
+        { kind: 'line', id: 'g', points: G, color: COL.accent, width: 2, tip: (q) => tipHTML(`k ${q[0].toFixed(3)}`, [[COL.accent, 'g(k)', q[1].toFixed(4)]]) },
+      ],
+    }, dur);
+  }
+  // Calendar: total variance of every fitted expiry, crossings circled
+  const fc = figure('calendar');
+  if (!calChart) {
+    fc.innerHTML = '<div class="legend-row cal-legend"></div>';
+    calChart = new VChart(fc, { height: 380, aria: 'Total variance of every shown expiry against log-moneyness; crossings circled' });
+  }
+  const days = fitted.map((q) => q.tau * 365);
+  const dlo = Math.max(0.5, d3.min(days)), dhi = d3.max(days);
+  const viol = (key === 'pa' ? A.af : A.raw).calendar;
+  const leg = $('.cal-legend', fc);
+  leg.replaceChildren(colorBar(dlo, dhi, 'maturity', [dayFmt(Math.round(dlo)), dayFmt(Math.round(dhi))], (t) => d3.interpolateViridis(0.85 * t)));
+  leg.insertAdjacentHTML('beforeend', `<span><i class="sw-ring"></i>${plural(viol.length, 'crossing', 'crossings')} between neighbours</span><span>log scale</span>`);
+  const layers = fitted.map((q) => {
+    const x = S.Q.expiries[q.e], c = matColor(q.tau * 365, dlo, dhi);
+    return { kind: 'line', id: `w${x.date}${x.root}`, group: q.e, color: c, width: q.e === S.sel ? 2.5 : 1.5, points: V.gridOf(q).filter((_, j) => j % 2 === 0).map((k) => [k, V.sviW(q[key], k)]),
+      tip: (pt) => tipHTML(expiryLabel(x), [[c, 'k', pt[0].toFixed(3)], [c, 'total variance w', pt[1].toFixed(5)], [null, 'implied vol', pct(Math.sqrt(pt[1] / q.tau), 2)]]) };
+  });
+  const rings = [];
+  viol.forEach((v, j) => {
+    const q = S.R.svi.find((z) => z.e === v.e);
+    for (const k of [v.k0, v.k1]) rings.push({ key: `${j}-${k}`, x: k, y: V.sviW(q[key], k), r: 7, color: COL.neg, tip: tipHTML('Calendar crossing', [[COL.neg, 'later expiry', expiryLabel(S.Q.expiries[v.e])], [COL.neg, 'below', expiryLabel(S.Q.expiries[v.prev])], [null, 'from k', v.k0.toFixed(3)], [null, 'to k', v.k1.toFixed(3)]]) });
+  });
+  const all = layers.flatMap((l) => l.points.map((q) => q[0]));
+  const ws = layers.flatMap((l) => l.points.map((q) => q[1])).filter((w) => w > 0);
+  calChart.render({
+    x: { domain: [Math.max(-1.2, d3.min(all)), Math.min(0.6, d3.max(all))], title: 'log-moneyness k = ln(K/F)', format: d3.format('.1f') },
+    y: { domain: [Math.max(1e-5, d3.min(ws) * 0.8), d3.max(ws) * 1.25], log: true, ticks: [1e-4, 1e-3, 1e-2, 1e-1, 1], format: (v) => (v >= 0.01 ? String(v) : v.toExponential(0)), title: 'total variance w = σ²τ' },
+    layers: [...layers, { kind: 'rings', id: 'x', items: rings }],
+  }, dur);
+  const cost = 100 * (A.af.rmse - A.raw.rmse);
+  const c = A.raw.calendar.length;
+  const dipText = dips ? `The density from raw quotes dips below zero ${plural(dips, 'time', 'times')}; the fitted one never does.` : 'The density from raw quotes never dips below zero on this expiry, and the fitted one never does either.';
+  const crossText = c ? `The raw fits cross ${plural(c, 'time', 'times')} across expiries; the arbitrage-free fit removes every crossing for ${cost.toFixed(3)} vol points of extra error.` : 'The raw fits never cross across expiries: the arbitrage-free fit is the raw fit.';
+  notice('arbitrage', `${dipText} ${crossText}${A.af.calendar.length || A.af.butterfly.length ? ` <span style="color:var(--neg)">(${A.af.calendar.length + A.af.butterfly.length} left: see step 8.)</span>` : ''}<span class="muted"> (Densities: ${expiryLabel(sel())}; the checks run where the market quotes.)</span>`);
+};
+SELECTED.add(6);
+
 export { S, STEPS, SELECTED, figure, notice, setV, compute, COL, int, num, pct, volPts, fmtDays, plural, expiryLabel, DAY_MS, CHANGE_MS };
 init();

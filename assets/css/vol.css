@@ -62,6 +62,11 @@
 /* Swatches and legends */
 .vol .sw-call, .vol .sw-put, .vol .sw-removed { display: inline-block; width: 10px; height: 10px; border-radius: 1px; vertical-align: -1px; margin-right: 6px; }
 .vol .sw-call { background: var(--call); }
+.vol .sw-raw, .vol .sw-fit, .vol .sw-neg, .vol .sw-ring { display: inline-block; width: 14px; height: 10px; vertical-align: -1px; margin-right: 6px; }
+.vol .sw-raw { border-bottom: 1.5px solid var(--muted); height: 6px; }
+.vol .sw-fit { border-bottom: 2.5px solid var(--accent); height: 6px; }
+.vol .sw-neg { background: var(--neg); opacity: 0.35; }
+.vol .sw-ring { width: 10px; border: 1.5px solid var(--neg); border-radius: 50%; }
 .vol .sw-put { background: var(--put); }
 .vol .sw-removed { background: var(--removed); }
 .vol .legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 12px; color: var(--muted); margin: 0 0 8px; }
