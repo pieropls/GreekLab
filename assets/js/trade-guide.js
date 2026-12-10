@@ -107,8 +107,18 @@ worker.onmessage = ({ data: m }) => {
   if (m.error) p.reject(new Error(m.error));
   else p.resolve(m.result);
 };
+// A worker that cannot start (a stale cache, a failed request) fails every request plainly
+// instead of leaving the page computing forever.
+let workerError = null;
+worker.onerror = (e) => {
+  e.preventDefault();
+  workerError = new Error('The engine could not start. Reload the page to try again.');
+  for (const p of pending.values()) p.reject(workerError);
+  pending.clear();
+};
 // One request to the engine thread; summaries and infos are remembered here too.
 function ask(op, key, strategy = null, opts = {}) {
+  if (workerError) return Promise.reject(workerError);
   const k = JSON.stringify([op, key, strategy, opts]);
   if (memo.has(k)) return memo.get(k);
   const pr = new Promise((resolve, reject) => {
