@@ -13,15 +13,16 @@ const d3 = window.d3;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const GEN = new URL('../../_gen/vol/', import.meta.url);
+// Colours from the design tokens (greeklab.css, and vol.css for --call, --put, --removed)
 const css = (name) => getComputedStyle($('.vol')).getPropertyValue(name).trim();
-const COL = { call: '#2F5BEA', put: '#C2662B', removed: '#C9C9C4', ink: '#111111', muted: '#6B6B6B', line: '#E4E4E0', neg: '#C2362F', pos: '#1F8A4C', accent: '#2F5BEA' };
+const COL = Object.fromEntries(['call', 'put', 'removed', 'ink', 'muted', 'line', 'neg', 'pos', 'accent'].map((k) => [k, css(`--${k}`)]));
 const DAY_MS = 600, CHANGE_MS = 300;
 
 // ---------------------------------------------------------------------------
 // Formats
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const fmtDate = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
+const fmtDate = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
 const minus = (s) => s.replace(/^-/, '−');
 const int = (n) => minus(Math.round(n).toLocaleString('en-US'));
 const num = (x, dp = 2) => (Number.isFinite(x) ? minus(x.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })) : 'n/a');
@@ -50,7 +51,7 @@ const expiryLabel = (x) => `${fmtDate(x.date)} · ${fmtDays(x.tau)}${x.root === 
 // fades the other lines of the chart while hovered.
 
 let uid = 0;
-export class VChart {
+class VChart {
   constructor(mount, o = {}) {
     this.o = { height: 320, left: 64, ...o };
     this.box = document.createElement('div');
@@ -242,7 +243,7 @@ export class VChart {
 }
 
 // A readout: header, then rows [swatch colour, label, value].
-export const tipHTML = (head, rows) => `<div class="head">${head}</div>` + rows.map(([c, lab, val]) => `<div class="row"><span class="sw">${c ? `<svg width="18" height="10"><rect y="2" width="18" height="6" fill="${c}"/></svg>` : ''}</span><span class="lab">${lab}</span><span class="val">${val}</span></div>`).join('');
+const tipHTML = (head, rows) => `<div class="head">${head}</div>` + rows.map(([c, lab, val]) => `<div class="row"><span class="sw">${c ? `<svg width="18" height="10"><rect y="2" width="18" height="6" fill="${c}"/></svg>` : ''}</span><span class="lab">${lab}</span><span class="val">${val}</span></div>`).join('');
 
 // ---------------------------------------------------------------------------
 // State
@@ -498,11 +499,12 @@ function strikeRange(e) {
   return [Math.max(d3.min(ks), F * Math.exp(-4.5 * sd)), Math.min(d3.max(ks), F * Math.exp(3 * sd))];
 }
 // Quotes charts (steps 1 and 2): wider, on a log price axis, so that the cheap wings show.
-function quoteRange(e) {
+// Step 2 goes further out (10 and 6 standard deviations), where most removals are.
+function quoteRange(e, wide = false) {
   const x = S.Q.expiries[e], F = forwardOf(e);
   const sd = Math.max(atmOf(e), 0.08) * Math.sqrt(Math.max(x.tau, 3 / 365));
   const ks = quotesOf(e).map((i) => S.Q.K[i]);
-  return [Math.max(d3.min(ks), F * Math.exp(-7 * sd)), Math.min(d3.max(ks), F * Math.exp(4.5 * sd))];
+  return [Math.max(d3.min(ks), F * Math.exp((wide ? -10 : -7) * sd)), Math.min(d3.max(ks), F * Math.exp((wide ? 6 : 4.5) * sd))];
 }
 const PRICE_FLOOR = 0.02;
 const PRICE_TICKS = [0.1, 1, 10, 100, 1000, 10000];
@@ -646,7 +648,7 @@ function drawClean(C, dur) {
   $('[data-r="wideMax"]', cleanCtl).value = Math.round(100 * st.wideMax);
   $('[data-r="minDays"]', cleanCtl).value = st.minDays;
   $('.counter', cleanCtl.parentNode).innerHTML = `<b>${int(C.kept.length)}</b> of ${int(Q.n)} quotes kept`;
-  const e = S.sel, [lo, hi] = quoteRange(e);
+  const e = S.sel, [lo, hi] = quoteRange(e, true);
   const REASON = ['', 'zero bid', 'crossed or locked', 'spread too wide', 'expires too soon'];
   const items = quotesOf(e).filter((i) => Q.K[i] >= lo && Q.K[i] <= hi).map((i) => {
     const r = C.reason[i];
@@ -1438,5 +1440,4 @@ STEPS.closing = () => {
   setV('closing', `You started from ${int(S.Q.n)} raw quotes and ended with a smooth, arbitrage-free surface, its local volatility, and the VIX. Desks do the same every few seconds. In GreekLab, the <a href="../trade/">Trade section</a> prices every backtest from such a surface, built for every trading day since 2013.`);
 };
 
-export { S, STEPS, SELECTED, figure, notice, setV, compute, COL, int, num, pct, volPts, fmtDays, plural, expiryLabel, DAY_MS, CHANGE_MS };
 init();

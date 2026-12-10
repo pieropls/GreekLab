@@ -73,10 +73,8 @@ export function normCdf(x) {
   return x > 0 ? 1 - c : c;
 }
 
-export const DEFAULTS = { zeroBid: true, crossed: true, wide: true, wideMax: 0.5, short: true, minDays: 1, expiries: 'monthlies', vixRule: 'cboe' };
+export const DEFAULTS = { zeroBid: true, crossed: true, wide: true, wideMax: 0.5, short: true, minDays: 1, expiries: 'monthlies' };
 export const STAGES = ['quotes', 'clean', 'parity', 'iv', 'smiles', 'svi', 'arbitrage', 'surface', 'localVol', 'vix'];
-// The first stage each setting feeds: changing it recomputes that stage and all after it.
-export const SETTING_STAGE = { zeroBid: 1, crossed: 1, wide: 1, wideMax: 1, short: 1, minDays: 1, expiries: 4, vixRule: 9 };
 export const FILTERS = ['zeroBid', 'crossed', 'wide', 'short'];
 
 const PARITY_BAND = 0.10, MIN_PAIRS = 5, D_RANGE = [0.8, 1.05];

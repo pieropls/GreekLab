@@ -22,7 +22,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 GEN = REPO / '_gen' / 'vol'
 
-DEFAULTS = dict(zeroBid=True, crossed=True, wide=True, wideMax=0.5, short=True, minDays=1, expiries='monthlies', vixRule='cboe')
+DEFAULTS = dict(zeroBid=True, crossed=True, wide=True, wideMax=0.5, short=True, minDays=1, expiries='monthlies')
 PARITY_BAND, MIN_PAIRS, D_RANGE = 0.10, 5, (0.8, 1.05)
 SPREAD_FLOOR = 0.01           # points: floor of the spread of C - P in the parity weights
 WIDTH_FLOOR = 1e-4            # vol: floor of the bid-ask width in the SVI weights
