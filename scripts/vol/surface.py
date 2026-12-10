@@ -5,8 +5,9 @@ tests/vol.test.mjs checks it against the files written here.
 
   ../greeklab-data/.venv/bin/python scripts/vol/surface.py
 
-Reads _gen/vol/spx-<date>.json (scripts/vol/build_days.py), writes _gen/vol/spx-<date>-ref.json
-with every intermediate result at the page's default settings. Also checks the VIX code on
+Reads _gen/vol/spx-<date>-vols.json (scripts/vol/build_days.py: implied vols and relative
+spreads, no raw quotes), rebuilds each quote's bid and ask from them, writes
+_gen/vol/spx-<date>-vols-ref.json with every intermediate result at the page's default settings. Also checks the VIX code on
 Cboe's published sample calculation (_gen/vol/cboe-vix-example.json).
 
 Everything is deterministic and written to be mirrored line by line: plain sequential sums,
@@ -174,13 +175,22 @@ def implied_vol(price, F, K, tau, D, call):
 # Stage 1: quotes
 
 def quotes(day):
+    """The day file holds no prices: each quote's mid is rebuilt from its implied vol (on its
+    expiry's parity F and D), its bid and ask from its relative spread s = (ask - bid) / mid."""
     q, e = day['quotes'], day['expiries']
     ex = []
     for i in range(len(e['date'])):
         ex.append(dict(i=i, date=e['date'][i], root=e['root'][i], settle=e['settle'][i], tau=e['tau'][i], monthly=e['root'][i] == 'SPX'))
     n = len(q['e'])
-    return dict(day=day, expiries=ex, n=n, e=q['e'], call=[c == 'C' for c in q['type']], K=[float(k) for k in q['strike']],
-                bid=[float(b) for b in q['bid']], ask=[float(a) for a in q['ask']])
+    call = [c == 'C' for c in q['type']]
+    K = [float(k) for k in q['strike']]
+    bid, ask = [0.0] * n, [0.0] * n
+    for i in range(n):
+        x = q['e'][i]
+        mid = e['D'][x] * black(e['F'][x], K[i], e['tau'][x], q['iv'][i], call[i])
+        bid[i] = mid * (1 - q['s'][i] / 2)
+        ask[i] = mid * (1 + q['s'][i] / 2)
+    return dict(day=day, expiries=ex, n=n, e=q['e'], call=call, K=K, bid=bid, ask=ask)
 
 
 # ---------------------------------------------------------------------------
@@ -945,7 +955,7 @@ def cboe_example():
 def main():
     days = json.loads((GEN / 'days.json').read_text())['days']
     for d in days:
-        day = json.loads((GEN / f'spx-{d["date"]}.json').read_text())
+        day = json.loads((GEN / d['file']).read_text())
         Q, C, P, V, S, fits, A, ivg, lvg = run(day)
         kept = C['kept']
         sel = min((r for r in S['list'] if r['n'] >= MIN_FIT), key=lambda r: abs(r['tau'] * 365 - 30))
@@ -974,7 +984,7 @@ def main():
             af=dict(butterfly=len(Aa['af']['butterfly']), calendar=len(Aa['af']['calendar']), rmse=Aa['af']['rmse']),
             v1m=Sa['v1m'], v3m=Sa['v3m'], v1y=Sa['v1y'], rr1m=Sa['rr1m'],
             iv_sum=float(sum(x for row in iga for x in row)), lv_defined=len(lv_vals), lv_sum=float(sum(lv_vals)))
-        path = GEN / f'spx-{d["date"]}-ref.json'
+        path = GEN / d['ref']
         path.write_text(json.dumps(rnd(ref), separators=(',', ':')))
         nf = sum(1 for r in fits if 'p' in r)
         print(f'{d["date"]}: kept {len(kept)} of {Q["n"]} {C["removed"]}; forwards {sum(1 for p in P.values() if "F" in p)}; '

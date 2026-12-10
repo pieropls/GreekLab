@@ -19,6 +19,9 @@
 - Derivations are complete, step by step, never "it can be shown"; authored as
   <details class="derivation">, shown collapsed.
 
+## Data
+- No raw market data in the repo or on the site: no file of quotes (bid, ask, sizes) from Databento. Derived results are fine (implied vols, fits, grids, statistics). At most 10 rows of real quotes may appear as an example.
+
 ## Strategy pages
 - Sections: 00 Basics, 01 Vanillas (40 pages: calls, puts and the strategies built from
   them), 02 Exotics (24 pages: four digitals, four Asians, twelve barriers, four structured
@@ -127,6 +130,7 @@
 
 ## Volatility page
 - volatility/surface.html builds the SPX surface live (vol-page.js; pipeline vol.js in vol-worker.js, bit for bit with scripts/vol/surface.py on _gen/vol/; 3D vol-surface3d.js; vol.css: the only page with colour: viridis, --call, --put).
+- Its day files (_gen/vol/spx-<date>-vols.json, from scripts/vol/build_days.py) hold no prices: per quote the mid's implied vol and the relative spread, per expiry F and D; vol.js and surface.py rebuild bid and ask from them. References: spx-<date>-vols-ref.json. days.json names both files.
 
 ## Tests
 - node tests/bs.test.mjs, tests/barrier-mc.mjs, tests/backtest.test.mjs, tests/notes.test.mjs and tests/vol.test.mjs pass. Every formula in code is covered (finite differences,

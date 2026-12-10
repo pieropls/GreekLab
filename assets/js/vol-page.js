@@ -496,7 +496,7 @@ function selectExpiry(e) {
 async function loadDay(key) {
   const date = S.days[key].date;
   if (!S.cache[date]) {
-    const r = await fetch(new URL(`spx-${date}.json`, GEN));
+    const r = await fetch(new URL(S.days[key].file, GEN)); // implied vols and spreads (days.json names it)
     if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
     S.cache[date] = await r.json();
   }
@@ -597,7 +597,7 @@ const pctAxis = (v) => `${Math.round(100 * v)}`;
 const quoteTip = (i, extra = []) => {
   const x = S.Q.expiries[S.Q.e[i]];
   return tipHTML(`${S.Q.call[i] ? 'Call' : 'Put'} ${kFmt(S.Q.K[i])} · ${fmtDate(x.date)} ${x.root === 'SPX' ? 'AM' : 'PM'}`, [
-    [colorOf(i), 'bid', pts(S.Q.bid[i])], [colorOf(i), 'ask', pts(S.Q.ask[i])], [null, 'sizes', `${int(S.Q.bidSize[i])} × ${int(S.Q.askSize[i])}`], ...extra]);
+    [colorOf(i), 'bid', pts(S.Q.bid[i])], [colorOf(i), 'ask', pts(S.Q.ask[i])], ...extra]);
 };
 function chips(mount, items, onClick) {
   const g = document.createElement('div');
@@ -680,10 +680,11 @@ function quoteTable(e, F) {
   const rows = ks.slice(Math.max(0, j - 10), Math.max(0, j - 10) + 20);
   const cell = (i, f2) => (i === undefined ? '<td class="muted" title="not quoted at this strike">n/a</td>' : `<td>${f2(i)}</td>`);
   const html = `<button type="button" class="fold-toggle" aria-expanded="${S.ui.foldQuotes}">See the quotes ${S.ui.foldQuotes ? '↑' : '↓'}</button>
-  <div class="table-wrap" ${S.ui.foldQuotes ? '' : 'hidden'}><table class="quotes"><colgroup><col style="width:13%"><col span="6" style="width:14.5%"></colgroup>
-  <thead><tr><th>strike</th><th>call bid</th><th>call ask</th><th>call sizes</th><th>put bid</th><th>put ask</th><th>put sizes</th></tr></thead><tbody>
-  ${rows.map((k) => { const r = by.get(k); return `<tr${k === ks[j] ? ' class="atm" title="closest to the forward"' : ''}><td>${kFmt(k)}</td>${cell(r.c, (i) => pts(Q.bid[i]))}${cell(r.c, (i) => pts(Q.ask[i]))}${cell(r.c, (i) => `${int(Q.bidSize[i])} × ${int(Q.askSize[i])}`)}${cell(r.p, (i) => pts(Q.bid[i]))}${cell(r.p, (i) => pts(Q.ask[i]))}${cell(r.p, (i) => `${int(Q.bidSize[i])} × ${int(Q.askSize[i])}`)}</tr>`; }).join('')}
-  </tbody></table><p class="fig-caption">The 20 strikes around the forward of ${expiryLabel(sel())}; sizes: contracts on the bid × on the ask.</p></div>`;
+  <div class="table-wrap" ${S.ui.foldQuotes ? '' : 'hidden'}><table class="quotes"><colgroup><col style="width:20%"><col span="4" style="width:20%"></colgroup>
+  <thead><tr><th>strike</th><th>call bid</th><th>call ask</th><th>put bid</th><th>put ask</th></tr></thead><tbody>
+  ${rows.map((k) => { const r = by.get(k); return `<tr${k === ks[j] ? ' class="atm" title="closest to the forward"' : ''}><td>${kFmt(k)}</td>${cell(r.c, (i) => pts(Q.bid[i]))}${cell(r.c, (i) => pts(Q.ask[i]))}${cell(r.p, (i) => pts(Q.bid[i]))}${cell(r.p, (i) => pts(Q.ask[i]))}</tr>`; }).join('')}
+  </tbody></table><p class="fig-caption">The 20 strikes around the forward of ${expiryLabel(sel())}.</p>
+  <p class="fig-caption">The quotes on this page are rebuilt from each quote's implied volatility (rounded to 0.01 point) and its spread: the vendor's raw quotes are not published.</p></div>`;
   f.innerHTML = html;
   $('.fold-toggle', f).addEventListener('click', () => { S.ui.foldQuotes = !S.ui.foldQuotes; quoteTable(e, F); });
 }

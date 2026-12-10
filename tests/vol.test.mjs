@@ -1,6 +1,6 @@
 // Run with: node tests/vol.test.mjs
 // The volatility tutorial's pipeline (assets/js/vol.js): 1. against the Python reference
-// (scripts/vol/surface.py, _gen/vol/spx-<date>-ref.json) on both days; 2. implied-vol round
+// (scripts/vol/surface.py, _gen/vol/spx-<date>-vols-ref.json) on both days; 2. implied-vol round
 // trips; 3. parity on a synthetic chain; 4. SVI recovery and g(k) against the density;
 // 5. the calendar check; 6. local vol; 7. the VIX on Cboe's published sample calculation and on
 // a flat-vol chain; 8. sanity on the real days. Plain Node.
@@ -30,8 +30,8 @@ const results = {};
 // ---------------------------------------------------------------------------
 for (const d of days) {
   section(`1. JavaScript against the Python reference, ${d.date}`, () => {
-    const day = load(`spx-${d.date}.json`);
-    const ref = load(`spx-${d.date}-ref.json`);
+    const day = load(d.file);
+    const ref = load(d.ref);
     const t0 = performance.now();
     const R = run(day, DEFAULTS);
     const ms = performance.now() - t0;
@@ -161,9 +161,9 @@ section('3. Parity: a synthetic chain gives back D and F', () => {
   strikes.forEach((K) => {
     const c = D * black(F, K, tau, 0.2, true), p = D * black(F, K, tau, 0.2, false);
     const sc = 0.1 + 0.002 * Math.abs(K - F), sp = 0.15 + 0.001 * Math.abs(K - F);
-    rows.push(['C', K, c - sc / 2, c + sc / 2], ['P', K, p - sp / 2, p + sp / 2]);
+    rows.push(['C', K, sc / c], ['P', K, sp / p]); // relative spreads, as the day files store them
   });
-  const day = { spot: 5000, expiries: { date: ['2026-01-01'], root: ['SPX'], settle: ['AM'], tau: [tau] }, quotes: { e: rows.map(() => 0), type: rows.map((r) => r[0]).join(''), strike: rows.map((r) => r[1]), bid: rows.map((r) => r[2]), ask: rows.map((r) => r[3]), bid_size: rows.map(() => 1), ask_size: rows.map(() => 1) } };
+  const day = { spot: 5000, expiries: { date: ['2026-01-01'], root: ['SPX'], settle: ['AM'], tau: [tau], F: [F], D: [D] }, quotes: { e: rows.map(() => 0), type: rows.map((r) => r[0]).join(''), strike: rows.map((r) => r[1]), iv: rows.map(() => 0.2), s: rows.map((r) => r[2]) } };
   const Q = quotes(day);
   const P = parity(Q, clean(Q, { ...DEFAULTS, wide: false })).get(0);
   rel('D', P.D, D, 1e-12);

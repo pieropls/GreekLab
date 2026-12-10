@@ -3,12 +3,16 @@
   {
    "date": "2026-11-11",
    "label": "calm",
-   "vix_close": 17.49
+   "vix_close": 17.49,
+   "file": "spx-2026-11-11-vols.json",
+   "ref": "spx-2026-11-11-vols-ref.json"
   },
   {
    "date": "2020-03-16",
    "label": "stress",
-   "vix_close": 82.69
+   "vix_close": 82.69,
+   "file": "spx-2020-03-16-vols.json",
+   "ref": "spx-2020-03-16-vols-ref.json"
   }
  ],
  "rule": "calm: the most recent Wednesday of the data not within two trading days of a holiday or an early close, not a monthly expiry day, VIX close (FRED VIXCLS) between 12 and 18",

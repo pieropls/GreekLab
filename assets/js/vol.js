@@ -127,13 +127,21 @@ export function impliedVol(price, F, K, tau, D, call, keepPath = false) {
 }
 
 // ---------------------------------------------------------------------------
-// Stage 1: quotes (from _gen/vol/spx-<date>.json)
+// Stage 1: quotes (from _gen/vol/spx-<date>-vols.json). The file holds no prices: each quote's
+// mid is rebuilt from its implied vol on its expiry's parity F and D, its bid and ask from its
+// relative spread s = (ask - bid) / mid, exactly as scripts/vol/surface.py does.
 
 export function quotes(day) {
   const e = day.expiries, q = day.quotes, n = q.e.length;
   const expiries = e.date.map((date, i) => ({ i, date, root: e.root[i], settle: e.settle[i], tau: e.tau[i], monthly: e.root[i] === 'SPX' }));
-  const Q = { day, expiries, n, e: Int32Array.from(q.e), call: new Uint8Array(n), K: Float64Array.from(q.strike), bid: Float64Array.from(q.bid), ask: Float64Array.from(q.ask), bidSize: Int32Array.from(q.bid_size), askSize: Int32Array.from(q.ask_size) };
-  for (let i = 0; i < n; i++) Q.call[i] = q.type.charCodeAt(i) === 67 ? 1 : 0;
+  const Q = { day, expiries, n, e: Int32Array.from(q.e), call: new Uint8Array(n), K: Float64Array.from(q.strike), bid: new Float64Array(n), ask: new Float64Array(n) };
+  for (let i = 0; i < n; i++) {
+    Q.call[i] = q.type.charCodeAt(i) === 67 ? 1 : 0;
+    const x = Q.e[i];
+    const mid = e.D[x] * black(e.F[x], Q.K[i], e.tau[x], q.iv[i], Q.call[i] === 1);
+    Q.bid[i] = mid * (1 - q.s[i] / 2);
+    Q.ask[i] = mid * (1 + q.s[i] / 2);
+  }
   // Quotes of each expiry are contiguous (the file is sorted by expiry, strike, type)
   Q.start = new Int32Array(expiries.length + 1);
   for (let i = 0; i < n; i++) Q.start[Q.e[i] + 1] = i + 1;
