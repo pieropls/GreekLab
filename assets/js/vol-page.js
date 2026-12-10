@@ -96,13 +96,16 @@ export class VChart {
     this.clip.attr('x', -4).attr('y', -6).attr('width', iw + 8).attr('height', ih + 12);
     this.overlay.attr('width', iw).attr('height', ih);
     const x = (this.x = (s.x.log ? d3.scaleLog() : d3.scaleLinear()).domain(s.x.domain).range([0, iw]));
-    const y = (this.y = d3.scaleLinear().domain(s.y.domain).range([ih, 0]));
-    if (!s.y.exact) y.nice(ih < 200 ? 4 : 5);
+    const y = (this.y = (s.y.log ? d3.scaleLog() : d3.scaleLinear()).domain(s.y.domain).range([ih, 0]));
+    if (!s.y.exact && !s.y.log) y.nice(ih < 200 ? 4 : 5);
+    this.Y = s.y.log ? (v) => y(Math.max(v, s.y.domain[0])) : y;
     const t = this.svg.transition().duration(dur).ease(d3.easeCubicOut);
     const tr = (sel) => (dur ? sel.transition(t) : sel);
     const yTicks = ih < 200 ? 4 : 5;
     const yFormat = s.y.format || y.tickFormat(yTicks);
     const yAxis = d3.axisLeft(y).ticks(yTicks).tickSize(-iw).tickPadding(8).tickFormat(yFormat);
+    const yVals = s.y.ticks ? s.y.ticks.filter((v) => v >= y.domain()[0] && v <= y.domain()[1]) : y.ticks(yTicks);
+    if (s.y.ticks) yAxis.tickValues(yVals);
     tr(this.gY).call(yAxis);
     this.gY.select('.domain').remove();
     const xAxis = d3.axisBottom(x).tickSize(4).tickPadding(6).ticks(s.x.count || (W < 700 ? 5 : 8));
@@ -111,10 +114,11 @@ export class VChart {
     this.gX.attr('transform', `translate(0,${ih})`);
     tr(this.gX).call(xAxis);
     const [y0, y1] = y.domain();
-    const showZero = s.zero !== false && y0 < 0 && y1 > 0;
+    const showZero = !s.y.log && s.zero !== false && y0 < 0 && y1 > 0;
     this.zero.style('display', showZero ? null : 'none');
-    tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0));
-    const tickW = d3.max(y.ticks(yTicks).map(yFormat), (v) => String(v).length) * 11 * 0.6;
+    const yz = s.y.log ? ih : y(0);
+    tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', yz).attr('y2', yz);
+    const tickW = d3.max(yVals.map(yFormat), (v) => String(v).length) * 11 * 0.6;
     this.yTitle.text(s.y.title || '').style('left', `${Math.max(0, m.left - 8 - tickW)}px`).style('top', `${m.top - 17}px`).style('transform', 'translateY(-100%)');
     this.xTitle.text(s.x.title || '').style('right', `${m.right}px`).style('top', `${m.top + ih + 33}px`);
 
@@ -125,7 +129,7 @@ export class VChart {
     const all = layers.enter().append('g').attr('class', 'layer').merge(layers);
     all.order();
     const self = this;
-    all.each(function (l) { self.layer(d3.select(this), l, tr, x, y); });
+    all.each(function (l) { self.layer(d3.select(this), l, tr, x, self.Y); });
 
     // Markers: vertical (x) or horizontal (y) reference lines with a label.
     const mk = (s.markers || []).filter((q) => (q.axis === 'y' ? q.value >= y0 && q.value <= y1 : q.value >= x.domain()[0] && q.value <= x.domain()[1]));
@@ -137,7 +141,7 @@ export class VChart {
     tr(le.merge(lines).attr('class', (q) => `marker ${q.cls || ''}`).style('stroke', (q) => q.color || null)).attr('x1', (q) => pos(q).x1).attr('x2', (q) => pos(q).x2).attr('y1', (q) => pos(q).y1).attr('y2', (q) => pos(q).y2);
     const labs = this.gML.selectAll('text').data(mk, (q) => q.id);
     labs.exit().remove();
-    const lpos = (q) => (q.axis === 'y' ? { x: q.anchor === 'start' ? 4 : iw - 4, y: y(q.value) - 6 } : { x: x(q.value) + (q.anchor === 'end' ? -5 : 5), y: q.pos === 'bottom' ? ih - 6 : 10 });
+    const lpos = (q) => (q.axis === 'y' ? { x: q.anchor === 'start' ? 4 : iw - 4, y: y(q.value) + (q.below ? 14 : -6) } : { x: x(q.value) + (q.anchor === 'end' ? -5 : 5), y: q.pos === 'bottom' ? ih - 6 : 10 });
     const lt = labs.enter().append('text').attr('class', 'marker-label').attr('x', (q) => lpos(q).x).attr('y', (q) => lpos(q).y).merge(labs)
       .text((q) => q.label).style('fill', (q) => q.color || null)
       .attr('text-anchor', (q) => (q.axis === 'y' ? (q.anchor === 'start' ? 'start' : 'end') : q.anchor === 'end' ? 'end' : 'start'));
@@ -271,11 +275,13 @@ function buildBar() {
     <div class="bar-group" role="group" aria-label="Day"><span class="blabel">Day</span>
       <button type="button" class="chip" data-day="calm">A calm day · ${fmtDate(d.calm.date)}</button>
       <button type="button" class="chip" data-day="stress">${fmtDate(d.stress.date)} · Covid crash</button></div>
+    <div class="pipe" aria-label="Pipeline"><span class="plabel">pipeline</span>${STEP_NAMES.map((n, i) => `<button type="button" data-i="${i}" aria-label="Step ${i + 1}: ${n}"></button>`).join('')}<div class="ptip"></div></div>
+  </div>
+  <div class="bar-row">
     <div class="bar-group" role="group" aria-label="Expiries shown"><span class="blabel">Expiries shown</span>
       <button type="button" class="chip" data-exp="monthlies" title="The SPX monthlies: third Fridays, settled at the open">monthlies</button>
       <button type="button" class="chip" data-exp="all" title="Weeklies and dailies too">all</button>
-      <select aria-label="Expiry shown in steps 1 to 4, 6 and 9"></select></div>
-    <div class="pipe" aria-label="Pipeline"><span class="plabel">pipeline</span>${STEP_NAMES.map((n, i) => `<button type="button" data-i="${i}" aria-label="Step ${i + 1}: ${n}"></button>`).join('')}<div class="ptip"></div></div>
+      <span class="blabel sel-label">expiry in steps 1 to 4, 6, 7 and 9</span><select aria-label="Expiry shown in steps 1 to 4, 6, 7 and 9"></select></div>
   </div>`;
   $$('[data-day]', bar).forEach((b) => b.addEventListener('click', () => switchDay(b.dataset.day)));
   $$('[data-exp]', bar).forEach((b) => b.addEventListener('click', () => {
@@ -434,6 +440,441 @@ async function init() {
   if (window.renderMathInElement) renderMath();
   else addEventListener('load', () => renderMath());
 }
+
+// ---------------------------------------------------------------------------
+// Shared helpers of the steps
+
+import { controlRow } from './ui.js';
+
+const sel = () => S.Q.expiries[S.sel];
+const quotesOf = (e) => { const out = []; for (let i = S.Q.start[e]; i < S.Q.start[e + 1]; i++) out.push(i); return out; };
+const forwardOf = (e) => S.R.parity.get(e)?.F ?? S.day.spot;
+const median = (a) => { const b = a.filter(Number.isFinite).sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[(b.length - 1) / 2] : 0.5 * (b[b.length / 2 - 1] + b[b.length / 2])) : NaN; };
+const midOf = (i) => 0.5 * (S.Q.bid[i] + S.Q.ask[i]);
+const typeName = (i) => (S.Q.call[i] ? 'call' : 'put');
+const colorOf = (i) => (S.Q.call[i] ? COL.call : COL.put);
+const pts = (x, dp = 2) => num(x, dp);
+
+// At-the-money vol of an expiry (out-of-the-money mids within 3% of the forward), for ranges.
+function atmOf(e) {
+  const v = [];
+  for (const i of quotesOf(e)) if (S.R.iv.has[i] && S.R.iv.otm[i] && Math.abs(S.R.iv.k[i]) < 0.03) v.push(S.R.iv.mid[i]);
+  const m = median(v);
+  return Number.isFinite(m) ? m : 0.25;
+}
+// Strikes shown for an expiry: about 4.5 standard deviations below the forward, 3 above.
+function strikeRange(e) {
+  const x = S.Q.expiries[e], F = forwardOf(e);
+  const sd = Math.max(atmOf(e), 0.08) * Math.sqrt(Math.max(x.tau, 3 / 365));
+  const ks = quotesOf(e).map((i) => S.Q.K[i]);
+  return [Math.max(d3.min(ks), F * Math.exp(-4.5 * sd)), Math.min(d3.max(ks), F * Math.exp(3 * sd))];
+}
+// Quotes charts (steps 1 and 2): wider, on a log price axis, so that the cheap wings show.
+function quoteRange(e) {
+  const x = S.Q.expiries[e], F = forwardOf(e);
+  const sd = Math.max(atmOf(e), 0.08) * Math.sqrt(Math.max(x.tau, 3 / 365));
+  const ks = quotesOf(e).map((i) => S.Q.K[i]);
+  return [Math.max(d3.min(ks), F * Math.exp(-7 * sd)), Math.min(d3.max(ks), F * Math.exp(4.5 * sd))];
+}
+const PRICE_FLOOR = 0.02;
+const PRICE_TICKS = [0.1, 1, 10, 100, 1000, 10000];
+const priceFmt = (v) => (v < 1 ? String(v) : d3.format(',')(v));
+function priceAxis(items) {
+  return { domain: [PRICE_FLOOR, Math.max(1, d3.max(items, (d) => d.y1)) * 1.3], log: true, ticks: PRICE_TICKS, format: priceFmt, title: 'option price, index points (log scale)' };
+}
+const kFmt = (v) => d3.format(',')(v);
+const pctAxis = (v) => `${Math.round(100 * v)}`;
+const quoteTip = (i, extra = []) => {
+  const x = S.Q.expiries[S.Q.e[i]];
+  return tipHTML(`${S.Q.call[i] ? 'Call' : 'Put'} ${kFmt(S.Q.K[i])} · ${fmtDate(x.date)} ${x.root === 'SPX' ? 'AM' : 'PM'}`, [
+    [colorOf(i), 'bid', pts(S.Q.bid[i])], [colorOf(i), 'ask', pts(S.Q.ask[i])], [null, 'sizes', `${int(S.Q.bidSize[i])} × ${int(S.Q.askSize[i])}`], ...extra]);
+};
+function chips(mount, items, onClick) {
+  const g = document.createElement('div');
+  g.className = 'ctl-chips';
+  g.innerHTML = items.map((c) => `<button type="button" class="chip${c.on ? ' on' : ''}" data-k="${c.k}" aria-pressed="${!!c.on}">${c.label}</button>`).join('');
+  $$('button', g).forEach((b) => b.addEventListener('click', () => onClick(b.dataset.k, b)));
+  mount.appendChild(g);
+  return g;
+}
+const setChip = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+const legendHTML = (rows) => `<div class="legend-row">${rows.map(([cls, lab]) => `<span><i class="${cls}"></i>${lab}</span>`).join('')}</div>`;
+const plain = (f, text) => { f.innerHTML = `<p class="plain">${text}</p>`; };
+
+// Maturity colours: viridis on log days (the yellow end left out: it would not read on the page).
+const matColor = (days, lo, hi) => d3.interpolateViridis(0.85 * (Math.log(days) - Math.log(lo)) / Math.max(1e-9, Math.log(hi) - Math.log(lo)));
+function colorBar(lo, hi, label, ticks, scaleFn) {
+  const c = document.createElement('canvas');
+  c.width = 160; c.height = 10;
+  const ctx = c.getContext('2d');
+  for (let i = 0; i < 160; i++) { ctx.fillStyle = scaleFn(i / 159); ctx.fillRect(i, 0, 1, 10); }
+  const w = document.createElement('span');
+  w.className = 'cbar';
+  w.append(`${label} ${ticks[0]}`, c, ticks[1]);
+  return w;
+}
+const DAY_TICKS = [1, 7, 30, 91, 182, 365, 730, 1825];
+const dayFmt = (d) => (d < 30 ? `${d}d` : d < 365 ? `${Math.round(d / 30.4)}m` : `${Math.round(d / 365)}y`);
+
+// ---------------------------------------------------------------------------
+// Step 1: the raw quotes
+
+let quoteChart;
+STEPS[0] = (dur) => {
+  const Q = S.Q, ex = Q.expiries;
+  setV('day', fmtDate(S.day.date));
+  setV('contracts', int(Q.n));
+  setV('expiries', int(ex.length));
+  setV('shortest', fmtDate(ex[0].date));
+  setV('longest', fmtDate(ex[ex.length - 1].date));
+  const f = figure('quotes');
+  if (!quoteChart) {
+    f.insertAdjacentHTML('afterbegin', legendHTML([['sw-call', 'call: a bar from bid to ask'], ['sw-put', 'put']]));
+    quoteChart = new VChart(f, { aria: 'Bid and ask of every call and put of the selected expiry, by strike' });
+  }
+  const e = S.sel, F = forwardOf(e), [lo, hi] = quoteRange(e);
+  const items = quotesOf(e).filter((i) => Q.K[i] >= lo && Q.K[i] <= hi).map((i) => ({ key: i, x: Q.K[i], y0: Q.bid[i], y1: Q.ask[i], color: colorOf(i), tip: quoteTip(i) }));
+  quoteChart.render({
+    x: { domain: [lo, hi], title: 'strike', format: kFmt },
+    y: priceAxis(items),
+    layers: [{ kind: 'bars', id: 'q', items, width: 2 }],
+    markers: [{ id: 'spot', axis: 'x', value: S.day.spot, label: 'spot', cls: 'strike' }],
+  }, dur);
+  quoteTable(e, F);
+  // Callout: spreads near the money and far out of it
+  const near = quotesOf(e).sort((a, b) => Math.abs(Q.K[a] - F) - Math.abs(Q.K[b] - F)).slice(0, 8);
+  const otm = quotesOf(e).filter((i) => Q.bid[i] > 0 && (Q.call[i] ? Q.K[i] > F : Q.K[i] < F)).sort((a, b) => Math.abs(Q.K[b] - F) - Math.abs(Q.K[a] - F));
+  const wing = [...otm.filter((i) => Q.call[i]).slice(0, 10), ...otm.filter((i) => !Q.call[i]).slice(0, 10)];
+  const atmSpread = median(near.map((i) => Q.ask[i] - Q.bid[i]));
+  const wingSpread = median(wing.map((i) => Q.ask[i] - Q.bid[i]));
+  const wingShare = median(wing.map((i) => (Q.ask[i] - Q.bid[i]) / midOf(i)));
+  notice('raw', `Calls get cheaper as the strike rises and puts get dearer. Near the money the bid–ask gap is ${pts(atmSpread)} points; far out of the money it is ${pts(wingSpread)} points, most of the option's price.<span class="muted"> (${expiryLabel(sel())}; far out of the money: the ten cheapest calls and puts with a bid, where the gap is ${Math.round(100 * wingShare)}% of the mid.)</span>`);
+};
+SELECTED.add(0);
+
+function quoteTable(e, F) {
+  const f = figure('quote-table');
+  const Q = S.Q;
+  const by = new Map();
+  for (const i of quotesOf(e)) { const r = by.get(Q.K[i]) || {}; r[Q.call[i] ? 'c' : 'p'] = i; by.set(Q.K[i], r); }
+  const ks = [...by.keys()].sort((a, b) => a - b);
+  const j = d3.minIndex(ks, (k) => Math.abs(k - F));
+  const rows = ks.slice(Math.max(0, j - 10), Math.max(0, j - 10) + 20);
+  const cell = (i, f2) => (i === undefined ? '<td class="muted">n/a</td>' : `<td>${f2(i)}</td>`);
+  const html = `<button type="button" class="fold-toggle" aria-expanded="${S.ui.foldQuotes}">See the quotes ${S.ui.foldQuotes ? '↑' : '↓'}</button>
+  <div class="table-wrap" ${S.ui.foldQuotes ? '' : 'hidden'}><table class="quotes"><colgroup><col style="width:13%"><col span="6" style="width:14.5%"></colgroup>
+  <thead><tr><th>strike</th><th>call bid</th><th>call ask</th><th>call sizes</th><th>put bid</th><th>put ask</th><th>put sizes</th></tr></thead><tbody>
+  ${rows.map((k) => { const r = by.get(k); return `<tr${k === ks[j] ? ' class="atm" title="closest to the forward"' : ''}><td>${kFmt(k)}</td>${cell(r.c, (i) => pts(Q.bid[i]))}${cell(r.c, (i) => pts(Q.ask[i]))}${cell(r.c, (i) => `${int(Q.bidSize[i])} × ${int(Q.askSize[i])}`)}${cell(r.p, (i) => pts(Q.bid[i]))}${cell(r.p, (i) => pts(Q.ask[i]))}${cell(r.p, (i) => `${int(Q.bidSize[i])} × ${int(Q.askSize[i])}`)}</tr>`; }).join('')}
+  </tbody></table><p class="fig-caption">The 20 strikes around the forward of ${expiryLabel(sel())}; sizes: contracts on the bid × on the ask.</p></div>`;
+  f.innerHTML = html;
+  $('.fold-toggle', f).addEventListener('click', () => { S.ui.foldQuotes = !S.ui.foldQuotes; quoteTable(e, F); });
+}
+
+// ---------------------------------------------------------------------------
+// Step 2: clean the quotes
+
+let cleanChart, cleanCtl;
+const FILTER_LABEL = { zeroBid: 'zero bids', crossed: 'crossed or locked quotes', wide: 'spread wider than', short: 'less than' };
+let recleanTimer = null;
+function setFilter(changes) {
+  Object.assign(S.st, changes);
+  drawClean(V.clean(S.Q, S.st), CHANGE_MS);
+  clearTimeout(recleanTimer);
+  recleanTimer = setTimeout(() => compute(1), 120);
+}
+function buildCleanControls(f) {
+  cleanCtl = document.createElement('div');
+  cleanCtl.className = 'filters';
+  cleanCtl.innerHTML = `
+    <button type="button" class="chip" data-f="zeroBid">zero bids<b></b></button>
+    <button type="button" class="chip" data-f="crossed">crossed or locked quotes<b></b></button>
+    <button type="button" class="chip" data-f="wide">spread wider than <span data-n="wide"></span> of mid<b></b></button>
+    <label class="filter-num"><input type="range" min="10" max="100" step="5" data-r="wideMax" aria-label="Widest spread kept, % of mid"></label>
+    <button type="button" class="chip" data-f="short">less than <span data-n="short"></span> to expiry<b></b></button>
+    <label class="filter-num"><input type="range" min="1" max="7" step="1" data-r="minDays" aria-label="Fewest days to expiry kept"></label>`;
+  f.appendChild(cleanCtl);
+  $$('[data-f]', cleanCtl).forEach((b) => b.addEventListener('click', () => setFilter({ [b.dataset.f]: !S.st[b.dataset.f] })));
+  $('[data-r="wideMax"]', cleanCtl).addEventListener('input', (e) => setFilter({ wideMax: +e.target.value / 100, wide: true }));
+  $('[data-r="minDays"]', cleanCtl).addEventListener('input', (e) => setFilter({ minDays: +e.target.value, short: true }));
+  const c = document.createElement('p');
+  c.className = 'counter';
+  f.appendChild(c);
+  f.insertAdjacentHTML('beforeend', legendHTML([['sw-call', 'call kept'], ['sw-put', 'put kept'], ['sw-removed', 'removed']]));
+  cleanChart = new VChart(f, { aria: 'The quotes of the selected expiry, the removed ones in grey' });
+}
+function drawClean(C, dur) {
+  const Q = S.Q, st = S.st;
+  $$('[data-f]', cleanCtl).forEach((b) => { setChip(b, st[b.dataset.f]); $('b', b).textContent = ` · ${int(C.removed[b.dataset.f])}`; });
+  $('[data-n="wide"]', cleanCtl).textContent = `${Math.round(100 * st.wideMax)}%`;
+  $('[data-n="short"]', cleanCtl).textContent = plural(st.minDays, 'day', 'days');
+  $('[data-r="wideMax"]', cleanCtl).value = Math.round(100 * st.wideMax);
+  $('[data-r="minDays"]', cleanCtl).value = st.minDays;
+  $('.counter', cleanCtl.parentNode).innerHTML = `<b>${int(C.kept.length)}</b> of ${int(Q.n)} quotes kept`;
+  const e = S.sel, [lo, hi] = quoteRange(e);
+  const REASON = ['', 'zero bid', 'crossed or locked', 'spread too wide', 'expires too soon'];
+  const items = quotesOf(e).filter((i) => Q.K[i] >= lo && Q.K[i] <= hi).map((i) => {
+    const r = C.reason[i];
+    return { key: i, x: Q.K[i], y0: Q.bid[i], y1: Q.ask[i], color: r ? COL.removed : colorOf(i), tip: quoteTip(i, [[null, 'status', r ? `removed: ${REASON[r]}` : 'kept']]) };
+  }).sort((a, b) => (a.color === COL.removed) - (b.color === COL.removed));
+  const dropped = items.filter((d) => d.color === COL.removed).length;
+  cleanChart.render({
+    x: { domain: [lo, hi], title: 'strike', format: kFmt },
+    y: priceAxis(items),
+    layers: [{ kind: 'bars', id: 'q', items: [...items.filter((d) => d.color === COL.removed), ...items.filter((d) => d.color !== COL.removed)], width: 2 }],
+    markers: [{ id: 'spot', axis: 'x', value: S.day.spot, label: 'spot', cls: 'strike' }],
+  }, dur);
+  return dropped;
+}
+STEPS[1] = (dur) => {
+  const f = figure('clean');
+  if (!cleanCtl) buildCleanControls(f);
+  const C = S.R.clean;
+  drawClean(C, dur);
+  const Q = S.Q;
+  const removed = Q.n - C.kept.length;
+  let nearAll = 0, nearGone = 0;
+  for (let i = 0; i < Q.n; i++) {
+    const F = forwardOf(Q.e[i]);
+    if (Math.abs(Math.log(Q.K[i] / F)) < 0.05 && Q.expiries[Q.e[i]].tau * 365 >= 1) { nearAll++; if (C.reason[i]) nearGone++; }
+  }
+  notice('clean', `Most removed quotes are far out of the money, where an option is worth a few cents and the spread is most of the price. ${(100 * removed / Q.n).toFixed(1)}% of the quotes are gone; almost none near the money.<span class="muted"> (Within 5% of the forward, on expiries at least a day away: ${(100 * nearGone / Math.max(1, nearAll)).toFixed(1)}% removed.)</span>`);
+};
+SELECTED.add(1);
+
+// ---------------------------------------------------------------------------
+// Step 3: forward and discount
+
+let parityChart, residChart, ratesChart;
+const RATE_MIN_DAYS = 21;
+STEPS[2] = (dur) => {
+  const f = figure('parity');
+  const e = S.sel, x = sel(), p = S.R.parity.get(e);
+  if (!parityChart) {
+    f.innerHTML = '<div class="readouts"></div>';
+    parityChart = new VChart(f, { aria: 'Call minus put against the strike, and the parity line' });
+    residChart = new VChart(f, { height: 170, aria: 'Residuals of the parity line' });
+  }
+  const ro = $('.readouts', f);
+  if (!p || p.D === undefined) {
+    ro.innerHTML = `<span>${expiryLabel(x)}: no forward (${p ? p.reason : 'no quotes kept'}); the steps after this one leave it out.</span>`;
+    parityChart.render({ x: { domain: [0, 1], title: 'strike' }, y: { domain: [0, 1], title: 'call minus put, index points' }, layers: [] }, dur);
+    residChart.render({ x: { domain: [0, 1], title: 'strike' }, y: { domain: [-1, 1], title: 'residual, points' }, layers: [] }, dur);
+  } else {
+    const kept = S.R.clean.kept.filter((i) => S.Q.e[i] === e);
+    const pr = V.pairs(S.Q, kept);
+    const inBand = (K) => Math.abs(K / p.F - 1) <= 0.1;
+    const shown = pr.filter((q) => Math.abs(q.K / p.F - 1) <= 0.25);
+    const [lo, hi] = d3.extent(shown, (q) => q.K);
+    const yOf = (q) => midOf(q.c) - midOf(q.p);
+    const dots = shown.map((q) => ({ key: q.K, x: q.K, y: yOf(q), color: inBand(q.K) ? COL.ink : COL.removed, r: 2.5,
+      tip: tipHTML(`Strike ${kFmt(q.K)}`, [[COL.call, 'call mid', pts(midOf(q.c))], [COL.put, 'put mid', pts(midOf(q.p))], [null, 'C − P', pts(yOf(q))], [null, 'the line', pts(p.a + p.b * q.K)], [null, 'in the fit', inBand(q.K) ? 'yes, within 10% of F' : 'no']]) }));
+    ro.innerHTML = `<span>${expiryLabel(x)}</span><span>D <b>${p.D.toFixed(5)}</b></span><span>F <b>${pts(p.F)}</b></span><span>r = −ln D / τ <b>${pct(p.r, 2)}</b></span><span>carry ln(F/S) / τ <b>${pct(p.carry, 2)}</b></span><span>fitted on <b>${int(p.band)}</b> strikes</span>`;
+    parityChart.render({
+      x: { domain: [lo, hi], title: 'strike', format: kFmt },
+      y: { domain: d3.extent(dots, (d) => d.y), title: 'call minus put, index points' },
+      layers: [
+        { kind: 'line', id: 'line', points: [[lo, p.a + p.b * lo], [hi, p.a + p.b * hi]], color: COL.accent, width: 1.5 },
+        { kind: 'dots', id: 'pts', items: dots },
+      ],
+      markers: [{ id: 'F', axis: 'x', value: p.F, label: `F ${pts(p.F)}`, cls: 'strike', color: COL.accent }],
+    }, dur);
+    const res = shown.filter((q) => inBand(q.K)).map((q) => ({ key: q.K, x: q.K, y: yOf(q) - (p.a + p.b * q.K), color: COL.ink, r: 2.5, tip: tipHTML(`Strike ${kFmt(q.K)}`, [[null, 'residual', `${pts(yOf(q) - (p.a + p.b * q.K))} points`]]) }));
+    const m = Math.max(0.5, d3.max(res, (d) => Math.abs(d.y)) * 1.1);
+    residChart.render({ x: { domain: [lo, hi], title: 'strike', format: kFmt }, y: { domain: [-m, m], title: 'residual, points' }, layers: [{ kind: 'dots', id: 'res', items: res }] }, dur);
+  }
+  // Rates read from every expiry, against the 3-month T-bill
+  const g = figure('rates');
+  if (!ratesChart) {
+    ratesChart = new VChart(g, { height: 280, aria: 'The rate implied by each expiry, against the 3-month Treasury bill' });
+    g.insertAdjacentHTML('beforeend', `<p class="fig-caption">The rate each expiry implies, r = −ln D / τ, for expiries at least ${RATE_MIN_DAYS} days away: closer ones pin it down poorly (an error of 0.0001 in D moves the rate by 0.5 points at one week).</p>`);
+  }
+  const rows = [...S.R.parity.values()].filter((q) => q.D !== undefined && S.Q.expiries[q.e].tau * 365 >= RATE_MIN_DAYS);
+  const rp = rows.map((q) => { const xx = S.Q.expiries[q.e]; return { key: q.e, x: xx.tau * 365, y: q.r, r: q.e === e ? 4.5 : 3, color: q.e === e ? COL.accent : COL.ink, tip: tipHTML(expiryLabel(xx), [[null, 'implied rate', pct(q.r, 2)], [null, '3-month T-bill', pct(S.day.tbill_3m, 2)]]) }; });
+  const ys = [...rp.map((d) => d.y), S.day.tbill_3m];
+  ratesChart.render({
+    x: { domain: [RATE_MIN_DAYS * 0.9, d3.max(rp, (d) => d.x) * 1.1], log: true, title: 'days to expiry', ticks: DAY_TICKS, format: dayFmt },
+    y: { domain: [Math.min(0, d3.min(ys)), d3.max(ys) * 1.15], title: 'rate implied by parity, %', format: (v) => (100 * v).toFixed(1) },
+    layers: [{ kind: 'line', id: 'curve', points: rp.map((d) => [d.x, d.y]).sort((a, b) => a[0] - b[0]), color: COL.ink, width: 1, opacity: 0.4 }, { kind: 'dots', id: 'r', items: rp }],
+    markers: [{ id: 'tbill', axis: 'y', value: S.day.tbill_3m, label: `3-month T-bill ${pct(S.day.tbill_3m, 2)}`, cls: '', anchor: 'start' }],
+  }, dur);
+  if (p && p.D !== undefined) {
+    const gap = Math.abs(p.r - S.day.tbill_3m) * 1e4;
+    notice('parity', `The points sit on the line to within ${pts(p.maxres)} points. The rate the options imply for ${fmtDate(x.date)}, ${(100 * p.r).toFixed(2)}%, is within ${Math.ceil(gap)} bp of Treasury bills.`);
+  } else notice('parity', `${expiryLabel(x)} has no forward: ${p ? p.reason : 'no quote survived the filters'}. Pick another expiry above.`);
+};
+SELECTED.add(2);
+
+// ---------------------------------------------------------------------------
+// Step 4: implied volatility
+
+let solveChart, solveCtl, solveState, ivChart, ivChips;
+function solveCandidates(e) {
+  const V2 = S.R.iv;
+  return quotesOf(e).filter((i) => V2.has[i] && V2.otm[i] && Number.isFinite(V2.mid[i])).sort((a, b) => S.Q.K[a] - S.Q.K[b]);
+}
+function drawSolve(dur) {
+  const f = figure('solve');
+  const e = S.sel, p = S.R.parity.get(e);
+  const cands = p && p.D !== undefined ? solveCandidates(e) : [];
+  if (!cands.length) { solveChart = null; solveCtl = null; plain(f, `${expiryLabel(sel())} has no implied vols to solve: ${p && p.reason ? p.reason : 'no quotes'}.`); return; }
+  if (!solveState || solveState.e !== e) {
+    const F = p.F;
+    const j0 = d3.minIndex(cands, (i) => Math.abs(S.Q.K[i] - 0.97 * F));
+    solveState = { e, j: j0, sigma: 30 };
+  }
+  if (!solveChart) {
+    f.innerHTML = '';
+    const ctl = document.createElement('div');
+    ctl.className = 'controls';
+    f.appendChild(ctl);
+    solveCtl = { mount: ctl };
+    f.insertAdjacentHTML('beforeend', '<div class="readouts solve-read"></div>');
+    solveChart = new VChart(f, { height: 300, aria: "Black's price against volatility, and the market's bid, mid and ask" });
+  }
+  // Controls: the option (by strike) and sigma
+  const st = { strike: solveState.j, sigma: solveState.sigma };
+  solveCtl.mount.innerHTML = '';
+  const maxVol = volRange(cands[solveState.j]);
+  if (solveState.sigma > maxVol || solveState.fresh !== e) { solveState.sigma = Math.round(maxVol * 0.75); solveState.fresh = e; }
+  st.sigma = solveState.sigma;
+  const row = controlRow(solveCtl.mount, [
+    { key: 'strike', label: 'option', title: 'The out-of-the-money option solved: its strike', min: 0, max: cands.length - 1, step: 1, unit: '' },
+    { key: 'sigma', label: 'σ', title: 'The volatility put into Black', min: 1, max: maxVol, step: 0.1, unit: '%' },
+  ], st, (k) => {
+    if (k === 'strike') {
+      solveState.j = st.strike;
+      const mv = volRange(cands[Math.round(st.strike)]);
+      solveCtl.maxVol = mv;
+      row.set('sigma', { max: mv, value: Math.min(st.sigma, mv) });
+    }
+    solveState.sigma = st.sigma;
+    paintSolve();
+  });
+  solveCtl.row = row;
+  solveCtl.st = st;
+  solveCtl.cands = cands;
+  solveCtl.maxVol = maxVol;
+  paintSolve(dur);
+}
+// The sigma slider of one option: up to about 2.5 times its implied vol, at least 20%.
+const volRange = (i) => Math.max(20, Math.min(400, Math.ceil(250 * (S.R.iv.mid[i] || 0.2) / 5) * 5));
+function paintSolve(dur = 0) {
+  const { cands, st, row } = solveCtl;
+  const maxVol = solveCtl.maxVol;
+  const i = cands[Math.round(st.strike)];
+  const Q = S.Q, e = S.sel, p = S.R.parity.get(e), x = sel();
+  const K = Q.K[i], call = !!Q.call[i], tau = x.tau;
+  const strikeBox = row.row.querySelector('.ctl input');
+  if (strikeBox && document.activeElement !== strikeBox) strikeBox.value = kFmt(K);
+  const sol = V.impliedVol(midOf(i), p.F, K, tau, p.D, call, true);
+  let sigma = st.sigma / 100;
+  const locked = Number.isFinite(sol.vol) && Math.abs(sigma - sol.vol) < 0.003;
+  if (locked) sigma = sol.vol;
+  const price = (s) => p.D * V.black(p.F, K, tau, s, call);
+  const grid = d3.range(0.005, maxVol / 100 + 1e-9, maxVol / 100 / 240);
+  const curve = grid.map((s) => [100 * s, price(s)]);
+  const yMax = Math.max(Q.ask[i] * 1.5, price(maxVol / 100) * 1.02);
+  const path = locked ? sol.path.map((s, n) => ({ key: `n${n}`, x: 100 * s, y: price(s), r: 3, color: COL.muted, tip: tipHTML(`Newton step ${n}`, [[null, 'σ', pct(s, 3)], [null, 'Black price', pts(price(s))]]) })) : [];
+  solveChart.render({
+    x: { domain: [0, maxVol], title: 'σ, %' },
+    y: { domain: [0, yMax], title: `${call ? 'call' : 'put'} price, index points` },
+    layers: [
+      { kind: 'line', id: 'black', points: curve, color: COL.ink, width: 2 },
+      { kind: 'dots', id: 'path', items: path },
+      { kind: 'dots', id: 'now', items: [{ key: 'now', x: 100 * sigma, y: price(sigma), r: locked ? 6 : 5, color: locked ? COL.accent : colorOf(i), tip: tipHTML(`σ ${pct(sigma, 2)}`, [[null, 'Black price', pts(price(sigma))], [null, 'market mid', pts(midOf(i))]]) }], stroke: '#FAFAF8', strokeWidth: 1.5 },
+    ],
+    markers: [
+      { id: 'ask', axis: 'y', value: Q.ask[i], label: `ask ${pts(Q.ask[i])}`, anchor: 'start' },
+      { id: 'mid', axis: 'y', value: midOf(i), label: `mid ${pts(midOf(i))}`, anchor: 'end', color: COL.ink },
+      { id: 'bid', axis: 'y', value: Q.bid[i], label: `bid ${pts(Q.bid[i])}`, anchor: 'start', below: true },
+    ],
+  }, dur);
+  $('.solve-read', solveChart.box.parentNode).innerHTML = locked
+    ? `<span>${call ? 'call' : 'put'} ${kFmt(K)}</span><span>implied vol <b>${pct(sol.vol, 2)}</b></span><span>Newton found it in <b>${plural(sol.steps, 'step', 'steps')}</b> from ${pct(sol.path[0], 0)} (grey dots)</span>`
+    : `<span>${call ? 'call' : 'put'} ${kFmt(K)}</span><span>Black at σ ${pct(sigma, 1)}: <b>${pts(price(sigma))}</b></span><span>market mid <b>${pts(midOf(i))}</b></span><span>${price(sigma) > midOf(i) ? 'too high: lower σ' : 'too low: raise σ'}</span>`;
+}
+STEPS[3] = (dur) => {
+  drawSolve(dur);
+  const f = figure('ivs');
+  if (!ivChart) {
+    ivChips = chips(f, [{ k: 'itm', label: 'show in-the-money options too', on: S.ui.itm }], (k, b) => { S.ui.itm = !S.ui.itm; setChip(b, S.ui.itm); STEPS[3](CHANGE_MS); });
+    f.insertAdjacentHTML('beforeend', legendHTML([['sw-put', 'put: bid vol to ask vol, dot at the mid'], ['sw-call', 'call']]));
+    ivChart = new VChart(f, { aria: 'Implied vols of the selected expiry by strike: bid to ask, mid as a dot' });
+  }
+  const e = S.sel, Q = S.Q, IV = S.R.iv, p = S.R.parity.get(e);
+  const idx = quotesOf(e).filter((i) => IV.has[i] && Number.isFinite(IV.mid[i]) && (IV.otm[i] || S.ui.itm));
+  if (!idx.length) {
+    ivChart.render({ x: { domain: [0, 1], title: 'strike' }, y: { domain: [0, 1], title: 'implied vol, %' }, layers: [] }, dur);
+    notice('iv', `${expiryLabel(sel())} has no implied vols: ${p && p.reason ? p.reason : 'no quote survived'}.`);
+    return;
+  }
+  const [lo, hi] = strikeRange(e);
+  const show = idx.filter((i) => Q.K[i] >= lo && Q.K[i] <= hi);
+  const tipOf = (i) => tipHTML(`${typeName(i)} ${kFmt(Q.K[i])}${IV.otm[i] ? '' : ' (in the money)'}`, [[colorOf(i), 'ask vol', pct(IV.ask[i], 2)], [colorOf(i), 'mid vol', pct(IV.mid[i], 2)], [colorOf(i), 'bid vol', Number.isFinite(IV.bid[i]) ? pct(IV.bid[i], 2) : 'n/a']]);
+  const bars = show.map((i) => ({ key: i, x: Q.K[i], y0: Number.isFinite(IV.bid[i]) ? IV.bid[i] : IV.mid[i], y1: Number.isFinite(IV.ask[i]) ? IV.ask[i] : IV.mid[i], color: colorOf(i), opacity: IV.otm[i] ? 0.55 : 0.3 }));
+  const dots = show.map((i) => ({ key: i, x: Q.K[i], y: IV.mid[i], r: IV.otm[i] ? 2.5 : 2, color: colorOf(i), opacity: IV.otm[i] ? 1 : 0.55, tip: tipOf(i) }));
+  const otmMid = show.filter((i) => IV.otm[i]).map((i) => IV.mid[i]);
+  const yHi = Math.min(d3.quantile(show.map((i) => IV.ask[i]).filter(Number.isFinite).sort(d3.ascending), 0.98) * 1.1, 3);
+  ivChart.render({
+    x: { domain: [lo, hi], title: 'strike', format: kFmt },
+    y: { domain: [0, yHi], title: 'implied vol, %', format: pctAxis },
+    layers: [{ kind: 'bars', id: 'ba', items: bars, width: 2 }, { kind: 'dots', id: 'mid', items: dots }],
+    markers: [{ id: 'F', axis: 'x', value: p.F, label: 'F', cls: 'strike' }],
+  }, dur);
+  const otm = quotesOf(e).filter((i) => IV.has[i] && IV.otm[i] && Number.isFinite(IV.bid[i]) && Number.isFinite(IV.ask[i]));
+  const nearW = median(otm.filter((i) => Math.abs(IV.k[i]) < 0.02).map((i) => IV.ask[i] - IV.bid[i]));
+  const byDist = otm.slice().sort((a, b) => Math.abs(IV.k[b]) - Math.abs(IV.k[a]));
+  const wingW = median([...byDist.filter((i) => Q.call[i]).slice(0, 10), ...byDist.filter((i) => !Q.call[i]).slice(0, 10)].map((i) => IV.ask[i] - IV.bid[i]));
+  notice('iv', `Near the money the bid–ask is ${volPts(nearW)} vol points wide; in the wings it is ${volPts(wingW)}. Volatility is not one number: on this expiry it runs from ${(100 * d3.min(otmMid)).toFixed(1)}% to ${(100 * d3.max(otmMid)).toFixed(1)}%.<span class="muted"> (${expiryLabel(sel())}, out-of-the-money mids between the strikes shown.)</span>`);
+};
+SELECTED.add(3);
+
+// ---------------------------------------------------------------------------
+// Step 5: smile, skew and term structure
+
+let smileChart, termChart, skewChart;
+STEPS[4] = (dur) => {
+  const f = figure('smiles');
+  const L = S.R.smiles.list.filter((r) => r.n >= 2);
+  const IV = S.R.iv;
+  const days = L.map((r) => r.tau * 365);
+  const [dlo, dhi] = [Math.max(0.5, d3.min(days)), d3.max(days)];
+  if (!smileChart) {
+    f.innerHTML = '<div class="legend-row smile-legend"></div>';
+    smileChart = new VChart(f, { height: 380, aria: "Every shown expiry's smile against log-moneyness, coloured by maturity" });
+  }
+  const leg = $('.smile-legend', f);
+  leg.replaceChildren(colorBar(dlo, dhi, 'maturity', [dayFmt(Math.round(dlo)), dayFmt(Math.round(dhi))], (t) => d3.interpolateViridis(0.85 * t)));
+  leg.insertAdjacentHTML('beforeend', '<span>hover a smile to pick it out</span>');
+  const kLo = Math.max(-0.8, d3.min(L, (r) => IV.k[r.idx[0]])), kHi = Math.min(0.4, d3.max(L, (r) => IV.k[r.idx[r.idx.length - 1]]));
+  const layers = L.map((r) => {
+    const x = S.Q.expiries[r.e], c = matColor(r.tau * 365, dlo, dhi);
+    return { kind: 'line', id: `s${x.date}${x.root}`, group: r.e, color: c, width: r.e === S.sel ? 2.5 : 1.5,
+      points: r.idx.filter((i) => IV.k[i] >= kLo && IV.k[i] <= kHi).map((i) => [IV.k[i], IV.mid[i]]),
+      tip: (pt) => tipHTML(expiryLabel(x), [[c, 'k = ln(K/F)', pt[0].toFixed(3)], [c, 'implied vol', pct(pt[1], 2)], [null, 'at the money', pct(r.atm, 2)]]) };
+  });
+  const allV = L.flatMap((r) => r.idx.filter((i) => IV.k[i] >= kLo && IV.k[i] <= kHi).map((i) => IV.mid[i]));
+  smileChart.render({
+    x: { domain: [kLo, kHi], title: 'log-moneyness k = ln(K/F)', format: d3.format('.1f') },
+    y: { domain: [0, Math.min(d3.max(allV) * 1.05, 3)], title: 'implied vol, %', format: pctAxis },
+    layers, markers: [{ id: 'atm', axis: 'x', value: 0, label: 'at the money', cls: 'strike' }], hoverX: 1,
+  }, dur);
+  // Term structure and skew
+  const g = figure('term'), h = figure('skew');
+  if (!termChart) { termChart = new VChart(g, { height: 280, aria: 'At-the-money vol against expiry' }); skewChart = new VChart(h, { height: 280, aria: '25-delta risk reversal against expiry' }); }
+  const xs = { domain: [Math.max(0.5, dlo * 0.9), dhi * 1.1], log: true, title: 'days to expiry', ticks: DAY_TICKS, format: dayFmt };
+  const tp = L.filter((r) => Number.isFinite(r.atm)).map((r) => ({ key: r.e, x: r.tau * 365, y: r.atm, r: r.e === S.sel ? 4.5 : 3, color: matColor(r.tau * 365, dlo, dhi), tip: tipHTML(expiryLabel(S.Q.expiries[r.e]), [[null, 'at-the-money vol', pct(r.atm, 2)]]) }));
+  termChart.render({ x: xs, y: { domain: [0, d3.max(tp, (d) => d.y) * 1.15], title: 'at-the-money vol, %', format: pctAxis },
+    layers: [{ kind: 'line', id: 'l', points: tp.map((d) => [d.x, d.y]), color: COL.ink, width: 1, opacity: 0.4 }, { kind: 'dots', id: 'd', items: tp }] }, dur);
+  const sp = L.filter((r) => Number.isFinite(r.rr25)).map((r) => ({ key: r.e, x: r.tau * 365, y: r.rr25, r: r.e === S.sel ? 4.5 : 3, color: matColor(r.tau * 365, dlo, dhi), tip: tipHTML(expiryLabel(S.Q.expiries[r.e]), [[COL.put, '25-delta put vol', pct(r.p25, 2)], [COL.call, '25-delta call vol', pct(r.c25, 2)], [null, 'risk reversal', `${volPts(r.rr25)} vol pts`]]) }));
+  skewChart.render({ x: xs, y: { domain: [Math.min(0, d3.min(sp, (d) => d.y) || 0), (d3.max(sp, (d) => d.y) || 0.01) * 1.15], title: '25-delta put minus call vol, vol pts', format: (v) => (100 * v).toFixed(0) },
+    layers: [{ kind: 'line', id: 'l', points: sp.map((d) => [d.x, d.y]), color: COL.ink, width: 1, opacity: 0.4 }, { kind: 'dots', id: 'd', items: sp }] }, dur);
+  const Sm = S.R.smiles;
+  const up = Sm.v1y > Sm.v1m;
+  notice('smile', Number.isFinite(Sm.v1m) && Number.isFinite(Sm.v1y)
+    ? `One-month at-the-money volatility is ${(100 * Sm.v1m).toFixed(1)}% and one-year is ${(100 * Sm.v1y).toFixed(1)}%: the term structure slopes ${up ? 'up, as it does in calm markets' : 'down, the inversion of a market in stress'}. At one month, a 25-delta put costs ${volPts(Sm.rr1m, 1)} vol points more than a 25-delta call.`
+    : 'Too few expiries are shown to read one month and one year: switch Expiries shown to all, or keep more quotes in step 2.');
+};
 
 export { S, STEPS, SELECTED, figure, notice, setV, compute, COL, int, num, pct, volPts, fmtDays, plural, expiryLabel, DAY_MS, CHANGE_MS };
 init();

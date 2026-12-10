@@ -10,11 +10,13 @@
 }
 
 /* Sticky control bar under the site header: day, expiries, the pipeline dots. */
-.vol-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; min-height: 57px; }
+.vol-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; min-height: 96px; }
+.vol-bar .bar-row + .bar-row { margin-top: 8px; }
 .vol-bar .bar-row { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
 .vol-bar .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .vol-bar .blabel { font-size: 12px; color: var(--muted); margin: 0 6px 0 0; }
-.vol-bar select { font: inherit; font-size: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 6px; margin-left: 8px; max-width: 260px; }
+.vol-bar select { font: inherit; font-size: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 6px; max-width: 280px; }
+.vol-bar .sel-label { margin-left: 18px; }
 .vol-bar select:hover, .vol-bar select:focus-visible { border-color: var(--ink); outline: none; }
 .chip:focus-visible, .pipe button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
