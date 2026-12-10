@@ -47,6 +47,8 @@
 .vol .fig .chart-note:empty { display: none; }
 .vol .fig .controls { margin: 0 0 20px; }
 .vol .fig-caption { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.vol .fig-expiry { font-size: 13px; margin: 0 0 8px; }
+.vol .solve-how { margin: 0 0 14px; }
 .vol .readouts { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 13px; margin: 0 0 14px; }
 .vol .readouts span { color: var(--muted); }
 .vol .readouts b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }

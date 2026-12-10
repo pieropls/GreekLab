@@ -518,6 +518,12 @@ function chips(mount, items, onClick) {
 const setChip = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
 const legendHTML = (rows) => `<div class="legend-row">${rows.map(([cls, lab]) => `<span><i class="${cls}"></i>${lab}</span>`).join('')}</div>`;
 const plain = (f, text) => { f.innerHTML = `<p class="plain">${text}</p>`; };
+// The expiry a figure shows, at its top: the reader always knows which one it is.
+function expiryNote(f, extra = '') {
+  let n = f.querySelector(':scope > .fig-expiry');
+  if (!n) { n = document.createElement('p'); n.className = 'fig-expiry'; f.prepend(n); }
+  n.innerHTML = `${expiryLabel(sel())}<span class="muted"> · the expiry set in the bar above${extra}</span>`;
+}
 
 // Maturity colours: viridis on log days (the yellow end left out: it would not read on the page).
 const matColor = (days, lo, hi) => d3.interpolateViridis(0.85 * (Math.log(days) - Math.log(lo)) / Math.max(1e-9, Math.log(hi) - Math.log(lo)));
@@ -549,7 +555,9 @@ STEPS[0] = (dur) => {
   if (!quoteChart) {
     f.insertAdjacentHTML('afterbegin', legendHTML([['sw-call', 'call: a bar from bid to ask'], ['sw-put', 'put']]));
     quoteChart = new VChart(f, { aria: 'Bid and ask of every call and put of the selected expiry, by strike' });
+    f.insertAdjacentHTML('beforeend', '<p class="fig-caption">Prices on a log scale, from thousands of points down to a few cents, so that the cheap options far from the money show. AM: an SPX monthly, settled on the opening print of its expiry day; the others (SPXW) settle at the close.</p>');
   }
+  expiryNote(f);
   const e = S.sel, F = forwardOf(e), [lo, hi] = quoteRange(e);
   const items = quotesOf(e).filter((i) => Q.K[i] >= lo && Q.K[i] <= hi).map((i) => ({ key: i, x: Q.K[i], y0: Q.bid[i], y1: Q.ask[i], color: colorOf(i), tip: quoteTip(i) }));
   quoteChart.render({
@@ -566,7 +574,7 @@ STEPS[0] = (dur) => {
   const atmSpread = median(near.map((i) => Q.ask[i] - Q.bid[i]));
   const wingSpread = median(wing.map((i) => Q.ask[i] - Q.bid[i]));
   const wingShare = median(wing.map((i) => (Q.ask[i] - Q.bid[i]) / midOf(i)));
-  notice('raw', `Calls get cheaper as the strike rises and puts get dearer. Near the money the bid–ask gap is ${pts(atmSpread)} points; far out of the money it is ${pts(wingSpread)} points, most of the option's price.<span class="muted"> (${expiryLabel(sel())}; far out of the money: the ten cheapest calls and puts with a bid, where the gap is ${Math.round(100 * wingShare)}% of the mid.)</span>`);
+  notice('raw', `Calls get cheaper as the strike rises and puts get dearer. Near the money the bid–ask gap is ${pts(atmSpread)} points; far out of the money it is ${pts(wingSpread)} points, most of the option's price.<span class="muted"> (Far out of the money: the ten cheapest calls and the ten cheapest puts with a bid; there the gap is ${Math.round(100 * wingShare)}% of the mid.)</span>`);
 };
 SELECTED.add(0);
 
@@ -646,6 +654,7 @@ function drawClean(C, dur) {
 STEPS[1] = (dur) => {
   const f = figure('clean');
   if (!cleanCtl) buildCleanControls(f);
+  expiryNote(f, '; the counts are over every expiry');
   const C = S.R.clean;
   drawClean(C, dur);
   const Q = S.Q;
@@ -672,6 +681,7 @@ STEPS[2] = (dur) => {
     parityChart = new VChart(f, { aria: 'Call minus put against the strike, and the parity line' });
     residChart = new VChart(f, { height: 170, aria: 'Residuals of the parity line' });
   }
+  expiryNote(f);
   const ro = $('.readouts', f);
   if (!p || p.D === undefined) {
     const why = p ? p.reason : 'step 2 removed every one of its quotes';
@@ -748,6 +758,7 @@ function drawSolve(dur) {
     ctl.className = 'controls';
     f.appendChild(ctl);
     solveCtl = { mount: ctl };
+    f.insertAdjacentHTML('afterbegin', `<p class="fig-caption solve-how">Pick an out-of-the-money option of the expiry, then move σ until Black's price (the curve) meets the market's mid: the dot locks on the implied vol and shows the solver's steps.</p>`);
     f.insertAdjacentHTML('beforeend', '<div class="readouts solve-read"></div>');
     solveChart = new VChart(f, { height: 300, aria: "Black's price against volatility, and the market's bid, mid and ask" });
   }
@@ -816,7 +827,9 @@ function paintSolve(dur = 0) {
 }
 STEPS[3] = (dur) => {
   drawSolve(dur);
+  if (solveChart) expiryNote(figure('solve'));
   const f = figure('ivs');
+  expiryNote(f);
   if (!ivChart) {
     ivChips = chips(f, [{ k: 'itm', label: 'show in-the-money options too', on: S.ui.itm }], (k, b) => { S.ui.itm = !S.ui.itm; setChip(b, S.ui.itm); STEPS[3](CHANGE_MS); });
     f.insertAdjacentHTML('beforeend', legendHTML([['sw-put', 'put: bid vol to ask vol, dot at the mid'], ['sw-call', 'call']]));
@@ -847,7 +860,7 @@ STEPS[3] = (dur) => {
   const nearW = median(otm.filter((i) => Math.abs(IV.k[i]) < 0.02).map((i) => IV.ask[i] - IV.bid[i]));
   const byDist = otm.slice().sort((a, b) => Math.abs(IV.k[b]) - Math.abs(IV.k[a]));
   const wingW = median([...byDist.filter((i) => Q.call[i]).slice(0, 10), ...byDist.filter((i) => !Q.call[i]).slice(0, 10)].map((i) => IV.ask[i] - IV.bid[i]));
-  notice('iv', `Near the money the bid–ask is ${volPts(nearW)} vol points wide; in the wings it is ${volPts(wingW)}. Volatility is not one number: on this expiry it runs from ${(100 * d3.min(otmMid)).toFixed(1)}% to ${(100 * d3.max(otmMid)).toFixed(1)}%.<span class="muted"> (${expiryLabel(sel())}, out-of-the-money mids between the strikes shown.)</span>`);
+  notice('iv', `Near the money the bid–ask is ${volPts(nearW)} vol points wide; in the wings it is ${volPts(wingW)}. Volatility is not one number: on this expiry it runs from ${(100 * d3.min(otmMid)).toFixed(1)}% to ${(100 * d3.max(otmMid)).toFixed(1)}%.<span class="muted"> (Out-of-the-money mids, between the strikes shown.)</span>`);
 };
 SELECTED.add(3);
 
@@ -883,7 +896,12 @@ STEPS[4] = (dur) => {
   }, dur);
   // Term structure and skew
   const g = figure('term'), h = figure('skew');
-  if (!termChart) { termChart = new VChart(g, { height: 280, aria: 'At-the-money vol against expiry' }); skewChart = new VChart(h, { height: 280, aria: '25-delta risk reversal against expiry' }); }
+  if (!termChart) {
+    termChart = new VChart(g, { height: 280, aria: 'At-the-money vol against expiry' });
+    skewChart = new VChart(h, { height: 280, aria: '25-delta risk reversal against expiry' });
+    g.insertAdjacentHTML('beforeend', '<p class="fig-caption">The term structure: each expiry\'s vol at the money.</p>');
+    h.insertAdjacentHTML('beforeend', '<p class="fig-caption">The skew: the 25-delta risk reversal, the vol of the put with delta −0.25 minus that of the call with delta 0.25 (each about one chance in four of ending in the money).</p>');
+  }
   const xs = { domain: [Math.max(0.5, dlo * 0.9), dhi * 1.1], log: true, title: 'days to expiry', ticks: DAY_TICKS, format: dayFmt };
   const tp = L.filter((r) => Number.isFinite(r.atm)).map((r) => ({ key: r.e, x: r.tau * 365, y: r.atm, r: r.e === S.sel ? 4.5 : 3, color: matColor(r.tau * 365, dlo, dhi), tip: tipHTML(expiryLabel(S.Q.expiries[r.e]), [[null, 'at-the-money vol', pct(r.atm, 2)]]) }));
   termChart.render({ x: xs, y: { domain: [0, d3.max(tp, (d) => d.y) * 1.15], title: 'at-the-money vol, %', format: pctAxis },
@@ -1010,9 +1028,10 @@ STEPS[5] = (dur) => {
     return;
   }
   if (!sviChart) buildSvi(f, r);
+  expiryNote(f);
   if (sviCtl.e !== r.e || sviCtl.day !== S.day.date) { sviCtl.e = r.e; sviCtl.day = S.day.date; setSviControls(r, firstGuess(r)); }
   paintSvi(dur);
-  notice('svi', `Five numbers reproduce ${int(r.n)} quotes: the fit sits inside the bid–ask for ${Math.round(100 * r.inside)}% of them, with an error of ${volPts(r.rmse)} vol points.<span class="muted"> (${expiryLabel(sel())}, the fit's parameters; the sliders start from a rough first guess.)</span>`);
+  notice('svi', `Five numbers reproduce ${int(r.n)} quotes: the fit sits inside the bid–ask for ${Math.round(100 * r.inside)}% of them, with an error of ${volPts(r.rmse)} vol points.<span class="muted"> (The fit's numbers; the sliders start from a rough first guess.)</span>`);
 };
 SELECTED.add(5);
 
@@ -1046,6 +1065,7 @@ STEPS[6] = (dur) => {
       densChart = new VChart(fd, { height: 300, aria: 'Risk-neutral density of the selected expiry: from raw quotes and from the fit' });
       gChart = new VChart(fg, { height: 200, aria: "Gatheral's g(k) of the fit" });
     }
+    expiryNote(fd);
     const p = S.R.parity.get(r.e), rec = S.R.smiles.list.find((q) => q.e === r.e);
     const rd = V.rawDensity(S.Q, S.R.iv, S.R.parity, rec);
     dips = rd.dips;
@@ -1111,7 +1131,7 @@ STEPS[6] = (dur) => {
   const c = A.raw.calendar.length;
   const dipText = dips ? `The density from raw quotes dips below zero ${plural(dips, 'time', 'times')}; the fitted one never does.` : 'The density from raw quotes never dips below zero on this expiry, and the fitted one never does either.';
   const crossText = c ? `The raw fits cross ${plural(c, 'time', 'times')} across expiries; the arbitrage-free fit removes every crossing for ${cost.toFixed(3)} vol points of extra error.` : 'The raw fits never cross across expiries: the arbitrage-free fit is the raw fit.';
-  notice('arbitrage', `${dipText} ${crossText}${A.af.calendar.length || A.af.butterfly.length ? ` <span style="color:var(--neg)">(${A.af.calendar.length + A.af.butterfly.length} left: see step 8.)</span>` : ''}<span class="muted"> (Densities: ${expiryLabel(sel())}; the checks run where the market quotes.)</span>`);
+  notice('arbitrage', `${dipText} ${crossText}${A.af.calendar.length || A.af.butterfly.length ? ` <span style="color:var(--neg)">(${A.af.calendar.length + A.af.butterfly.length} left: see step 8.)</span>` : ''}<span class="muted"> (Densities of the expiry set in the bar; the checks run where the market quotes.)</span>`);
 };
 SELECTED.add(6);
 
