@@ -78,7 +78,7 @@ export class Surface3D {
     const from = { ...this.view }, t0 = performance.now();
     cancelAnimationFrame(this.turn);
     const step = (now) => {
-      const t = ease(Math.min(1, (now - t0) / 400));
+      const t = ease(Math.min(1, Math.max(0, now - t0) / 400));
       for (const k of ['az', 'el', 'zoom']) this.view[k] = from[k] + t * ((to[k] ?? from[k]) - from[k]);
       this.request();
       if (t < 1) this.turn = requestAnimationFrame(step);
@@ -108,7 +108,7 @@ export class Surface3D {
       const t0 = performance.now();
       const from = prev.z, fromDom = prev.dom;
       const step = (now) => {
-        const t = ease(Math.min(1, (now - t0) / ms));
+        const t = ease(Math.min(1, Math.max(0, now - t0) / ms));
         this.cur = data.z.map((row, j) => row.map((v, i) => { const a = from[j][i]; return Number.isFinite(a) && Number.isFinite(v) ? a + t * (v - a) : v; }));
         this.curDom = [fromDom[0] + t * (data.zDomain[0] - fromDom[0]), fromDom[1] + t * (data.zDomain[1] - fromDom[1])];
         this.draw();

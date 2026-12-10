@@ -184,13 +184,16 @@ class VChart {
       const gen = l.kind === 'line'
         ? d3.line().defined((p) => Number.isFinite(p[1])).x((p) => x(p[0])).y((p) => y(p[1]))
         : d3.area().defined((p) => Number.isFinite(p[1])).x((p) => x(p[0])).y0(y(l.base ?? 0)).y1((p) => y(p[1]));
+      const dOf = (q) => gen(q) || '';
       let path = g.select('path');
-      if (path.empty()) path = g.append('path').attr('d', gen(l.points)).attr('opacity', 0);
+      if (path.empty()) path = g.append('path').attr('d', dOf(l.points)).attr('opacity', 0);
       path.attr('class', l.kind === 'line' ? 'series' : null)
         .attr('fill', l.kind === 'area' ? l.color : 'none')
         .attr('stroke', l.kind === 'line' ? l.color : 'none')
         .attr('stroke-width', l.width || 2).attr('stroke-dasharray', l.dash || null);
-      tr(path).attr('d', gen(l.points)).attr('opacity', l.opacity ?? 1).attr('fill-opacity', l.kind === 'area' ? l.fillOpacity ?? 0.25 : null);
+      // an empty path is set at once (no interpolation from or to nothing)
+      if (!pts.length || path.attr('d') === '') path.interrupt().attr('d', dOf(l.points));
+      tr(path).attr('d', dOf(l.points)).attr('opacity', pts.length ? l.opacity ?? 1 : 0).attr('fill-opacity', l.kind === 'area' ? l.fillOpacity ?? 0.25 : null);
       g.attr('data-group', l.group ?? null);
       if (l.tip || l.group != null) for (const p of pts) this.hits.push({ px: x(p[0]), py: y(p[1]), tip: l.tip ? l.tip(p) : null, group: l.group, color: l.color });
       return;
@@ -274,38 +277,43 @@ let worker = null, mainR = null, pending = null;
 try {
   worker = new Worker(new URL('./vol-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => (data.stage !== undefined ? data.id === S.req && markDot(data.stage) : deliver(data));
-  worker.onerror = (e) => { e.preventDefault(); worker = null; if (S.day) compute(0, true); };
+  worker.onerror = (e) => { e.preventDefault(); worker = null; const d = (pending && pending.day) || S.day; pending = null; if (d) compute(0, d); };
 } catch (err) { worker = null; }
 
-function compute(from, sendDay = false) {
+// Rebuild from stage `from`, or everything for a new day. The page keeps showing the day it has
+// (S.day, S.Q, S.R stay together) until the new day's results arrive; a change made meanwhile
+// waits and is applied to the new day after.
+function compute(from, day = null) {
+  if (pending && pending.day && !day) { pending.again = Math.min(pending.again ?? 9, from); return; }
   const id = ++S.req;
-  const dayChange = Boolean(pending && pending.dayChange && sendDay);
-  pending = { id, from, t0: performance.now(), dayChange };
-  setDots(from, true);
-  $$('.vol .fig').forEach((f) => { const i = +(f.closest('section')?.dataset.stage ?? -1); if (i >= from) f.classList.add('stale'); });
+  pending = { id, from, day };
+  setDots(day ? 0 : from, true);
+  $$('.vol .fig').forEach((f) => { const i = +(f.closest('section')?.dataset.stage ?? -1); if (day || i >= from) f.classList.add('stale'); });
   if (worker) {
-    const msg = { id, settings: S.st, from };
-    if (sendDay) msg.day = S.day;
+    const msg = { id, settings: S.st, from: day ? 0 : from };
+    if (day) msg.day = day;
     worker.postMessage(msg);
     return;
   }
   setTimeout(() => {
-    const start = sendDay ? 0 : from, t0 = performance.now();
-    mainR = V.run(S.day, S.st, start ? mainR : null, start, (stage) => markDot(stage));
+    const start = day ? 0 : from, t0 = performance.now();
+    mainR = V.run(day || S.day, S.st, start ? mainR : null, start, (stage) => markDot(stage));
     deliver({ id, from: start, result: mainR, ms: performance.now() - t0 });
   }, 0);
 }
 
 function deliver(data) {
   if (data.id !== S.req) return;
-  const fresh = !S.R || pending.dayChange;
+  const p = pending;
+  const fresh = !S.R;
+  if (p.day) { S.day = p.day; S.Q = V.quotes(S.day); S.sel = null; }
   S.R = { ...data.result, quotes: S.Q };
   S.lastMs = data.ms;
   $('.plabel', bar).textContent = `pipeline · built in ${(data.ms / 1000).toFixed(2)} s`;
   $('.plabel', bar).title = 'Time the worker took to rebuild the steps from the first one your change affects';
-  const dur = pending.dayChange ? DAY_MS : CHANGE_MS;
-  render(data.from, fresh && !pending.dayChange ? 0 : dur);
+  render(data.from, fresh ? 0 : p.day ? DAY_MS : CHANGE_MS);
   pending = null;
+  if (p.again !== undefined) compute(p.again);
 }
 
 // ---------------------------------------------------------------------------
@@ -333,7 +341,7 @@ function buildBar() {
     syncBar();
     compute(4);
   }));
-  $('select', bar).addEventListener('change', (e) => { S.sel = +e.target.value; renderSelected(); });
+  $('select', bar).addEventListener('change', (e) => selectExpiry(+e.target.value));
   const tip = $('.ptip', bar);
   $$('.pipe button', bar).forEach((b) => {
     const show = () => { tip.textContent = dotText(+b.dataset.i); tip.classList.add('show'); };
@@ -451,6 +459,15 @@ function renderSelected() {
   for (const i of SELECTED) STEPS[i](CHANGE_MS);
 }
 
+// A pick from the selector or the SVI table: only an expiry shown on the day whose results
+// are on the page (a pick made while a new day loads is undone; its results bring their own).
+function selectExpiry(e) {
+  if (!S.R || !S.R.smiles.list.some((r) => r.e === e)) { $('select', bar).value = S.sel; return; }
+  S.sel = e;
+  $('select', bar).value = e;
+  renderSelected();
+}
+
 // ---------------------------------------------------------------------------
 // Days
 
@@ -471,14 +488,13 @@ function failed(err) {
 }
 
 async function switchDay(key) {
-  if (key === S.dayKey && S.day) return;
+  if (key === S.dayKey) return;
   S.dayKey = key;
   syncBar();
-  try { S.day = await loadDay(key); } catch (err) { failed(err); return; }
-  S.Q = V.quotes(S.day);
-  S.sel = null; // the new day's default: its monthly closest to 30 days
-  pending = { dayChange: true };
-  compute(0, true);
+  let day;
+  try { day = await loadDay(key); } catch (err) { failed(err); return; }
+  if (S.dayKey !== key) return; // switched again while this one loaded
+  compute(0, day); // its results bring the day in, with its default expiry
 }
 
 async function init() {
@@ -492,10 +508,8 @@ async function init() {
     S.days = Object.fromEntries((await r.json()).days.map((d) => [d.label, d]));
     buildBar();
     loading();
-    S.day = await loadDay(S.dayKey);
+    compute(0, await loadDay(S.dayKey));
   } catch (err) { failed(err); return; }
-  S.Q = V.quotes(S.day);
-  compute(0, true);
   if (window.renderMathInElement) renderMath();
   else addEventListener('load', () => renderMath());
 }
@@ -1034,7 +1048,7 @@ function searchSvi(r) {
   cancelAnimationFrame(sviCtl.raf);
   const t0 = performance.now(), ms = 1200;
   const stepFn = (now) => {
-    const t = Math.min(1, (now - t0) / ms);
+    const t = Math.min(1, Math.max(0, now - t0) / ms); // a frame can start before t0
     const q = frames[Math.min(frames.length - 1, Math.floor(d3.easeCubicOut(t) * frames.length))];
     PARAMS.forEach((p, j) => { sviCtl.st[p.key] = q[j]; sviCtl.row.set(p.key, { value: roundTo(q[j], R[p.key][2] / 10) }); });
     const end = path[path.length - 1];
@@ -1042,17 +1056,19 @@ function searchSvi(r) {
     const steps = `Nelder–Mead: ${plural(path.length, 'step', 'steps')} from your m and σ`;
     if (t < 1) { sviCtl.note = steps; paintSvi(0); sviCtl.raf = requestAnimationFrame(stepFn); return; }
     sviCtl.note = `${steps}; ${!apart ? 'the same minimum as the fit' : worse ? 'it stopped in a shallower minimum, so the fit (four starting points) takes over' : 'as deep as the fit, a hair away along a flat valley: the sliders settle on the fit'}`;
-    if (apart) { paintSvi(0); setTimeout(() => animateSvi(r.p, CHANGE_MS), 250); } else animateSvi(r.p, 0);
+    if (apart) { paintSvi(0); sviCtl.wait = setTimeout(() => { if (sviCtl.e === r.e) animateSvi(r.p, CHANGE_MS); }, 250); } else animateSvi(r.p, 0);
   };
   sviCtl.raf = requestAnimationFrame(stepFn);
 }
 function animateSvi(target, ms) {
+  const r0 = fitOf(S.sel);
+  if (!r0 || !r0.p) return;
   const from = PARAMS.map((q) => sviCtl.st[q.key]);
-  const R = sviRanges(fitOf(S.sel));
+  const R = sviRanges(r0);
   cancelAnimationFrame(sviCtl.raf);
   const t0 = performance.now();
   const stepFn = (now) => {
-    const t = ms ? Math.min(1, (now - t0) / ms) : 1;
+    const t = ms ? Math.min(1, Math.max(0, now - t0) / ms) : 1;
     const e = d3.easeCubicOut(t);
     PARAMS.forEach((q, j) => { const v = from[j] + e * (target[j] - from[j]); sviCtl.row.set(q.key, { value: t === 1 ? roundTo(target[j], R[q.key][2] / 10) : +v.toPrecision(5) }); sviCtl.st[q.key] = t === 1 ? target[j] : v; });
     paintSvi(0);
@@ -1061,7 +1077,9 @@ function animateSvi(target, ms) {
   sviCtl.raf = requestAnimationFrame(stepFn);
 }
 function paintSvi(dur) {
-  const r = fitOf(S.sel), F = r.F, tau = r.tau;
+  const r = fitOf(S.sel);
+  if (!r || !r.p || r.e !== sviCtl.e) return; // the expiry changed under an animation
+  const F = r.F, tau = r.tau;
   const p = PARAMS.map((q) => sviCtl.st[q.key]);
   // Shown: about 4.5 standard deviations below the money, 3 above (the fit uses every quote)
   const sd = Math.max(atmOf(r.e), 0.08) * Math.sqrt(Math.max(tau, 3 / 365));
@@ -1095,7 +1113,7 @@ function sviTable() {
   ${rows.map((r) => { const x = S.Q.expiries[r.e]; if (!r.p) return `<tr data-e="${r.e}"><td>${expiryLabel(x)}</td><td colspan="7" class="muted" style="text-align:left">not fitted: ${r.reason}</td></tr>`;
     return `<tr data-e="${r.e}"${r.e === S.sel ? ' class="current"' : ''}><td>${expiryLabel(x)}</td>${r.p.map((v) => `<td>${param(v)}</td>`).join('')}<td>${volPts(r.rmse)}</td><td>${Math.round(100 * r.inside)}%</td></tr>`; }).join('')}
   </tbody></table></div><p class="fig-caption">Every expiry shown, fitted the same way; click a row to show it above.${rows.some((r) => r.p && Math.abs(r.p[2]) > 0.9999) ? ' ρ = ±1: the fit presses against SVI\'s bound |ρ| ≤ 1 (one wing as steep as SVI allows, the other flat); a = 0 then keeps the variance at or above zero.' : ''}</p>`;
-  $$('tbody tr', f).forEach((tr) => tr.addEventListener('click', () => { S.sel = +tr.dataset.e; $('select', bar).value = S.sel; renderSelected(); }));
+  $$('tbody tr', f).forEach((tr) => tr.addEventListener('click', () => selectExpiry(+tr.dataset.e)));
 }
 STEPS[5] = (dur) => {
   const f = figure('svi');
@@ -1109,7 +1127,7 @@ STEPS[5] = (dur) => {
   }
   if (!sviChart) buildSvi(f, r);
   expiryNote(f);
-  if (sviCtl.e !== r.e || sviCtl.day !== S.day.date) { sviCtl.e = r.e; sviCtl.day = S.day.date; setSviControls(r, firstGuess(r)); }
+  if (sviCtl.e !== r.e || sviCtl.day !== S.day.date) { cancelAnimationFrame(sviCtl.raf); clearTimeout(sviCtl.wait); sviCtl.note = ''; sviCtl.e = r.e; sviCtl.day = S.day.date; setSviControls(r, firstGuess(r)); }
   paintSvi(dur);
   notice('svi', `Five numbers reproduce ${int(r.n)} quotes: the fit sits inside the bid–ask for ${Math.round(100 * r.inside)}% of them, with an error of ${volPts(r.rmse)} vol points.<span class="muted"> (The fit's numbers; the sliders start from a rough first guess.)</span>`);
 };
@@ -1367,7 +1385,7 @@ function drawMap(box, Z, lo, hi) {
   box.innerHTML = `<div class="plot"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The implied-volatility surface as a map with contour lines">${cells}
     <defs><clipPath id="mapclip"><rect x="${X(0)}" y="${Y(ny - 1)}" width="${X(nx - 1) - X(0)}" height="${Y(0) - Y(ny - 1)}"/></clipPath></defs>
     ${S.ui.grid ? `<g stroke="rgba(250,250,248,0.18)" stroke-width="0.5">${d3.range(nx).map((i) => `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(0)}" y2="${Y(ny - 1)}"/>`).join('')}${d3.range(ny).map((j) => `<line x1="${X(0)}" x2="${X(nx - 1)}" y1="${Y(j)}" y2="${Y(j)}"/>`).join('')}</g>` : ''}
-    <g fill="none" stroke="rgba(17,17,17,0.55)" stroke-width="1" clip-path="url(#mapclip)">${contours.map((c) => `<path d="${path(c)}"/>`).join('')}</g>
+    <g fill="none" stroke="rgba(17,17,17,0.55)" stroke-width="1" clip-path="url(#mapclip)">${contours.map((c) => path(c)).filter(Boolean).map((d) => `<path d="${d}"/>`).join('')}</g>
     ${S.ui.quotes ? `<g fill="rgba(17,17,17,0.8)">${quotePoints().map((q) => `<circle cx="${(m.left + q.fx * iw).toFixed(1)}" cy="${(m.top + (1 - q.fy) * ih).toFixed(1)}" r="1.3"/>`).join('')}</g>` : ''}<g>${labels}</g>
     <g class="axis">${xt}${yt}</g></svg><div class="tip"></div>
     <div class="axis-title" style="left:${m.left - 40}px;top:${m.top - 17}px;transform:translateY(-100%)">maturity (square-root scale)</div>
