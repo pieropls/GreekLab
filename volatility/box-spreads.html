@@ -24,7 +24,7 @@
   <nav class="toc" aria-label="On this page"></nav>
   <main class="doc-main note">
     <header class="strat-head" id="discounting-funding-and-net-carry-from-index-option-boxes">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">Volatility</a> / <a href="box-spreads.html" aria-current="page">Box spreads</a></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">Volatility</a> / <a href="box-spreads.html" aria-current="page">Recovering many objects from box spreads</a></nav>
       <h1>Recovering many objects from box spreads</h1>
     </header>
 <p class="lead">The discount factor and the index forward are usually inputs to an option-pricing model. Put–call parity lets us infer both from observed European call and put prices by separating a fixed future payment from exposure to the index. A box spread isolates that payment; dividing the box's value by the payment gives us the discount factor for exercise cash settlement. Once the discount factor is known, either call–put pair identifies the forward. Comparing that forward with the simultaneous cash index gives us net carry.</p>
@@ -384,6 +384,7 @@ for L, H, W, bid, ask, nshort, nlong in box_rows(K, lo, hi, nlo, nhi):
 <li><a href="https://doi.org/10.1111/0022-1082.215228" target="_blank" rel="noopener">Aït-Sahalia &amp; Lo (1998)</a></li>
 </ul>
 </section>
+<nav class="greek-nav" aria-label="Chapters"><div class="greek-nav-row"><span></span><span class="greek-list"><a href="box-spreads.html" class="current" aria-current="page" title="Recovering many objects from box spreads">01</a><a href="surface.html" title="Build a volatility surface from scratch">02</a></span><a class="next" href="surface.html">Build a volatility surface from scratch →</a></div><a class="back" href="./">Back to Volatility</a></nav>
   </main>
 </div>
 <script type="module">

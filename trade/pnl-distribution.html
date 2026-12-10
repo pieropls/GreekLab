@@ -24,7 +24,7 @@
   <nav class="toc" aria-label="On this page"></nav>
   <main class="doc-main note">
     <header class="strat-head" id="kernel-density-estimation-of-option-pnl">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">Trade</a> / <a href="pnl-distribution.html" aria-current="page">P&amp;L distribution</a></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">Trade</a> / <a href="pnl-distribution.html" aria-current="page">Kernel density estimation of option PnL</a></nav>
       <h1>Kernel density estimation of option PnL</h1>
     </header>
 <p class="lead">Fix an option strategy and a holding period \(H\). Each historical entry, or each simulated scenario, yields one dollar gain or loss, and the object of interest is the law of that number. A payoff diagram draws the map from market state to PnL. A wealth path draws one ordered realization under one sizing rule. Neither is a probability statement. A kernel density estimate (KDE) is: it places a measure on outcomes, so tail probabilities and expected shortfall can be read from it, bounded, and recomputed under any reweighting of the scenarios that produced it.</p>
@@ -237,6 +237,7 @@ U=\min\!\left(1,\max\!\left(0,\frac{\mathrm{SET}-K}{W}\right)\right),\qquad \mat
 <li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html" target="_blank" rel="noopener">SciPy <code>ecdf</code></a></li>
 </ul>
 </section>
+<nav class="greek-nav" aria-label="Trade"><a class="back" href="./">Back to the Trade guide</a></nav>
   </main>
 </div>
 <script type="module">
