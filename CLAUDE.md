@@ -98,6 +98,8 @@
 - trade/ holds the guide and Isabella Lai's KDE note (trade/pnl-distribution.html), linked from the guide's
   header. Engine assets/js/backtest.js (pure, no DOM); the goals, templates, search grid and rulebook in
   assets/js/trade-strategies.js (pure).
+- A vanilla page shows "Backtest on SPX →" only when a guide template runs its strategy: the slug-to-query
+  map BACKTEST in strategy.js (11 pages), checked in tests/bs.test.mjs against CATALOGUE and TEMPLATES.
 - Data: one implied-vol surface per day (scripts/trade/build_surface.py) in _gen/trade/, with
   the implied dividend yield q in its meta; T-bills from FRED DTB3 (_gen/trade/tbill.json);
   the search outputs (scripts/trade/search.mjs). Raw OPRA quotes stay in ../greeklab-data,
