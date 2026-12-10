@@ -284,7 +284,14 @@ async function onBoxData(mount) {
     if (!cache[st.u]) {
       sentence.textContent = `Loading the ${u.label} surface…`;
       tbill ??= await fetch(`${GEN}tbill.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      const s = withCash(await loadSurface(GEN, st.u), tbill);
+      let s;
+      try {
+        s = withCash(await loadSurface(GEN, st.u), tbill);
+      } catch (e) {
+        if (!Object.keys(cache).length) throw e; // the first load: the panel's own message
+        sentence.textContent = `The ${u.label} data could not be loaded (${e.message}). Reload the page to try again.`;
+        return;
+      }
       cache[st.u] = { s, d: boxData(s) };
     }
     const { s, d } = cache[st.u];
@@ -528,7 +535,15 @@ async function onPnlData(mount) {
       readouts.innerHTML = `<p class="busy">Loading the ${u.label} surface…</p>`;
       cache[st.u] = loadSurface(GEN, st.u);
     }
-    const s = await cache[st.u];
+    let s;
+    try {
+      s = await cache[st.u];
+    } catch (e) {
+      delete cache[st.u]; // a later click tries again
+      if (!Object.keys(cache).length) throw e; // the first load: the panel's own message
+      readouts.innerHTML = `<p class="builder-error">The ${u.label} data could not be loaded (${e.message}). Reload the page to try again.</p>`;
+      return;
+    }
     const T = templateOf(st.t);
     const strategy = { ...guideStrategy({ ...T.defaults, e: 'monthly', r: 'expiry', h: false }), start: st.from, end: st.to };
     sDef.textContent = `${T.text.replace(/ each month\.$/, '.').replace(/\.$/, '')}; monthly expiry, the third Friday at least 20 days away.`;
