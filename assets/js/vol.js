@@ -333,9 +333,12 @@ export function sviD(p, k) {
   return [a + b * (rho * y + r), b * (rho + y / r), b * s * s / (r * r * r)];
 }
 
-// Gatheral's g(k): the risk-neutral density is non-negative where g >= 0
+// Gatheral's g(k): the risk-neutral density is non-negative where g >= 0 (sviD inlined: no
+// allocation in the fits' inner loops; the same operations in the same order)
 export function gFn(p, k) {
-  const [w, w1, w2] = sviD(p, k);
+  const b = p[1], s = p[4], y = k - p[3];
+  const r = Math.sqrt(y * y + s * s);
+  const w = p[0] + b * (p[2] * y + r), w1 = b * (p[2] + y / r), w2 = b * s * s / (r * r * r);
   const t = 1 - k * w1 / (2 * w);
   return t * t - w1 * w1 / 4 * (1 / w + 0.25) + w2 / 2;
 }
@@ -414,23 +417,23 @@ export function fitPoints(Q, V, rec) {
 // For fixed m and sigma, w = a + c y + d z (y = k - m, z = sqrt(y^2 + sigma^2)) is linear in
 // (a, c, d): least squares with a profiled out, (c, d) in d >= |c| (|rho| <= 1) and
 // d + |c| <= 2 (Lee's bound on the wings). [objective, a, c, d]
+let Y = new Float64Array(0), Zs = new Float64Array(0);
 function inner(k, W, om, m, s) {
   const n = k.length;
-  const y = new Float64Array(n), z = new Float64Array(n);
-  for (let i = 0; i < n; i++) { y[i] = k[i] - m; z[i] = Math.sqrt(y[i] * y[i] + s * s); }
+  if (Y.length < n) { Y = new Float64Array(n); Zs = new Float64Array(n); }
+  // Each sum still runs in index order, as in the Python (fused loops, same operations)
   let sw = 0, sy = 0, sz = 0, sW = 0;
-  for (let i = 0; i < n; i++) sw += om[i];
-  for (let i = 0; i < n; i++) sy += om[i] * y[i];
-  for (let i = 0; i < n; i++) sz += om[i] * z[i];
-  for (let i = 0; i < n; i++) sW += om[i] * W[i];
+  for (let i = 0; i < n; i++) {
+    const y = k[i] - m, z = Math.sqrt(y * y + s * s);
+    Y[i] = y; Zs[i] = z;
+    sw += om[i]; sy += om[i] * y; sz += om[i] * z; sW += om[i] * W[i];
+  }
   const ym = sy / sw, zm = sz / sw, Wm = sW / sw;
   let syy = 0, syz = 0, szz = 0, syw = 0, szw = 0, sww = 0;
-  for (let i = 0; i < n; i++) { const yc = y[i] - ym; syy += om[i] * yc * yc; }
-  for (let i = 0; i < n; i++) { const yc = y[i] - ym, zc = z[i] - zm; syz += om[i] * yc * zc; }
-  for (let i = 0; i < n; i++) { const zc = z[i] - zm; szz += om[i] * zc * zc; }
-  for (let i = 0; i < n; i++) { const yc = y[i] - ym, Wc = W[i] - Wm; syw += om[i] * yc * Wc; }
-  for (let i = 0; i < n; i++) { const zc = z[i] - zm, Wc = W[i] - Wm; szw += om[i] * zc * Wc; }
-  for (let i = 0; i < n; i++) { const Wc = W[i] - Wm; sww += om[i] * Wc * Wc; }
+  for (let i = 0; i < n; i++) {
+    const yc = Y[i] - ym, zc = Zs[i] - zm, Wc = W[i] - Wm, o = om[i];
+    syy += o * yc * yc; syz += o * yc * zc; szz += o * zc * zc; syw += o * yc * Wc; szw += o * zc * Wc; sww += o * Wc * Wc;
+  }
   const q = (c, d) => sww - 2 * c * syw - 2 * d * szw + c * c * syy + 2 * c * d * syz + d * d * szz;
   const det = syy * szz - syz * syz;
   let best = null;
@@ -498,13 +501,26 @@ export function fitStats(p, F) {
   return { rmse: Math.sqrt(sse / n), inside: inside / n, sse, n };
 }
 
+// Fits are pure functions of their points: the worker keeps the last ones, keyed by their
+// exact inputs, so that a change that leaves an expiry's quotes alone does not refit it.
+const memo = new Map();
+function remember(key, f) {
+  if (memo.has(key)) return memo.get(key);
+  const v = f();
+  if (memo.size > 2000) memo.delete(memo.keys().next().value);
+  memo.set(key, v);
+  return v;
+}
+const keyOf = (...arrs) => arrs.map((a) => Array.prototype.join.call(a, ',')).join('|');
+
 export function svi(Q, V, S) {
   return S.list.map((rec) => {
     const F = fitPoints(Q, V, rec);
     const r = { e: rec.e, tau: rec.tau, n: F.idx.length, F };
     if (F.idx.length < MIN_FIT) r.reason = `only ${F.idx.length} quotes with a bid and an ask vol`;
     else {
-      r.p = sviRaw(F);
+      F.key = keyOf([rec.tau], F.k, F.W, F.om, F.mid, F.bid, F.ask);
+      r.p = remember(`raw|${F.key}`, () => sviRaw(F));
       Object.assign(r, fitStats(r.p, F));
       r.smin = SIGMA_FLOOR * Math.sqrt(rec.tau) * fitAtm(F);
       let lo = Infinity, hi = -Infinity;
@@ -623,7 +639,7 @@ export function arbitrage(fits) {
   let prev = null;
   for (const r of fits) {
     if (!r.p) continue;
-    [r.pa, r.rounds] = arbFree(r, prev);
+    [r.pa, r.rounds] = remember(`af|${r.F.key}|${r.p.join(',')}|${prev ? `${prev.pa.join(',')}|${prev.grid.join(',')}` : ''}`, () => arbFree(r, prev));
     const s = fitStats(r.pa, r.F);
     Object.assign(r, { rmse_a: s.rmse, inside_a: s.inside, sse_a: s.sse });
     prev = r;
