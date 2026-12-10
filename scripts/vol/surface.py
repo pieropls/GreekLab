@@ -965,6 +965,15 @@ def main():
             surface=dict(m=SURF_M, T=SURF_T, iv=ivg, lv=lvg),
             vix=vx,
         )
+        # The same day with every expiry shown (the page's "all"): a summary to check against
+        Qa, Ca, Pa, Va, Sa, fa, Aa, iga, lga = run(day, dict(DEFAULTS, expiries='all'))
+        lv_vals = [x for row in lga for x in row if x == x]
+        ref['all'] = dict(
+            fitted=sum(1 for r in fa if 'p' in r), smiles=len(Sa['list']),
+            raw=dict(butterfly=len(Aa['raw']['butterfly']), calendar=len(Aa['raw']['calendar']), rmse=Aa['raw']['rmse']),
+            af=dict(butterfly=len(Aa['af']['butterfly']), calendar=len(Aa['af']['calendar']), rmse=Aa['af']['rmse']),
+            v1m=Sa['v1m'], v3m=Sa['v3m'], v1y=Sa['v1y'], rr1m=Sa['rr1m'],
+            iv_sum=float(sum(x for row in iga for x in row)), lv_defined=len(lv_vals), lv_sum=float(sum(lv_vals)))
         path = GEN / f'spx-{d["date"]}-ref.json'
         path.write_text(json.dumps(rnd(ref), separators=(',', ':')))
         nf = sum(1 for r in fits if 'p' in r)

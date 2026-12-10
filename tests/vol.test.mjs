@@ -103,6 +103,19 @@ for (const d of days) {
     check('raw density dips', dens.dips === ref.selected.dips, `${dens.dips} vs ${ref.selected.dips}`);
     near('raw density values', Math.max(...dens.density.map((v, j) => Math.abs(v - ref.selected.density[j]))), 0, 1e-12);
     near('skew ratio', skewRatio(R.svi, rec.tau), ref.selected.skew_ratio, 1e-6);
+    // Every expiry shown (the page's "all"): the summary of the Python run
+    const A = run(day, { ...DEFAULTS, expiries: 'all' });
+    const ra = ref.all;
+    check('all: expiries fitted', A.svi.filter((r) => r.p).length === ra.fitted && A.smiles.list.length === ra.smiles, `${A.svi.filter((r) => r.p).length} vs ${ra.fitted}`);
+    for (const fit of ['raw', 'af']) {
+      check(`all: ${fit} violations`, A.arbitrage[fit].butterfly.length === ra[fit].butterfly && A.arbitrage[fit].calendar.length === ra[fit].calendar, `${A.arbitrage[fit].calendar.length} vs ${ra[fit].calendar}`);
+      near(`all: ${fit} rmse`, A.arbitrage[fit].rmse, ra[fit].rmse, 1e-9);
+    }
+    for (const key of ['v1m', 'v3m', 'v1y', 'rr1m']) same(`all: ${key}`, A.smiles[key], ra[key], 1e-9);
+    const lvA = A.localVol.flat().filter(Number.isFinite);
+    rel('all: surface (sum of the grid)', A.surface.flat().reduce((x, y) => x + y, 0), ra.iv_sum, 1e-9);
+    check('all: local vol defined at the same points', lvA.length === ra.lv_defined, `${lvA.length} vs ${ra.lv_defined}`);
+    rel('all: local vol (sum of the grid)', lvA.reduce((x, y) => x + y, 0), ra.lv_sum, 1e-8);
     // VIX to 1e-6
     for (const rule of ['cboe', 'all']) {
       near(`VIX (${rule})`, R.vix[rule].vix, ref.vix[rule].vix, 1e-6);
