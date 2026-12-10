@@ -13,7 +13,7 @@ GreekLab is an interactive options manual, built as a static HTML site. It expla
 | 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. | 24 pages and an explainer, all live |
 | 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier. | in progress |
 | 04 | Trade | Build an option strategy the way a desk does, and test it on real option prices. | live: SPX, NDX and RUT, April 2013 to November 2026 |
-| 05 | Volatility | Build an implied volatility surface and trade it against the market's. | in progress |
+| 05 | Volatility | Build an implied volatility surface and trade it against the market's. | live: build the S&P 500 surface from scratch, on a calm day and on 16 Mar 2020 |
 
 Built by Piero Pelosi, Romain Almeida and Isabella Lai (UC Berkeley MFE '27), under the supervision of Prof. Dmitry Livdan.
 
@@ -79,7 +79,7 @@ trade/index.html           Trade, the guide: six steps from the underlying to th
 trade/builder.html         Trade, the strategy builder (advanced): every input, the shelf, the search (trade.js)
 trade/pnl-distribution.html  Isabella Lai's note: kernel density estimation of option P&L (notes.js, kde.js)
 volatility/box-spreads.html  Isabella Lai's note: recovering many objects from box spreads (notes.js, box.js)
-price/ volatility/         placeholders with the chapter plan
+volatility/surface.html    Build a volatility surface from scratch (vol-page.js; pipeline vol.js in vol-worker.js, 3D view surface3d.js, vol.css); vol.js matches scripts/vol/surface.py on _gen/vol/ bit for bit (node tests/vol.test.mjs); price/ is a placeholder
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
 assets/js/greeks.js        the ten Greeks: order, symbols, definitions, readout units, desk scales

@@ -1764,6 +1764,7 @@ section('links: internal href and src resolve, relative to the page', () => {
     }
   }
   check('links found', n > 100, String(n));
+  check('the volatility tutorial is among the pages checked', pages.includes('volatility/surface.html') && pages.includes('volatility/index.html'));
   // Header links: ui.js builds <ROOT><slug>/ for each section.
   const ui = readFileSync(new URL('assets/js/ui.js', root), 'utf8');
   const slugs = [...ui.matchAll(/\['([a-z]+)', '[A-Z][a-z]+'\]/g)].map((m) => m[1]);

@@ -122,3 +122,13 @@
 
 .vol .closing { margin-top: 64px; border-top: 1px solid var(--line); padding-top: 24px; }
 .vol .closing .next-links { font-size: 14px; }
+
+/* Volatility index page: the tutorial's ten steps under its chapter */
+.vol-chapters { margin-bottom: 24px; }
+.vol-chapters > li > div { color: var(--ink); }
+.vol-chapters .steps { list-style: none; margin: 10px 0 2px; padding: 0; columns: 2; column-gap: 40px; font-size: 13px; counter-reset: step; }
+.vol-chapters .steps li { margin: 0 0 4px; counter-increment: step; break-inside: avoid; }
+.vol-chapters .steps li::before { content: counter(step, decimal-leading-zero); color: #B3B3AE; margin-right: 10px; }
+.vol-chapters .steps a { color: var(--muted); }
+.vol-chapters .steps a:hover { color: var(--accent); }
+.vol-see { color: var(--muted); font-size: 14px; margin: 0 0 96px; }

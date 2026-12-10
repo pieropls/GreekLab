@@ -122,8 +122,11 @@
   assets/img/notes/; no bylines. Each ends with GreekLab's own section "On GreekLab's data". Methods in
   kde.js and box.js (pure).
 
+## Volatility page
+- volatility/surface.html builds the SPX surface live (vol-page.js; pipeline vol.js in vol-worker.js, bit for bit with scripts/vol/surface.py on _gen/vol/; 3D surface3d.js; vol.css: the only page with colour: viridis, --call, --put).
+
 ## Tests
-- node tests/bs.test.mjs, tests/barrier-mc.mjs, tests/backtest.test.mjs and tests/notes.test.mjs pass. Every formula in code is covered (finite differences,
+- node tests/bs.test.mjs, tests/barrier-mc.mjs, tests/backtest.test.mjs, tests/notes.test.mjs and tests/vol.test.mjs pass. Every formula in code is covered (finite differences,
   parity, reference values, PDE, bounds). Each live strategy has its exposure tags for all
   ten Greeks, its breakevens, and one <article> per Greek in GREEKS order.
 
