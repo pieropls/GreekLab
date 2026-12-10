@@ -276,7 +276,7 @@ export class Surface3D {
     ctx.font = '12px "JetBrains Mono", monospace';
     const [tx, ty] = this.project(back.X, back.Y, 1.1);
     ctx.textAlign = 'center';
-    ctx.fillText(o.z.title, tx, Math.max(14, ty - 26));
+    ctx.fillText(o.z.title, tx, Math.max(14, ty - 38));
   }
 
   hover(e) {

@@ -37,7 +37,8 @@ const fmtDays = (tau) => {
   if (d < 2) return `${(d * 24).toFixed(1)} hours`;
   return `${Math.round(d)} days`;
 };
-const expiryLabel = (x) => `${fmtDate(x.date)} · ${fmtDays(x.tau)}${x.root === 'SPX' ? ' · AM' : ''}`;
+// AM: an SPX monthly; PM is said only where an AM expiry shares the date (third Fridays)
+const expiryLabel = (x) => `${fmtDate(x.date)} · ${fmtDays(x.tau)}${x.root === 'SPX' ? ' · AM' : S.Q && S.Q.expiries.some((y) => y.date === x.date && y.root === 'SPX') ? ' · PM' : ''}`;
 
 // ---------------------------------------------------------------------------
 // VChart: one responsive SVG chart in the site's frame.
