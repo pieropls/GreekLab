@@ -896,3 +896,27 @@ details.derivation .todo { margin: 0; }
 .small-tree text.v { fill: var(--muted); }
 .small-tree text.t { fill: var(--muted); }
 .small-tree p { margin: 4px 0 16px; }
+
+/* Price, page 2 (price/exotics.html, assets/js/price-exotics.js) and the links between the pages. */
+.page-nav { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.page-nav a { color: var(--ink); }
+.page-nav a:hover { color: var(--accent); }
+
+/* Page 2, 01 What works where: error levels in the accent (darker = more accurate), grey for
+   n.a., hatched grey for a method that breaks. */
+.ww { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0 8px; }
+.ww th, .ww td { border: 1px solid var(--line); padding: 8px 6px; text-align: center; vertical-align: middle; }
+.ww thead th { font-weight: 700; }
+.ww th:first-child { width: 25%; text-align: left; font-weight: 400; }
+.ww td a { color: inherit; text-decoration: none; display: block; }
+.ww td a:hover { text-decoration: underline; }
+.ww .se { display: block; font-size: 11px; opacity: 0.8; }
+.ww .lvl1, .ww-legend .lvl1 { background: var(--accent); color: #FFFFFF; }
+.ww .lvl2, .ww-legend .lvl2 { background: color-mix(in srgb, var(--accent) 40%, var(--bg)); }
+.ww .lvl3, .ww-legend .lvl3 { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.ww .na, .ww-legend .na { background: #EDEDEA; color: var(--muted); }
+.ww .breaks, .ww-legend .breaks { background: repeating-linear-gradient(45deg, #EDEDEA 0 5px, #D6D6D1 5px 10px); color: var(--ink); }
+.ww .wait { color: var(--muted); }
+.ww-legend { color: var(--muted); margin: 0 0 20px; }
+.ww-legend .sw { display: inline-block; width: 14px; height: 10px; margin: 0 4px 0 10px; vertical-align: -1px; border: 1px solid var(--line); }
+.ww-legend .sw:first-child { margin-left: 0; }

@@ -39,12 +39,48 @@ export function treeParams(p, { N = 100, method = 'crr' } = {}) {
   return { n, dt, u, d, q: (growth - d) / (u - d), growth };
 }
 
-export function tree(p, { N = 100, method = 'crr', extended = method === 'crr', keepNodes = false, display = null } = {}) {
+// Barrier options (price-exotics-spec.md 4.3): p.barrier = {H, dir: 'down' | 'up', knock: 'out',
+// monitoring: 'continuous' | 'discrete', dates: n}. CRR, V = 0 at the nodes on the knocked-out
+// side (S <= H down, S >= H up) at every step (continuous) or at the steps that are monitoring
+// dates t_i = iT/n (discrete: N rounded up to a multiple of n). alignN (continuous): the
+// Boyle-Lau number of steps N* = floor(m^2 sigma^2 T / ln(S/H)^2), m the smallest integer with
+// N* >= N, so that a layer of nodes lies just on the knocked-out side of H. No extended tree.
+export function boyleLauN(p, N) {
+  const L = Math.abs(Math.log(p.S / p.barrier.H));
+  const v = p.sigma * p.sigma * p.T;
+  if (!(L > 0)) return Math.max(1, Math.round(N));
+  let m = Math.max(1, Math.ceil(Math.sqrt((N * L * L) / v)) - 1);
+  while (Math.floor((m * m * v) / (L * L)) < N) m++;
+  return Math.floor((m * m * v) / (L * L));
+}
+// Every Boyle-Lau N* in [lo, hi].
+export function boyleLauNs(p, lo, hi) {
+  const out = [];
+  for (let n = boyleLauN(p, lo); n <= hi; n = boyleLauN(p, n + 1)) out.push(n);
+  return out;
+}
+function barrierSteps(p, N, alignN) {
+  const b = p.barrier;
+  if (b.monitoring === 'discrete') {
+    const n = Math.max(1, Math.round(b.dates));
+    return n * Math.ceil(Math.max(1, Math.round(N)) / n);
+  }
+  return alignN ? boyleLauN(p, N) : N;
+}
+
+export function tree(p, { N = 100, method = 'crr', extended = method === 'crr', keepNodes = false, display = null, alignN = false } = {}) {
   const t0 = now();
   const { K, type } = p;
   const american = p.style === 'american';
-  const { n, dt, u, d, q, growth } = treeParams(p, { N, method });
-  const ext = method === 'crr' && extended;
+  const bar = p.barrier || null;
+  const { n, dt, u, d, q, growth } = treeParams(p, { N: bar ? barrierSteps(p, N, alignN) : N, method });
+  const ext = method === 'crr' && extended && !bar;
+  // Barrier: knocked-out side (relative tolerance, so that an aligned layer at H counts) and
+  // the steps at which it is checked.
+  const knocked = !bar ? null : bar.dir === 'down' ? (s) => s <= bar.H * (1 + 1e-9) : (s) => s >= bar.H * (1 - 1e-9);
+  const continuous = bar && bar.monitoring !== 'discrete';
+  const every = bar && !continuous ? n / Math.max(1, Math.round(bar.dates)) : 1;
+  const checked = (j) => !!bar && (continuous || (j > 0 && j % every === 0));
   const lead = ext ? 2 : 0; // steps before t = 0
   const steps = n + lead; // the last step is at T
   const disc = 1 / growth;
@@ -96,6 +132,7 @@ export function tree(p, { N = 100, method = 'crr', extended = method === 'crr', 
         const w = f - k;
         v = (1 - w) * V[k] + w * V[k + 1];
       }
+      if (bar && knocked(display.S[ix])) v = NaN;
       for (const jy of rows) surface.V[jy * nx + ix] = Number.isFinite(v) ? v : NaN;
     }
   }
@@ -117,6 +154,7 @@ export function tree(p, { N = 100, method = 'crr', extended = method === 'crr', 
   for (let k = 0; k <= steps; k++) {
     V[k] = intrinsic(spot(steps, k));
     if (ex) ex[k] = V[k] > 1e-12 * K ? 1 : 0; // the node at K itself is not in the money
+    if (checked(steps) && knocked(spot(steps, k))) V[k] = 0;
   }
   const mark = (j) => {
     if (!boundary || j < lead) return;
@@ -152,6 +190,7 @@ export function tree(p, { N = 100, method = 'crr', extended = method === 'crr', 
         V[k] = cont;
       }
     }
+    if (checked(j)) for (let k = 0; k <= j; k++) if (knocked(spot(j, k))) V[k] = 0;
     mark(j);
     keep(j, V, ex);
     fillSurface(j, V);

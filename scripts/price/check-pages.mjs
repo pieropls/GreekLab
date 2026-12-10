@@ -8,7 +8,8 @@
 //     --wait <ms>           time after load before checking (default 1500)
 //     --until <expr>        wait until this expression is true (polled, 60 s at most)
 //     --eval <expr>         print the value of an expression on each page (repeatable)
-//     --shots <dir>         save a full-page screenshot of each page in <dir>
+//     --shots <dir>         save a full-page screenshot of each page in <dir> (relative to the
+//                           repo root, or absolute)
 //     --sections <ids>      with --shots: one screenshot per element id (comma separated),
 //                           each scrolled into view first
 //     --settle <ms>         with --sections: time after scrolling before the shot (default 2500)
@@ -20,7 +21,7 @@ import { readFile, writeFile, mkdir, mkdtemp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, extname } from 'node:path';
+import { join, extname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -142,11 +143,12 @@ for (const page of opt.pages) {
   if (errors.length) failed = true;
   for (const expr of opt.evals) console.log(`        ${expr} = ${JSON.stringify(await evaluate(expr))}`);
   if (opt.shots) {
-    await mkdir(join(ROOT, opt.shots), { recursive: true });
+    const shotsDir = isAbsolute(opt.shots) ? opt.shots : join(ROOT, opt.shots);
+    await mkdir(shotsDir, { recursive: true });
     const slug = page.replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-') || 'home';
     const shoot = async (name, clip) => {
       const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }, sessionId);
-      await writeFile(join(ROOT, opt.shots, `${name}.png`), Buffer.from(data, 'base64'));
+      await writeFile(join(shotsDir, `${name}.png`), Buffer.from(data, 'base64'));
       console.log(`        saved ${opt.shots}/${name}.png`);
     };
     if (opt.sections.length) {

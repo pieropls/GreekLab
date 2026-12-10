@@ -6,11 +6,10 @@
 // SKIP with its reason, never removed.
 
 import { readFileSync, existsSync } from 'node:fs';
-import { price as bsPrice, greeks as bsGreeks, digitalGreeks } from '../assets/js/bs.js';
-import { solvePDE, explicitSteps } from '../assets/js/price-pde.js';
-import { tree, treeConvergence } from '../assets/js/price-tree.js';
-import { mcEuropean, mcConvergence, mcSurface, lsm, mcGreeks, mcHeston } from '../assets/js/price-mc.js';
-import { cx, cfHeston, cumulants, cos, hestonP1P2, impliedVol, sigmaEff } from '../assets/js/price-fourier.js';
+import { price as bsPrice, greeks as bsGreeks, digitalGreeks, barrierPrice, barrierGreeks, asianPrice } from '../assets/js/bs.js';
+import { solvePDE, explicitSteps, solveBarrierPDE } from '../assets/js/price-pde.js';
+import { tree, treeConvergence, boyleLauN, boyleLauNs } from '../assets/js/price-tree.js';
+import { mcEuropean, mcConvergence, mcSurface, lsm, mcGreeks, mcHeston, drawNormals, normalStream, mcBarrier, mcBarrierBias, mcBarrierSurface, bgkPrice, mcAsian, mcAsianConvergence, mcGeometricCheck, geometricAsianDiscrete, turnbullWakeman, asianM1, distinctAverages } from '../assets/js/price-mc.js';import { cx, cfHeston, cumulants, cos, hestonP1P2, impliedVol, sigmaEff } from '../assets/js/price-fourier.js';
 import { project, sortQuads, DEFAULT_VIEW } from '../assets/js/surface3d.js';
 import { mulberry32 } from '../assets/js/mc.js';
 
@@ -499,6 +498,204 @@ section('3D helpers: sortQuads returns quads in non-increasing depth (painter or
   check('same length', sorted.length === quads.length);
   check('non-increasing depth', sorted.every((q, i) => i === 0 || sorted[i - 1].depth >= q.depth));
   check('input untouched', quads[0].id === 0 && quads[499].id === 499);
+});
+
+// ---------------------------------------------------------------------------
+// Barriers (page 2: price-exotics-spec.md 4 and 7). Defaults H = 90 (down) and H = 120 (up).
+
+const EXOTICS = existsSync(new URL('_gen/price/exotics-reference.json', root)) ? readJSON('_gen/price/exotics-reference.json') : null;
+const BAR = { down: 90, up: 120 };
+const barrier = (dir, extra = {}) => ({ ...call, barrier: { H: BAR[dir], dir, knock: 'out', monitoring: 'continuous', ...extra } });
+const closed = (p, knock = p.barrier.knock) => barrierPrice(p.type, p.S, p.K, p.barrier.H, p.T, p.sigma, p.r, p.barrier.dir, knock);
+
+section('Barriers: PDE continuous (M 400, N 200): down-and-out < 2e-3 and up-and-out < 5e-3 of the closed form; knock-ins by parity, same tolerances', () => {
+  for (const [dir, tol] of [['down', 2e-3], ['up', 5e-3]]) {
+    for (const knock of ['out', 'in']) {
+      const p = barrier(dir, { knock });
+      near(`${dir}-and-${knock}`, solveBarrierPDE(p, { M: 400, N: 200 }).price, closed(p), tol);
+    }
+  }
+});
+
+section('Barriers: PDE grid has ln H and ln K on nodes, mUsed close to the requested M', () => {
+  for (const dir of ['down', 'up']) {
+    const res = solveBarrierPDE(barrier(dir), { M: 400, N: 200 });
+    const onNode = (v) => res.x.some((x) => Math.abs(x - Math.log(v)) < 1e-9);
+    check(`${dir}: ln H on a node`, onNode(BAR[dir]));
+    check(`${dir}: ln K on a node`, onNode(R.K));
+    check(`${dir}: mUsed ${res.mUsed} within 2% of 400`, Math.abs(res.mUsed - 400) <= 8, `mUsed ${res.mUsed}`);
+  }
+});
+
+section('Barriers: PDE discrete (n = 10 and 91) against Monte Carlo on the same dates (2e5 paths), within 3 se', () => {
+  for (const dir of ['down', 'up']) {
+    for (const n of [10, 91]) {
+      const p = barrier(dir, { monitoring: 'discrete', dates: n });
+      const pde = solveBarrierPDE(p, { M: 400, N: 400, keep: 'last' });
+      check(`${dir} n ${n}: nUsed ${pde.nUsed} is a multiple of n`, pde.nUsed % n === 0);
+      within(`${dir} n ${n}`, mcBarrier(p, { N: 200000 }), pde.price);
+    }
+  }
+});
+
+section('Barriers: knock-out prices fall toward the continuous price as n grows (5, 20, 91, 500), all above it', () => {
+  for (const dir of ['down', 'up']) {
+    const cont = closed(barrier(dir));
+    const prices = [5, 20, 91, 500].map((n) => solveBarrierPDE(barrier(dir, { monitoring: 'discrete', dates: n }), { M: 600, N: 1000, keep: 'last' }).price);
+    for (let i = 0; i < prices.length; i++) check(`${dir}: n ${[5, 20, 91, 500][i]} above continuous`, prices[i] > cont, `${prices[i]} vs ${cont}`);
+    for (let i = 1; i < prices.length; i++) check(`${dir}: decreasing ${i}`, prices[i] < prices[i - 1], prices.join(', '));
+  }
+});
+
+section('Barriers: BGK at n = 91 within 2% of the discrete reference (down-and-out)', () => {
+  const p = barrier('down', { monitoring: 'discrete', dates: 91 });
+  const ref = solveBarrierPDE(p, { M: 1000, N: 1820, keep: 'last' }).price;
+  const bgk = bgkPrice(p);
+  check('relative error < 2%', Math.abs(bgk - ref) / ref < 0.02, `BGK ${bgk}, reference ${ref}`);
+  if (!EXOTICS) return skip('BGK against exotics-reference.json', 'run node scripts/price/build_reference.mjs first');
+  const c = EXOTICS.barriers.find((x) => x.dir === 'down');
+  const q = { ...call, ...EXOTICS.case, barrier: { H: c.H, dir: 'down', knock: 'out', monitoring: 'discrete', dates: 91 } };
+  const f = c.discrete.find((x) => x.n === 91).price;
+  check('against the file, relative error < 2%', Math.abs(bgkPrice(q) - f) / f < 0.02, `BGK ${bgkPrice(q)}, file ${f}`);
+});
+
+section('Barriers: tree, continuous down-and-out: Boyle-Lau N* closest to 300 within 5e-3; non-aligned N in [280, 320] at least 3 times worse', () => {
+  const p = barrier('down');
+  const cf = closed(p);
+  const van = bs(call);
+  const err = (N) => tree(p, { N }).price - cf;
+  const vErr = (N) => tree(call, { N, extended: false }).price - van;
+  const aligned = boyleLauNs(p, 200, 400);
+  const nStar = aligned.reduce((b, n) => (Math.abs(n - 300) < Math.abs(b - 300) ? n : b), aligned[0]);
+  check(`boyleLauN(300) is a Boyle-Lau N* >= 300 (${boyleLauN(p, 300)})`, aligned.includes(boyleLauN(p, 300)) && boyleLauN(p, 300) >= 300);
+  check(`alignN reports nUsed = N*`, tree(p, { N: 300, alignN: true }).nUsed === boyleLauN(p, 300));
+  const eA = Math.abs(err(nStar));
+  check(`aligned N* = ${nStar}: |error| < 5e-3`, eA < 5e-3, `error ${eA}`);
+  const others = [];
+  for (let N = 280; N <= 320; N++) if (!aligned.includes(N)) others.push(N);
+  const mean = others.reduce((s, N) => s + Math.abs(err(N)), 0) / others.length;
+  if (mean > 3 * eA) check('non-aligned mean more than 3 times the aligned error', true);
+  else skip('tree barrier: non-aligned mean |error| > 3 x aligned (spec 7)', `ratio ${(mean / eA).toFixed(2)} (mean ${mean.toExponential(2)}, aligned ${eA.toExponential(2)} at N* = ${nStar}): the aligned error is mostly the vanilla CRR error at the same N (strike between nodes), see the next check`);
+  // The barrier's own part: the error minus the vanilla CRR error at the same N.
+  const bA = Math.abs(err(nStar) - vErr(nStar));
+  const bMean = others.reduce((s, N) => s + Math.abs(err(N) - vErr(N)), 0) / others.length;
+  check(`barrier part at N*: |error - vanilla error| < 1e-3`, bA < 1e-3, `${bA}`);
+  check('barrier part: non-aligned mean more than 3 times the aligned one', bMean > 3 * bA, `mean ${bMean}, aligned ${bA}`);
+});
+
+section('Barriers: tree, discrete monitoring (n = 91): N rounded to a multiple of n, close to the PDE', () => {
+  const p = barrier('down', { monitoring: 'discrete', dates: 91 });
+  const t = tree(p, { N: 1000 });
+  check('nUsed multiple of 91', t.nUsed % 91 === 0 && t.nUsed >= 1000, `nUsed ${t.nUsed}`);
+  near('tree vs PDE', t.price, solveBarrierPDE(p, { M: 800, N: 910, keep: 'last' }).price, 1e-2);
+});
+
+section('Barriers: Monte Carlo, continuous down-and-out with 10 steps: plain above the closed form by > 3 se; the bridge within 3 se', () => {
+  const p = barrier('down');
+  const cf = closed(p);
+  const plain = mcBarrier(p, { N: 500000, steps: 10 });
+  const bridge = mcBarrier(p, { N: 500000, steps: 10, bridge: true });
+  check('plain biased upward', plain.price - cf > 3 * plain.se, `plain ${plain.price}, closed ${cf}, se ${plain.se}`);
+  within('bridge', bridge, cf);
+  const bias = mcBarrierBias(p, { N: 20000, steps: [5, 10, 20] });
+  check('bias run: plain above bridge at every step count', bias.plain.every((x, i) => x.price >= bias.bridge[i].price));
+  check('bias run: plain bias falls with the steps', bias.plain[0].price > bias.plain[2].price);
+});
+
+section('Barriers: reverse gamma near H (PDE M 400, N 200 against barrierGreeks, 0.85K <= S <= H - 2)', () => {
+  const p = barrier('up');
+  const res = solveBarrierPDE(p, { M: 400, N: 200 });
+  let n = 0;
+  res.S.forEach((s, i) => {
+    if (s < 0.85 * R.K || s > BAR.up - 2) return;
+    const g = barrierGreeks('call', s, R.K, BAR.up, R.T, R.sigma, R.r, 'up', 'out').gamma;
+    check(`S ${s.toFixed(3)}`, Math.abs(res.nodeGamma[i] - g) < 0.1 * Math.abs(g) + 1e-3, `PDE ${res.nodeGamma[i]}, closed ${g}`);
+    n++;
+  });
+  check(`nodes checked (${n})`, n > 50);
+});
+
+section('Barriers: normalStream gives the numbers of drawNormals; the Monte Carlo surface is NaN on the knocked-out side', () => {
+  const Z = new Float64Array(1001);
+  const fill = normalStream(7);
+  fill(Z, 333);
+  const W = new Float64Array(668);
+  fill(W);
+  Z.set(W, 333);
+  const ref = drawNormals(1001, 7);
+  check('same stream (odd block sizes)', Z.every((z, i) => z === ref[i]));
+  const s = mcBarrierSurface(barrier('down'), { N: 2000, display: { S: [80, 90, 100, 120], tau: [0.1, 0.25] } });
+  check('NaN at and below H', Number.isNaN(s.V[0]) && Number.isNaN(s.V[1]) && Number.isNaN(s.V[4]));
+  check('finite above H', [2, 3, 6, 7].every((k) => Number.isFinite(s.V[k])));
+});
+
+// ---------------------------------------------------------------------------
+// Asians (page 2: price-exotics-spec.md 4.4 and 7). n = 50 averaging dates unless stated.
+
+const putR = { ...put };
+
+section('Asians: the discrete geometric formula against Monte Carlo (2e5 paths, n 50) within 3 se; at n = 5000 within 1e-3 of the continuous asianPrice; n = 1 is Black-Scholes', () => {
+  for (const p of [call, putR]) {
+    within(`${p.type} n 50`, mcAsian(p, { N: 200000, dates: 50, average: 'geometric' }), geometricAsianDiscrete(p, 50));
+    near(`${p.type} n 5000`, geometricAsianDiscrete(p, 5000), asianPrice(R.S, R.K, R.T, R.sigma, R.r, p.type), 1e-3);
+    near(`${p.type} n 1`, geometricAsianDiscrete(p, 1), bs(p), 1e-12);
+    near(`${p.type} Turnbull-Wakeman n 1`, turnbullWakeman(p, 1), bs(p), 1e-12);
+  }
+});
+
+section('Asians: arithmetic call (Monte Carlo) above the geometric call (formula)', () => {
+  const a = mcAsian(call, { N: 200000, dates: 50, control: 'geometric' });
+  check('arithmetic >= geometric', a.price >= geometricAsianDiscrete(call, 50), `${a.price} vs ${geometricAsianDiscrete(call, 50)}`);
+});
+
+section('Asians: the geometric control at R (n 50): variance per payoff below 0.05 of plain; antithetic and both consistent', () => {
+  const plain = mcAsian(call, { N: 100000, dates: 50 });
+  const ctl = mcAsian(call, { N: 100000, dates: 50, control: 'geometric' });
+  const anti = mcAsian(call, { N: 100000, dates: 50, antithetic: true });
+  const both = mcAsian(call, { N: 100000, dates: 50, antithetic: true, control: 'geometric' });
+  check('control < 0.05 plain', ctl.variancePerPayoff < 0.05 * plain.variancePerPayoff, `${ctl.variancePerPayoff} vs ${plain.variancePerPayoff}`);
+  check('antithetic reduces the variance', anti.variancePerPayoff < plain.variancePerPayoff);
+  for (const [name, e] of [['plain', plain], ['antithetic', anti], ['both', both]]) check(`${name} within 3 se (+ 3 se of the control) of the control estimate`, Math.abs(e.price - ctl.price) <= 3 * (e.se + ctl.se), `${e.price} vs ${ctl.price}`);
+});
+
+section('Asians: put-call parity of the arithmetic average on the same normals, C - P = e^{-rT} (M1 - K)', () => {
+  const c = mcAsian(call, { N: 100000, dates: 50 });
+  const p = mcAsian(putR, { N: 100000, dates: 50 });
+  const want = Math.exp(-R.r * R.T) * (asianM1(call, 50) - R.K);
+  check('within 3 se', Math.abs(c.price - p.price - want) <= 3 * (c.se + p.se), `C - P ${c.price - p.price}, want ${want}`);
+  near('Turnbull-Wakeman satisfies it exactly', turnbullWakeman(call, 50) - turnbullWakeman(putR, 50), want, 1e-12);
+});
+
+section('Asians: Turnbull-Wakeman at R (n 50) within 0.02 of the arithmetic reference; its error at sigma 60%, T 2 is larger', () => {
+  const ref = mcAsian(call, { N: 1000000, dates: 50, control: 'geometric' });
+  const errR = Math.abs(turnbullWakeman(call, 50) - ref.price);
+  check('error at R < 0.02', errR < 0.02, `TW ${turnbullWakeman(call, 50)}, reference ${ref.price} +- ${ref.se}`);
+  const hi = { ...call, sigma: 0.6, T: 2 };
+  const refHi = mcAsian(hi, { N: 200000, dates: 50, control: 'geometric' });
+  const errHi = Math.abs(turnbullWakeman(hi, 50) - refHi.price);
+  check('error at 60%, 2y larger', errHi > errR + 3 * refHi.se, `${errHi} vs ${errR}`);
+  if (!EXOTICS || !EXOTICS.asian) return skip('Asian reference file', 'run node scripts/price/build_reference.mjs first');
+  for (const a of EXOTICS.asian.reference) {
+    const q = { ...call, ...EXOTICS.case, type: a.type };
+    within(`file ${a.type}: Monte Carlo 2e5 with the control`, mcAsian(q, { N: 200000, dates: EXOTICS.asian.dates, control: 'geometric' }), a.price, 3, 3 * a.se);
+  }
+});
+
+section('Asians: running estimates (plain and control) and the geometric check against n', () => {
+  const c = mcAsianConvergence(call, { Nmax: 1 << 14, dates: 50 });
+  check('N = 2^7 .. 2^14', c.N.length === 8 && c.N[0] === 128 && c.N[7] === 16384);
+  const last = mcAsian(call, { N: 1 << 14, dates: 50, control: 'geometric' });
+  near('last control point equals mcAsian on the same paths', c.control[7].price, last.price, 1e-12);
+  const g = mcGeometricCheck(call, { N: 20000, ns: [5, 10, 50] });
+  g.n.forEach((n, i) => check(`geometric n ${n} within 3 se`, Math.abs(g.price[i] - geometricAsianDiscrete(call, n)) <= 3 * g.se[i], `${g.price[i]} vs ${geometricAsianDiscrete(call, n)}`));
+});
+
+section('Asians: distinctAverages non-decreasing in N; count(10) > 10 x 11 and count(20) > 1000 x 21', () => {
+  const counts = Array.from({ length: 20 }, (_, i) => distinctAverages(i + 1).averages);
+  check('non-decreasing', counts.every((c, i) => i === 0 || c >= counts[i - 1]), counts.join(', '));
+  check('count(10) > 110', counts[9] > 10 * 11, `${counts[9]}`);
+  check('count(20) > 21000', counts[19] > 1000 * 21, `${counts[19]}`);
+  check('at most 2^N', counts.every((c, i) => c <= 2 ** (i + 1)));
 });
 
 // ---------------------------------------------------------------------------

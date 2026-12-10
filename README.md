@@ -79,6 +79,7 @@ exotics/                   the same for the exotic products (index, pages, _temp
 exotics/barriers.html      How barriers work: the eight barriers, the pricing rule, regular and reverse
 trade/index.html           Trade: systematic option strategies on index options, tested on real prices (trade.js)
 price/index.html           Price, page 1: one option priced by every method, next to a reference (price.js)
+price/exotics.html         Price, page 2: barrier and Asian options, what works where (price-exotics.js)
 volatility/                placeholder with the chapter plan
 assets/css/greeklab.css    design tokens and styles
 assets/js/bs.js            Black-Scholes prices and Greeks (pure functions)
@@ -95,17 +96,18 @@ assets/js/backtest.js      Trade engine: the surface, Black on the forward, the 
 assets/js/trade.js         the Trade page: shelf, builder, factsheet, charts, tables, the ranking
 assets/js/trade-strategies.js  the shelf, the search grid, the strategy's sentence and rulebook, the URL (pure)
 assets/js/trade-underlyings.js  the underlyings of the Trade page (data only, mirrors scripts/trade/config.py)
-assets/js/price.js         the Price page: model bar, compute tiers, worker jobs, sections, line charts
-assets/js/price-pde.js     finite differences: θ-scheme, Rannacher, cell-averaged payoff, American put (pure)
-assets/js/price-tree.js    binomial trees: CRR, extended CRR Greeks, Leisen-Reimer, American put (pure)
-assets/js/price-mc.js      Monte Carlo: European, variance reduction, surfaces, Longstaff-Schwartz, Greeks, Heston paths (pure)
+assets/js/price.js         the Price page 1, and the parts page 2 shares: model bar, compute tiers, worker jobs, line charts
+assets/js/price-exotics.js the Price page 2: what works where, the barrier and Asian sections
+assets/js/price-pde.js     finite differences: θ-scheme, Rannacher, cell-averaged payoff, American put, barrier options (pure)
+assets/js/price-tree.js    binomial trees: CRR, extended CRR Greeks, Leisen-Reimer, American put, barriers with Boyle-Lau (pure)
+assets/js/price-mc.js      Monte Carlo: European, variance reduction, surfaces, Longstaff-Schwartz, Greeks, Heston paths; barriers (bridge, BGK), Asians (geometric control, Turnbull-Wakeman) (pure)
 assets/js/price-fourier.js characteristic functions (Black-Scholes, Heston in two forms), COS, Heston P1/P2, implied volatility (pure)
 assets/js/surface3d.js     3D surface component (D3 and SVG, painter's algorithm, rotation, readout)
-assets/js/price-worker.js  Web Worker for the Price page's heavy jobs
+assets/js/price-worker.js  Web Worker for the Price pages' heavy jobs, and the what-works-where table
 scripts/trade/             Databento pull, T-bills, surface build (Python), search.mjs (Node); config.py holds every setting
 _gen/trade/                the built surfaces (<key>-meta.json, -surface.bin, -validation.json, -fixture.json), the search (<key>-search.json, -search.bin), tbill.json
-scripts/price/             build_reference.mjs (the files of _gen/price), bench.mjs (timings), check-pages.mjs (pages in headless Chrome)
-_gen/price/                american-put-reference.json (PDE 8000 x 8000, LR cross-check), heston-reference.json (COS 1024, the trap preset)
+scripts/price/             build_reference.mjs (the files of _gen/price; thread.mjs, its worker threads), bench.mjs (timings, the table's budget), check-pages.mjs (pages in headless Chrome)
+_gen/price/                american-put-reference.json (PDE 8000 x 8000, LR cross-check), heston-reference.json (COS 1024, the trap preset), exotics-reference.json (discrete barriers, Asian reference, Turnbull-Wakeman error surface, distinct averages)
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
 tests/bs.test.mjs          test suite

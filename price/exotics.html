@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exotics · Price · GreekLab</title>
+<meta name="description" content="Barrier and Asian options: what the payoff needs from the path decides which method works.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Page 2 of Price (exotics): barrier and Asian options. Interactive parts come from
+     assets/js/price-exotics.js (shared parts from price.js; engines: price-pde.js,
+     price-tree.js, price-mc.js; heavy jobs: price-worker.js; references:
+     _gen/price/exotics-reference.json). Elements with data-mount are filled by
+     price-exotics.js. Each div.todo marks content Romain writes. -->
+<div class="container doc">
+  <nav class="toc" aria-label="On this page"></nav>
+  <main class="doc-main price">
+    <header class="strat-head">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Price</a> / <a href="exotics.html" aria-current="page">Exotics</a></nav>
+      <h1>Exotics</h1>
+      <div class="todo" data-todo="exotics-lede">Romain: the lede of the page, one sentence.</div>
+    </header>
+    <div class="price-bar" data-mount="bar"></div>
+
+<section id="what-works">
+<h2><span class="n">01</span>What works where</h2>
+<div class="todo" data-todo="what-works-idea">Romain: what the payoff needs from the path (a boundary, or one more state variable) decides which method works; how to read the table.</div>
+<div data-mount="what-works-table"></div>
+<div class="todo" data-todo="what-works-legend">Romain: the verdict words of the legend, and one line on Fourier (it sees only the law of S_T, so it prices none of these exotics).</div>
+</section>
+
+<section id="barriers">
+<h2><span class="n">02</span>Barrier options</h2>
+<h3>The two barriers</h3>
+<div class="todo" data-todo="barriers-product">Romain: the regular down-and-out call and the reverse up-and-out call, continuous and daily monitoring, with the link to the barrier pages of Exotics.</div>
+<h3>How each method sees the barrier</h3>
+<div class="todo" data-todo="barriers-methods">Romain: a grid boundary for the PDE, layers of nodes for the tree, a check of each simulated date for Monte Carlo; links to the page 1 sections.</div>
+<h3>Explore</h3>
+<div data-mount="barriers-controls"></div>
+<div data-mount="barriers-surfaces"></div>
+<h3>The tree's zigzag</h3>
+<div class="todo" data-todo="barriers-zigzag">Romain: why the error of the tree jumps with N when the barrier falls between two layers of nodes, and the Boyle-Lau choice of N.</div>
+<div data-mount="barriers-zigzag"></div>
+<h3>Monte Carlo and the Brownian bridge</h3>
+<div class="todo" data-todo="barriers-bridge">Romain: why checking the barrier on simulated dates only overprices a knock-out, and how the Brownian bridge corrects it.</div>
+<details class="derivation"><summary>Derivation: the probability of crossing between two dates</summary><div class="todo" data-todo="barriers-bridge-derivation">Romain: the crossing probability of a Brownian bridge, exp(−2 ln(S_i/H) ln(S_{i+1}/H) / (σ² Δt)).</div></details>
+<div data-mount="barriers-bridge"></div>
+<h3>Discrete monitoring</h3>
+<div class="todo" data-todo="barriers-discrete">Romain: a barrier checked once a day is not the continuous barrier of the closed form; the Broadie-Glasserman-Kou shift of the barrier.</div>
+<div data-mount="barriers-discrete"></div>
+<h3>Gamma near the barrier</h3>
+<div class="todo" data-todo="barriers-gamma">Romain: the reverse barrier's gamma near H, and why it is hard to hedge.</div>
+<div data-mount="barriers-gamma"></div>
+</section>
+
+<section id="asians">
+<h2><span class="n">03</span>Asian options</h2>
+<h3>The two averages</h3>
+<div class="todo" data-todo="asians-product">Romain: the arithmetic average call and put on discrete dates, and the geometric average, whose price has a closed form.</div>
+<h3>Explore</h3>
+<div data-mount="asians-controls"></div>
+<h3>Monte Carlo and the geometric control</h3>
+<div class="todo" data-todo="asians-control">Romain: why the geometric average is an excellent control variate for the arithmetic one.</div>
+<div data-mount="asians-mc"></div>
+<h3>Turnbull-Wakeman</h3>
+<div class="todo" data-todo="asians-turnbull-wakeman">Romain: the moment-matching approximation, and where it is accurate.</div>
+<details class="derivation"><summary>Derivation: the first two moments of the average</summary><div class="todo" data-todo="asians-turnbull-wakeman-derivation">Romain: M₁ and M₂ of the arithmetic average and the matched log-normal.</div></details>
+<div data-mount="asians-tw"></div>
+<h3>The geometric average in closed form</h3>
+<div class="todo" data-todo="asians-geometric">Romain: the discrete geometric average is log-normal, so its option has a closed form, and its limit for continuous averaging.</div>
+<details class="derivation"><summary>Derivation: the law of the discrete geometric average</summary><div class="todo" data-todo="asians-geometric-derivation">Romain: the mean and variance of ln G and the price.</div></details>
+<div data-mount="asians-geometric"></div>
+<h3>Why trees break</h3>
+<div class="todo" data-todo="asians-trees">Romain: a tree recombines prices but not averages, so the number of averages explodes with N; the one-dimensional PDE of Večeř, cited.</div>
+<div data-mount="asians-trees"></div>
+</section>
+
+<section id="in-practice">
+<h2><span class="n">04</span>In practice</h2>
+<div class="todo" data-todo="in-practice-desks">Romain: how desks price and hedge barrier and Asian options.</div>
+</section>
+
+<p class="page-nav"><a href="index.html">← Theory and vanillas</a></p>
+  </main>
+</div>
+<script type="module" src="../assets/js/price-exotics.js"></script>
+</body>
+</html>

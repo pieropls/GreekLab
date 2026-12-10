@@ -8,6 +8,10 @@
 // drag and the fine grid 150 ms after the last input; tier 3 runs in the worker with a
 // "computing" state, and a newer job for the same mount replaces the running one.
 // UI text only: the explanations are Romain's (div.todo placeholders in the page).
+//
+// Page 2 (price/exotics.html, price-exotics.js) imports the shared parts from here: the model
+// bar, the tiers, the worker client, the line chart and the surface defaults. Page 1 starts
+// only where its own mounts are present.
 
 import { injectHeader, renderMath, wrapDerivations, toc, controlRow, fmt, DAYS_PER_YEAR } from './ui.js';
 import { el, chip, setOn, C } from './charts.js';
@@ -20,19 +24,19 @@ import { cos, cosGrid, impliedVol, sigmaEff } from './price-fourier.js';
 import { surface3d } from './surface3d.js';
 
 const d3 = window.d3;
-const GEN = new URL('../../_gen/price/', import.meta.url).href;
-const q1 = (sel, root = document) => root.querySelector(sel);
-const mountOf = (key) => q1(`[data-mount="${key}"]`);
-const DAY = 1 / DAYS_PER_YEAR;
-const lin = (a, b, n) => Array.from({ length: n }, (_, i) => (n === 1 ? b : a + ((b - a) * i) / (n - 1)));
-const GREY = '#C9C9C4';
+export const GEN = new URL('../../_gen/price/', import.meta.url).href;
+export const q1 = (sel, root = document) => root.querySelector(sel);
+export const mountOf = (key) => q1(`[data-mount="${key}"]`);
+export const DAY = 1 / DAYS_PER_YEAR;
+export const lin = (a, b, n) => Array.from({ length: n }, (_, i) => (n === 1 ? b : a + ((b - a) * i) / (n - 1)));
+export const GREY = '#C9C9C4';
 const desk = (key) => GREEKS.find((g) => g.key === key).deskScale;
 
 // ---------------------------------------------------------------------------
 // The model bar.
 
-const model = { product: 'call', S: 100, K: 100, T: 91, sigma: 20, r: 4 };
-const REFERENCE = { S: 100, K: 100, T: 91, sigma: 20, r: 4 };
+export const model = { product: 'call', S: 100, K: 100, T: 91, sigma: 20, r: 4 };
+export const REFERENCE = { S: 100, K: 100, T: 91, sigma: 20, r: 4 };
 const PRODUCTS = [
   { id: 'call', label: 'Call', title: 'A European call: the right to buy at K at expiry' },
   { id: 'put', label: 'Put', title: 'A European put: the right to sell at K at expiry' },
@@ -50,29 +54,34 @@ let caseId = 'reference';
 const BAR = {};
 
 // The model in engine units: T in years, sigma and r in decimals.
-const P = () => ({
+export const P = () => ({
   S: model.S, K: model.K, T: model.T / DAYS_PER_YEAR, sigma: model.sigma / 100, r: model.r / 100,
   type: model.product === 'call' ? 'call' : 'put', style: model.product === 'american' ? 'american' : 'european',
 });
 const productName = () => PRODUCTS.find((x) => x.id === model.product).label;
 
-function bar(mount) {
+// Options (page 2): products false hides the product chips; cases lists the case ids to show.
+export function bar(mount, { products = true, cases = null } = {}) {
   const r1 = el('div', 'bar-row');
-  const pBox = el('div', 'bar-group');
-  BAR.products = PRODUCTS.map((x) => {
-    const b = chip(x.label, model.product === x.id, () => {
-      if (model.product === x.id) return;
-      model.product = x.id;
-      BAR.products.forEach((c, i) => setOn(c, PRODUCTS[i].id === model.product));
-      if (caseId) applyCase(caseId, false);
-      modelChanged();
+  if (products) {
+    const pBox = el('div', 'bar-group');
+    BAR.products = PRODUCTS.map((x) => {
+      const b = chip(x.label, model.product === x.id, () => {
+        if (model.product === x.id) return;
+        model.product = x.id;
+        BAR.products.forEach((c, i) => setOn(c, PRODUCTS[i].id === model.product));
+        if (caseId) applyCase(caseId, false);
+        modelChanged();
+      });
+      b.title = x.title;
+      return b;
     });
-    b.title = x.title;
-    return b;
-  });
-  pBox.append(...BAR.products);
+    pBox.append(...BAR.products);
+    r1.appendChild(pBox);
+  }
   const cBox = el('div', 'bar-group');
-  BAR.cases = CASES.map((x) => {
+  BAR.caseList = cases ? CASES.filter((x) => cases.includes(x.id)) : CASES;
+  BAR.cases = BAR.caseList.map((x) => {
     const b = chip(x.label, caseId === x.id, () => {
       applyCase(x.id, true);
       modelChanged();
@@ -81,7 +90,7 @@ function bar(mount) {
     return b;
   });
   cBox.append(el('span', 'blabel', 'Case'), ...BAR.cases);
-  r1.append(pBox, cBox);
+  r1.appendChild(cBox);
   const r2 = el('div', 'bar-row bar-sliders');
   BAR.row = controlRow(r2, [
     { key: 'S', label: 'S', title: 'spot: the price of the underlying today', min: 50, max: 150, step: 1 },
@@ -104,7 +113,7 @@ function applyCase(id, select) {
   const v = { ...REFERENCE, ...c.set(model.product) };
   for (const k of ['S', 'K', 'T', 'sigma', 'r']) BAR.row.set(k, { value: v[k] });
   caseId = id;
-  if (select) BAR.cases.forEach((b, i) => setOn(b, CASES[i].id === id));
+  if (select) BAR.cases.forEach((b, i) => setOn(b, BAR.caseList[i].id === id));
 }
 
 // ---------------------------------------------------------------------------
@@ -115,7 +124,13 @@ function applyCase(id, select) {
 // costs the visible sections only.
 const sections = [];
 let fineTimer = null;
-function modelChanged() {
+// A section: {tier1(p)?, tier2(p, coarse)?}, drawn when its <section> element el is on screen.
+export function addSection(sec, elem) {
+  sec.el = elem;
+  sections.push(sec);
+  return sec;
+}
+export function modelChanged() {
   const p = P();
   ensureReference(p);
   for (const s of sections) {
@@ -132,7 +147,7 @@ function modelChanged() {
     for (const s of sections) if (s.visible) s.tier2?.(q, false);
   }, 150);
 }
-function watchVisibility() {
+export function watchVisibility() {
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const s = sections.find((x) => x.el === e.target);
@@ -149,7 +164,7 @@ function watchVisibility() {
   for (const s of sections) io.observe(s.el);
 }
 // A section's own control: tier 1 now, tier 2 coarse now and fine after the debounce.
-function sectionChanged(s) {
+export function sectionChanged(s) {
   const p = P();
   s.tier1?.(p);
   if (s.tier2) {
@@ -161,7 +176,7 @@ function sectionChanged(s) {
 
 const workers = new Map();
 let jobSeq = 0;
-function runJob(key, job, args, { onStart, onResult, onError } = {}) {
+export function runJob(key, job, args, { onStart, onResult, onError } = {}) {
   const prev = workers.get(key);
   if (prev) prev.worker.terminate();
   const worker = new Worker(new URL('./price-worker.js', import.meta.url), { type: 'module' });
@@ -190,7 +205,7 @@ function runJob(key, job, args, { onStart, onResult, onError } = {}) {
 }
 
 // A "computing" line with the elapsed time, replaced by the result.
-function busyLine(node) {
+export function busyLine(node) {
   let timer = null;
   return {
     start(label = 'computing') {
@@ -224,7 +239,7 @@ const onReference = (f, sec) => REF.listeners.add(() => {
   else f();
 });
 
-function displayGrid(p, coarse = false) {
+export function displayGrid(p, coarse = false) {
   const nx = coarse ? 15 : 41;
   const ny = coarse ? 15 : 31;
   return { S: lin(0.6 * p.K, 1.4 * p.K, nx), tau: lin(Math.min(DAY, p.T / 2), p.T, ny) };
@@ -288,8 +303,8 @@ const referenceLabel = (p) => (p.style === 'american' ? (REF.american?.label || 
 // ---------------------------------------------------------------------------
 // Charts: 3D surfaces with the page's defaults, and a small 2D line chart.
 
-const days = (tau) => tau * DAYS_PER_YEAR;
-function surfacePair(host, { zLabel = 'price' } = {}) {
+export const days = (tau) => tau * DAYS_PER_YEAR;
+export function surfacePair(host) {
   const row = el('div', 'panels');
   const a = el('div', 'panel');
   const b = el('div', 'panel');
@@ -297,7 +312,7 @@ function surfacePair(host, { zLabel = 'price' } = {}) {
   host.appendChild(row);
   return { a, b, row };
 }
-function makeSurface(host, grid, z, { mode = 'value', zLabel = 'price', lines = [], name = 'value' } = {}) {
+export function makeSurface(host, grid, z, { mode = 'value', zLabel = 'price', lines = [], name = 'value' } = {}) {
   return surface3d(host, {
     x: grid.S, y: grid.tau.map(days), z, mode, lines, xLabel: 'S', yLabel: 'τ (days)', zLabel,
     readout: (s, t, v) => ({ head: `S ${fmt(s, 1)} · τ ${fmt(t, 0)} days`, rows: [[name, fmt(v, mode === 'diverging' ? 6 : 4)]] }),
@@ -319,7 +334,7 @@ function clipAround(ref) {
 
 // Tick labels: on log axes, plain numbers from 1e-3 to 1e5 and 1e−4 style beyond; on linear
 // axes, d3's format for the scale (one precision for every tick; d3 writes a true minus).
-const logFmt = (v) => {
+export const logFmt = (v) => {
   const a = Math.abs(v);
   if (a !== 0 && (a < 1e-3 || a >= 1e5)) return d3.format('.0e')(v);
   return d3.format('~g')(+v.toPrecision(6));
@@ -328,7 +343,7 @@ const tickFmt = logFmt;
 
 // Line chart: linear or log axes, optional 95% bands, dashed guide lines, legend through chips,
 // hover readout (header, then swatch, label and value per series).
-function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog = false, yLog = false, xFormat = null, valueFormat = (v) => fmt(v, 4), legend = true, readout = true } = {}) {
+export function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog = false, yLog = false, xFormat = null, valueFormat = (v) => fmt(v, 4), legend = true, readout = true } = {}) {
   const wrap = el('div', 'pchart');
   const chips = el('div', 'ctl-chips');
   const box = el('div', 'plot');
@@ -466,8 +481,8 @@ function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog = false,
 
 // A status line (UI text) and a readout line comparing a method with the reference, in desk
 // units (theta per day). Values that blew up are written in scientific notation.
-const statusLine = (host) => host.appendChild(el('p', 'pstatus small'));
-const num = (v, dp = 4) => (Number.isFinite(v) && Math.abs(v) >= 1e6 ? d3.format('.3~e')(v) : fmt(v, dp));
+export const statusLine = (host) => host.appendChild(el('p', 'pstatus small'));
+export const num = (v, dp = 4) => (Number.isFinite(v) && Math.abs(v) >= 1e6 ? d3.format('.3~e')(v) : fmt(v, dp));
 function greekLine(res, ref) {
   const cell = (name, v, r) => `<span class="gl"><span class="lab">${name}</span> ${num(v)} <span class="muted">vs ${num(r)}</span></span>`;
   return [
@@ -1538,4 +1553,4 @@ async function start() {
   window.__priceReady = true;
 }
 
-start();
+if (mountOf('pde-explore')) start();

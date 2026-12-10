@@ -10,6 +10,7 @@
 // Every estimator returns {price, se, ci: [lo, hi] (+-1.96 se), variancePerPayoff (se^2 N), ms}.
 
 import { mulberry32, polar } from './mc.js';
+import { barrierPrice, normCdf, price as bsPrice } from './bs.js';
 
 const now = () => (globalThis.performance ? globalThis.performance.now() : Date.now());
 
@@ -599,4 +600,424 @@ export function pathsPQ(p, { mu = 0.1, count = 20, steps = 100, seed = 7 } = {})
     return path;
   });
   return { t, P: walk(mu), Q: walk(r) };
+}
+
+// ---------------------------------------------------------------------------
+// Barrier options (Price page 2; price-exotics-spec.md 4.4). p.barrier = {H, dir: 'down' | 'up',
+// knock: 'out' | 'in', monitoring: 'continuous' | 'discrete', dates: n}. Paths are simulated
+// exactly on `steps` equally spaced dates (default: the n monitoring dates if discrete, daily if
+// continuous). Plain: knocked out if a simulated date is on the knocked-out side (the
+// discrete-monitoring price when steps = n; biased upward for a continuous knock-out). Bridge
+// (continuous only): the payoff is multiplied by the probability that the Brownian bridge does
+// not cross H between two dates on the live side, q_i = 1 - exp(-2 ln(S_i/H) ln(S_{i+1}/H) /
+// (sigma^2 dt)), and by 0 if a date is on the knocked-out side. Knock-in: payoff minus the
+// knock-out on the same path. Every normal is drawn on every path (common random numbers across
+// barriers and spots).
+
+// The stream of polar(mulberry32(seed)) (the same numbers, in the same order), written out in
+// one function for the long path loops of page 2: fill(Z, n) writes the next n normals into Z.
+// About twice as fast as calling the generator once per normal.
+export function normalStream(seed = 7) {
+  let a = seed >>> 0;
+  let spare = 0;
+  let has = false;
+  return function fill(Z, n = Z.length) {
+    let i = 0;
+    if (has && n > 0) {
+      Z[i++] = spare;
+      has = false;
+    }
+    while (i < n) {
+      let x, y, s;
+      do {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        x = (2 * ((t ^ (t >>> 14)) >>> 0)) / 4294967296 - 1;
+        a = (a + 0x6d2b79f5) >>> 0;
+        t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        y = (2 * ((t ^ (t >>> 14)) >>> 0)) / 4294967296 - 1;
+        s = x * x + y * y;
+      } while (s >= 1 || s === 0);
+      const m = Math.sqrt((-2 * Math.log(s)) / s);
+      Z[i++] = x * m;
+      if (i < n) Z[i++] = y * m;
+      else {
+        spare = y * m;
+        has = true;
+      }
+    }
+  };
+}
+
+// Paths are followed in the signed distance to the barrier, d = +-(ln S - ln H), positive on the
+// live side. The crossing factor exp(-k2 d_i d_{i+1}) is skipped below 1e-16 (k2 d d > 37).
+const SKIP = 37;
+
+// control 'vanilla': the vanilla payoff on the same path as control variate (its mean is the
+// Black-Scholes price), for the page's charts; the knock-out differs from the vanilla only on
+// the paths that touch H, so the variance falls a lot.
+const vanillaMean = (p) => bsPrice(p.type, p.S, p.K, p.T, p.sigma, p.r);
+
+export function mcBarrier(p, { N = 100000, seed = 7, steps = null, bridge = false, control = 'none' } = {}) {
+  const t0 = now();
+  const { S, K, T, sigma, r } = p;
+  const b = p.barrier;
+  const discrete = b.monitoring === 'discrete';
+  const n = Math.max(1, Math.round(steps ?? (discrete ? b.dates : T * 365)));
+  const dt = T / n;
+  const sg = b.dir === 'down' ? 1 : -1;
+  const drift = sg * (r - 0.5 * sigma * sigma) * dt;
+  const vol = sg * sigma * Math.sqrt(dt);
+  const df = Math.exp(-r * T);
+  const f = payoffFn(p.type, K);
+  const lnH = Math.log(b.H);
+  const useBridge = bridge && !discrete;
+  const k2 = 2 / (sigma * sigma * dt);
+  const d0 = sg * (Math.log(S) - lnH);
+  const fill = normalStream(seed);
+  const Z = new Float64Array(n);
+  const acc = accumulator();
+  for (let k = 0; k < N; k++) {
+    fill(Z);
+    let x = d0;
+    let alive = d0 > 0;
+    let w = 1;
+    for (let i = 0; i < n; i++) {
+      const xn = x + drift + vol * Z[i];
+      if (alive) {
+        if (xn <= 0) alive = false;
+        else if (useBridge) {
+          const e = k2 * x * xn;
+          if (e < SKIP) w *= 1 - Math.exp(-e);
+        }
+      }
+      x = xn;
+    }
+    const pay = f(Math.exp(lnH + sg * x));
+    const out = alive ? w * pay : 0;
+    acc.add(df * (b.knock === 'in' ? pay - out : out), df * pay);
+  }
+  const useControl = control === 'vanilla';
+  const { price, se } = acc.result(useControl, useControl ? vanillaMean(p) : 0);
+  return { ...withCI(price, se, N, t0), steps: n };
+}
+
+// The Monte Carlo bias against the number of steps (continuous knock-out): one set of N paths on
+// the finest grid, read at every coarser number of steps (each must divide the finest), plain and
+// with the bridge (control 'vanilla' as in mcBarrier). Returns {steps, plain: [{price, se, ci}],
+// bridge: [...]}.
+export function mcBarrierBias(p, { N = 100000, seed = 7, steps = [5, 10, 20, 50, 100, 250, 500], control = 'none' } = {}) {
+  const t0 = now();
+  const { S, K, T, sigma, r } = p;
+  const nF = Math.max(...steps);
+  const dtF = T / nF;
+  const sg = p.barrier.dir === 'down' ? 1 : -1;
+  const drift = sg * (r - 0.5 * sigma * sigma) * dtF;
+  const vol = sg * sigma * Math.sqrt(dtF);
+  const df = Math.exp(-r * T);
+  const f = payoffFn(p.type, K);
+  const lnH = Math.log(p.barrier.H);
+  const d0 = sg * (Math.log(S) - lnH);
+  const fill = normalStream(seed);
+  const Z = new Float64Array(nF);
+  const X = new Float64Array(nF + 1);
+  const accP = steps.map(() => accumulator());
+  const accB = steps.map(() => accumulator());
+  const k2s = steps.map((s) => (2 * s) / (sigma * sigma * T));
+  for (let k = 0; k < N; k++) {
+    fill(Z);
+    X[0] = d0;
+    for (let i = 1; i <= nF; i++) X[i] = X[i - 1] + drift + vol * Z[i - 1];
+    const pay = df * f(Math.exp(lnH + sg * X[nF]));
+    for (let l = 0; l < steps.length; l++) {
+      const stride = nF / steps[l];
+      const k2 = k2s[l];
+      let alive = d0 > 0;
+      let w = 1;
+      for (let i = stride; i <= nF && alive; i += stride) {
+        if (X[i] <= 0) alive = false;
+        else {
+          const e = k2 * X[i - stride] * X[i];
+          if (e < SKIP) w *= 1 - Math.exp(-e);
+        }
+      }
+      accP[l].add(alive ? pay : 0, pay);
+      accB[l].add(alive ? w * pay : 0, pay);
+    }
+  }
+  const useControl = control === 'vanilla';
+  const mean = useControl ? vanillaMean(p) : 0;
+  const res = (a) => {
+    const { price, se } = a.result(useControl, mean);
+    return { price, se, ci: [price - 1.96 * se, price + 1.96 * se] };
+  };
+  return { steps: steps.slice(), plain: accP.map(res), bridge: accB.map(res), N, ms: now() - t0 };
+}
+
+// Price and standard error of a knock-out on a display grid {S, tau}: plain Monte Carlo with
+// daily steps (round(tau * 365) dates for each tau), the same normals for every spot (one
+// simulation per tau: the terminal log return and its running extreme, then every spot).
+// NaN on the knocked-out side.
+export function mcBarrierSurface(p, { N = 10000, seed = 7, display } = {}) {
+  const t0 = now();
+  const { K, sigma, r } = p;
+  const b = p.barrier;
+  const lnH = Math.log(b.H);
+  const down = b.dir === 'down';
+  const f = payoffFn(p.type, K);
+  const nx = display.S.length;
+  const ny = display.tau.length;
+  const V = new Float64Array(nx * ny).fill(NaN);
+  const se = new Float64Array(nx * ny).fill(NaN);
+  const XT = new Float64Array(N);
+  const EX = new Float64Array(N);
+  const lnS = display.S.map((s) => Math.log(s));
+  for (let jy = 0; jy < ny; jy++) {
+    const tau = display.tau[jy];
+    const n = Math.max(1, Math.round(tau * 365));
+    const dt = tau / n;
+    const drift = (r - 0.5 * sigma * sigma) * dt;
+    const vol = sigma * Math.sqrt(dt);
+    const df = Math.exp(-r * tau);
+    const fill = normalStream(seed);
+    const Z = new Float64Array(n);
+    for (let k = 0; k < N; k++) {
+      fill(Z);
+      let x = 0;
+      let e = 0;
+      for (let i = 0; i < n; i++) {
+        x += drift + vol * Z[i];
+        if (down ? x < e : x > e) e = x;
+      }
+      XT[k] = x;
+      EX[k] = e;
+    }
+    for (let ix = 0; ix < nx; ix++) {
+      const ls = lnS[ix];
+      if (down ? ls <= lnH : ls >= lnH) continue;
+      const bar = lnH - ls; // the barrier in log return
+      let sx = 0;
+      let sxx = 0;
+      for (let k = 0; k < N; k++) {
+        const hit = down ? EX[k] <= bar : EX[k] >= bar;
+        const v = hit ? 0 : df * f(display.S[ix] * Math.exp(XT[k]));
+        sx += v;
+        sxx += v * v;
+      }
+      const m = sx / N;
+      V[jy * nx + ix] = m;
+      se[jy * nx + ix] = Math.sqrt(Math.max((sxx - N * m * m) / (N - 1), 0) / N);
+    }
+  }
+  return { S: Float64Array.from(display.S), tau: Float64Array.from(display.tau), V, se, N, ms: now() - t0 };
+}
+
+// Broadie-Glasserman-Kou: a barrier monitored on n dates priced by the continuous closed form
+// with the barrier shifted away from the spot, H' = H exp(+-beta sigma sqrt(T/n)), beta = 0.5826
+// (+ for an up barrier, - for a down barrier).
+export const BGK_BETA = 0.5826;
+export function bgkPrice(p) {
+  const b = p.barrier;
+  const shift = Math.exp(BGK_BETA * p.sigma * Math.sqrt(p.T / Math.max(1, Math.round(b.dates))));
+  const H = b.dir === 'up' ? b.H * shift : b.H / shift;
+  return barrierPrice(p.type, p.S, p.K, H, p.T, p.sigma, p.r, b.dir, b.knock || 'out');
+}
+
+// ---------------------------------------------------------------------------
+// Asian options (Price page 2; price-exotics-spec.md 4.4). Averaging dates t_i = iT/n,
+// i = 1..n (today excluded); arithmetic A = (1/n) sum S_{t_i}, geometric G = exp((1/n) sum
+// ln S_{t_i}); payoffs (A - K)+, (K - A)+ and the same with G (p.type).
+
+// The discrete geometric average in closed form: ln G is normal with mean ln S + (r - sigma^2/2)
+// tbar, tbar = (1/n) sum t_i = T (n + 1) / (2n), and variance (sigma^2/n^2) sum_ij min(t_i, t_j)
+// = sigma^2 T (n + 1)(2n + 1) / (6 n^2).
+export function geometricAsianDiscrete(p, n) {
+  const { S, K, T, sigma, r } = p;
+  const tbar = (T * (n + 1)) / (2 * n);
+  const mu = Math.log(S) + (r - 0.5 * sigma * sigma) * tbar;
+  const v = (sigma * sigma * T * (n + 1) * (2 * n + 1)) / (6 * n * n);
+  const s = Math.sqrt(v);
+  const F = Math.exp(mu + 0.5 * v);
+  const d1 = (mu - Math.log(K) + v) / s;
+  const d2 = d1 - s;
+  const df = Math.exp(-r * T);
+  return p.type === 'put' ? df * (K * normCdf(-d2) - F * normCdf(-d1)) : df * (F * normCdf(d1) - K * normCdf(d2));
+}
+
+// The first moment of the arithmetic average, M1 = (1/n) sum S e^{r t_i}.
+export function asianM1(p, n) {
+  let m = 0;
+  for (let i = 1; i <= n; i++) m += Math.exp((p.r * i * p.T) / n);
+  return (p.S * m) / n;
+}
+
+// Turnbull-Wakeman, discrete form: the average matched to a log-normal with the same first two
+// moments, M1 above and M2 = (1/n^2) sum_ij S^2 e^{r (t_i + t_j) + sigma^2 min(t_i, t_j)}
+// (computed in O(n) with suffix sums); s^2 = ln M2 - 2 ln M1, m = ln M1 - s^2/2.
+export function turnbullWakeman(p, n) {
+  const { S, K, T, sigma, r } = p;
+  const t = (i) => (i * T) / n;
+  const M1 = asianM1(p, n);
+  let suffix = 0; // sum_{j > i} e^{r t_j}
+  let m2 = 0;
+  for (let i = n; i >= 1; i--) {
+    m2 += Math.exp((2 * r + sigma * sigma) * t(i)) + 2 * Math.exp((r + sigma * sigma) * t(i)) * suffix;
+    suffix += Math.exp(r * t(i));
+  }
+  const M2 = (S * S * m2) / (n * n);
+  const s2 = Math.log(M2) - 2 * Math.log(M1);
+  const s = Math.sqrt(s2);
+  const m = Math.log(M1) - 0.5 * s2;
+  const d1 = (m - Math.log(K) + s2) / s;
+  const d2 = d1 - s;
+  const df = Math.exp(-r * T);
+  return p.type === 'put' ? df * (K * normCdf(-d2) - M1 * normCdf(-d1)) : df * (M1 * normCdf(d1) - K * normCdf(d2));
+}
+
+// One path's averages on the dates from normals Z (sign +1 or -1 for the antithetic path).
+function averages(Z, n, x0, drift, vol, sign, out) {
+  let x = x0;
+  let a = 0;
+  let l = 0;
+  for (let i = 0; i < n; i++) {
+    x += drift + sign * vol * Z[i];
+    a += Math.exp(x);
+    l += x;
+  }
+  out[0] = a / n;
+  out[1] = Math.exp(l / n);
+}
+
+// Arithmetic or geometric Asian by simulation, with antithetic variates and, for the arithmetic
+// average, the geometric control (Y = e^{-rT} payoff(G), its mean from geometricAsianDiscrete,
+// beta from the same sample). Same output and the same antithetic rule as page 1.
+export function mcAsian(p, { N = 100000, seed = 7, dates = 50, average = 'arithmetic', antithetic = false, control = 'none' } = {}) {
+  const t0 = now();
+  const { S, K, T, sigma, r } = p;
+  const n = Math.max(1, Math.round(dates));
+  const dt = T / n;
+  const drift = (r - 0.5 * sigma * sigma) * dt;
+  const vol = sigma * Math.sqrt(dt);
+  const df = Math.exp(-r * T);
+  const f = payoffFn(p.type, K);
+  const geo = average === 'geometric';
+  const useControl = !geo && control === 'geometric';
+  const paths = antithetic ? Math.max(1, Math.floor(N / 2)) : N;
+  const fill = normalStream(seed);
+  const Z = new Float64Array(n);
+  const o = new Float64Array(2);
+  const acc = accumulator();
+  const x0 = Math.log(S);
+  for (let k = 0; k < paths; k++) {
+    fill(Z);
+    averages(Z, n, x0, drift, vol, 1, o);
+    let x = df * f(geo ? o[1] : o[0]);
+    let y = df * f(o[1]);
+    if (antithetic) {
+      averages(Z, n, x0, drift, vol, -1, o);
+      x = (x + df * f(geo ? o[1] : o[0])) / 2;
+      y = (y + df * f(o[1])) / 2;
+    }
+    acc.add(x, y);
+  }
+  const res = acc.result(useControl, useControl ? geometricAsianDiscrete(p, n) : 0);
+  return { ...withCI(res.price, res.se, antithetic ? 2 * paths : paths, t0), beta: res.beta, dates: n };
+}
+
+// One run of Nmax payoffs (arithmetic): the running estimate and standard error at N = 2^k,
+// k = 7 .. log2(Nmax), plain and with the geometric control, on the same paths.
+export function mcAsianConvergence(p, { Nmax = 1 << 17, seed = 7, dates = 50, antithetic = false } = {}) {
+  const t0 = now();
+  const { S, K, T, sigma, r } = p;
+  const n = Math.max(1, Math.round(dates));
+  const dt = T / n;
+  const drift = (r - 0.5 * sigma * sigma) * dt;
+  const vol = sigma * Math.sqrt(dt);
+  const df = Math.exp(-r * T);
+  const f = payoffFn(p.type, K);
+  const mean = geometricAsianDiscrete(p, n);
+  const paths = antithetic ? Math.floor(Nmax / 2) : Nmax;
+  const fill = normalStream(seed);
+  const Z = new Float64Array(n);
+  const o = new Float64Array(2);
+  const acc = accumulator();
+  const x0 = Math.log(S);
+  const out = { N: [], plain: [], control: [] };
+  let next = 1 << 7;
+  for (let k = 0; k < paths; k++) {
+    fill(Z);
+    averages(Z, n, x0, drift, vol, 1, o);
+    let x = df * f(o[0]);
+    let y = df * f(o[1]);
+    if (antithetic) {
+      averages(Z, n, x0, drift, vol, -1, o);
+      x = (x + df * f(o[0])) / 2;
+      y = (y + df * f(o[1])) / 2;
+    }
+    acc.add(x, y);
+    const payoffs = antithetic ? 2 * (k + 1) : k + 1;
+    if (payoffs === next) {
+      const a = acc.result(false);
+      const c = acc.result(true, mean);
+      out.N.push(payoffs);
+      out.plain.push({ price: a.price, se: a.se });
+      out.control.push({ price: c.price, se: c.se });
+      next *= 2;
+    }
+  }
+  out.ms = now() - t0;
+  return out;
+}
+
+// The geometric Asian by simulation against the number of dates: one set of N paths on the finest
+// grid (max of ns), read at every n in ns (each must divide the finest). Returns {n, price, se}.
+export function mcGeometricCheck(p, { N = 10000, seed = 7, ns = [2, 4, 5, 10, 20, 25, 50, 100, 125, 200, 250, 500, 1000] } = {}) {
+  const t0 = now();
+  const { S, K, T, sigma, r } = p;
+  const nF = Math.max(...ns);
+  const dt = T / nF;
+  const drift = (r - 0.5 * sigma * sigma) * dt;
+  const vol = sigma * Math.sqrt(dt);
+  const df = Math.exp(-r * T);
+  const f = payoffFn(p.type, K);
+  const fill = normalStream(seed);
+  const Z = new Float64Array(nF);
+  const X = new Float64Array(nF + 1);
+  const accs = ns.map(() => accumulator());
+  X[0] = Math.log(S);
+  for (let k = 0; k < N; k++) {
+    fill(Z);
+    for (let i = 1; i <= nF; i++) X[i] = X[i - 1] + drift + vol * Z[i - 1];
+    for (let l = 0; l < ns.length; l++) {
+      const stride = nF / ns[l];
+      let sum = 0;
+      for (let i = stride; i <= nF; i += stride) sum += X[i];
+      accs[l].add(df * f(Math.exp(sum / ns[l])));
+    }
+  }
+  return { n: ns.slice(), price: accs.map((a) => a.result().price), se: accs.map((a) => a.result().se), N, ms: now() - t0 };
+}
+
+// Why trees break for Asians: the 2^N paths of a CRR tree with N steps (u = e^{sigma sqrt(T/N)},
+// N <= 20) give this many distinct arithmetic averages of S_1..S_N (values rounded to a relative
+// 1e-12), against N + 1 distinct terminal prices.
+export function distinctAverages(N, p = { S: 100, sigma: 0.2, T: 0.25 }) {
+  if (N > 20) throw new Error('distinctAverages: N <= 20');
+  const u = Math.exp(p.sigma * Math.sqrt(p.T / N));
+  const d = 1 / u;
+  const seen = new Set();
+  const walk = (j, s, sum) => {
+    if (j === N) {
+      seen.add(+(sum / N).toPrecision(12));
+      return;
+    }
+    walk(j + 1, s * u, sum + s * u);
+    walk(j + 1, s * d, sum + s * d);
+  };
+  walk(0, p.S, 0);
+  return { N, averages: seen.size, terminal: N + 1 };
 }

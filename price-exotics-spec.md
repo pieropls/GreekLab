@@ -191,7 +191,7 @@ Reference case R as in page 1; barrier defaults H = 90 (down) and H = 120 (up).
 - Geometric control at R, n = 50: variancePerPayoff < 0.05 × plain.
 - Put-call parity of arithmetic Asians on the same normals: C − P = e^{−rT}(M₁ − K) within 3 se.
 - Turnbull-Wakeman at R, n = 50, vs the arithmetic reference: < 0.02; its error at σ = 60%, T = 2 is larger than at R.
-- `distinctAverages`: non-decreasing in N; count(10) > 100 × 11.
+- `distinctAverages`: non-decreasing in N; count(10) > 10 × 11 and count(20) > 1000 × 21. (N steps give at most 2^N averages, so count(10) ≤ 1024; the counts are 338 and 51,941.)
 
 ## 8. Performance targets (added to `scripts/price/bench.mjs`)
 

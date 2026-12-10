@@ -1,0 +1,52 @@
+price-16: section 01, what works where
+
+Done:
+- price-worker.js: whatWorks(p, budget), the table's job, exported with wwKind and wwCell so that
+  bench.mjs can time it in Node and the page can read which cells apply (the worker's message
+  handler is installed only inside a worker). Rows: PDE (Crank-Nicolson + Rannacher), binomial
+  tree (CRR, not aligned), Monte Carlo (LSM for the American put, daily steps for barriers),
+  Monte Carlo + Brownian bridge, Monte Carlo + geometric control, Turnbull-Wakeman. Columns:
+  European call, American put, down-and-out call (H 90), up-and-out call (H 120), geometric Asian
+  and arithmetic Asian (n = 50). References: Black-Scholes, PDE 2000 x 2000 (American put),
+  closed forms (barriers continuous, discrete geometric Asian); the arithmetic Asian's from the
+  file at the Reference case, else 10^6 paths with the control in a second worker, in parallel.
+- scripts/price/bench.mjs: the budget of each cell calibrated to about 50 ms at the Reference
+  case, printed as the BUDGET table, then the whole table timed.
+- price-exotics.js: BUDGET (copied from bench), section 01: the table (cells "…" while
+  computing, recomputed on release of the bar's sliders), |error| in price units, Monte Carlo
+  cells with ± 1.96 se, three levels of the accent (below 0.001, 0.001 to 0.01, 0.01 and
+  above), grey n.a., hatched "breaks", "n.a. (Večeř, cited)" for the PDE on the arithmetic
+  Asian; a click on a cell scrolls to the panel that shows it, or opens the page 1 section
+  (finite differences, trees, Monte Carlo) for the European call and the American put. The
+  legend line (UI text) gives the thresholds; Romain's verdict words go in what-works-legend.
+- greeklab.css: the table and legend styles (Price block).
+
+Checks:
+- Calibration (Node 20 on the VM, Reference case), budget and time per cell:
+    pde:call            M 2200   48.7 ms      tree:call         N 4600   53.0 ms
+    pde:american        M 1900   46.4 ms      tree:american     N 2500   51.5 ms
+    pde:down            M 2500   49.4 ms      tree:down         N 2600   49.7 ms
+    pde:up              M 2500   49.5 ms      tree:up           N 2100   48.4 ms
+    mc:call       310,000 paths  40.6 ms      mc:american  4,300 paths   53.6 ms (LSM)
+    mc:down        18,000 paths  50.0 ms      mc:up        18,000 paths  50.1 ms
+    mc:geometric   24,000 paths  51.6 ms      mc:arithmetic 24,000 paths 51.2 ms
+    bridge:down    17,000 paths  50.8 ms      bridge:up    17,000 paths  49.6 ms
+    control:arithmetic 23,000 paths 45.7 ms   tw:arithmetic (closed form) 0.0 ms
+- bench: the table 1.04 s, the arithmetic reference off the file 2.26 s (both < 3 s; they run
+  in two workers at once).
+- Headless Chrome: every applicable cell (18) is finite at each case chip; time from the chip
+  click to a full table: 1 week 2.60 s, High vol 2.58 s, High rate 2.62 s, Reference 1.30 s.
+- At the Reference case: PDE 1.6e-6 to 1.8e-5; tree 2.2e-4 (call), 2.0e-4 (American put),
+  1.2e-3 (down), 1.6e-2 (up); Monte Carlo 1.5e-2 to 1.7e-1; geometric control 2.2e-4;
+  Turnbull-Wakeman 2.2e-3.
+
+Deviations:
+- The arithmetic Asian reference off the Reference case runs in its own worker, in parallel
+  with the table, so that the whole stays under 3 s.
+- The table uses the default barriers (H 90 and 120) and n = 50, whatever section 02 and 03
+  show; the legend line says so.
+
+Flags:
+- none
+
+Todo keys added: none

@@ -295,3 +295,254 @@ export function explicitSteps(p, { M = 200, width = 5, display = null, ratio = 1
   const { dx } = pdeGrid(p, { M, width, display });
   return Math.max(1, Math.ceil((p.sigma * p.sigma * p.T) / (ratio * dx * dx)));
 }
+
+// ---------------------------------------------------------------------------
+// Barrier options (Price page 2; price-exotics-spec.md 4.2). p.barrier = {H, dir: 'down' | 'up',
+// knock: 'out' | 'in', monitoring: 'continuous' | 'discrete', dates: n}; the monitoring dates are
+// t_i = iT/n, i = 1..n (today excluded, expiry included), so in tau = T - t the levels
+// tau_k = kT/n, k = 0..n-1.
+//
+// Continuous monitoring: the barrier is a grid boundary with V = 0 (x_min = ln H for a down
+// barrier, x_max = ln H for an up barrier), the other boundary as on page 1. Both ln H and ln K are
+// nodes: dx = |ln K - ln H| / m, with the integer m whose M is closest to the requested one.
+// Discrete monitoring: page 1's domain (widened to contain H, ln K on a node); at every level that
+// is a monitoring date, V = 0 on the knocked-out side (S <= H down, S >= H up); N is rounded up to
+// a multiple of n so that every date is a level. After each date the Rannacher start is repeated
+// (two implicit half steps), as after the payoff. With smoothing 'average', the payoff is averaged
+// over each cell on the live side (the strike cell and the cell containing H), and at each date
+// the node whose cell contains H keeps the live fraction of its value.
+// Knock-in: the vanilla on the same nodes (extended past H for continuous monitoring) minus the
+// knock-out. keep: 'all' keeps every level (surfaces, the gamma at any tau); 'last' keeps two
+// (price and Greeks today only, for the long reference runs).
+
+function barrierGrid(p, { M, width, display }) {
+  const { H, dir, monitoring } = p.barrier;
+  const lnH = Math.log(H);
+  const lnK = Math.log(p.K);
+  const dS = display && display.S && display.S.length ? display.S : [0.6 * p.K, 1.4 * p.K];
+  if (monitoring === 'discrete') {
+    const g = pdeGrid(p, { M, width, display: { S: [Math.min(...dS), Math.max(...dS), H] } });
+    return { ...g, M };
+  }
+  const spread = width * p.sigma * Math.sqrt(p.T);
+  let xlo = Math.log(Math.min(Math.min(...dS), p.S)) - spread;
+  let xhi = Math.log(Math.max(Math.max(...dS), p.S)) + spread;
+  if (dir === 'down') {
+    xlo = lnH;
+    xhi = Math.max(xhi, lnH + spread);
+  } else {
+    xhi = lnH;
+    xlo = Math.min(xlo, lnH - spread);
+  }
+  const range = xhi - xlo;
+  const L = Math.abs(lnK - lnH);
+  let dx = range / M;
+  let Mu = M;
+  if (L > 1e-9) {
+    // The m whose number of intervals is closest to M.
+    const m0 = Math.max(1, Math.round(L / dx));
+    let best = null;
+    for (const m of [m0 - 1, m0, m0 + 1]) {
+      if (m < 1) continue;
+      const Mm = Math.max(4, Math.ceil(range / (L / m) - 1e-9));
+      if (!best || Math.abs(Mm - M) < Math.abs(best.M - M)) best = { m, M: Mm };
+    }
+    dx = L / best.m;
+    Mu = best.M;
+  }
+  const x0 = dir === 'down' ? lnH : lnH - Mu * dx;
+  const x = new Float64Array(Mu + 1);
+  const S = new Float64Array(Mu + 1);
+  for (let i = 0; i <= Mu; i++) {
+    x[i] = x0 + i * dx;
+    S[i] = Math.exp(x[i]);
+  }
+  return { x, S, dx, M: Mu, kIndex: Math.round((lnK - x0) / dx) };
+}
+
+// The payoff averaged over the cell [xl, xr], counting only its part on the live side.
+function liveCellAverage(type, K, xl, xr, lnH, dir) {
+  const a = dir === 'down' ? Math.max(xl, lnH) : xl;
+  const b = dir === 'up' ? Math.min(xr, lnH) : xr;
+  if (b <= a) return 0;
+  return (cellAverage(type, K, a, b) * (b - a)) / (xr - xl);
+}
+
+// The theta-scheme on given nodes: payoff row V0, Dirichlet values bv(tau) = [V_0, V_M], an
+// optional knock(row, level) applied after the levels that are monitoring dates (which also
+// restarts Rannacher). Returns the last two rows, or every row with keepAll.
+function marchBarrier({ x, dx, V0, bv, sigma, r, T, N, theta, rannacher, knock, isDate, keepAll }) {
+  const M = x.length - 1;
+  const dt = T / N;
+  const nu = r - 0.5 * sigma * sigma;
+  const a = (sigma * sigma) / (2 * dx * dx) - nu / (2 * dx);
+  const b = -(sigma * sigma) / (dx * dx) - r;
+  const c = (sigma * sigma) / (2 * dx * dx) + nu / (2 * dx);
+  const rhs = new Float64Array(M + 1);
+  const cp = new Float64Array(M + 1);
+  const dp = new Float64Array(M + 1);
+  function step(old, out, tau0, h, th) {
+    const [n0, nM] = bv(tau0 + h);
+    const ex = (1 - th) * h;
+    for (let i = 1; i < M; i++) rhs[i] = old[i] + ex * (a * old[i - 1] + b * old[i] + c * old[i + 1]);
+    rhs[1] += th * h * a * n0;
+    rhs[M - 1] += th * h * c * nM;
+    out[0] = n0;
+    out[M] = nM;
+    if (th === 0) {
+      for (let i = 1; i < M; i++) out[i] = rhs[i];
+      return;
+    }
+    const lo = -th * h * a;
+    const di = 1 - th * h * b;
+    const up = -th * h * c;
+    cp[1] = up / di;
+    dp[1] = rhs[1] / di;
+    for (let i = 2; i < M; i++) {
+      const m = di - lo * cp[i - 1];
+      cp[i] = up / m;
+      dp[i] = (rhs[i] - lo * dp[i - 1]) / m;
+    }
+    out[M - 1] = dp[M - 1];
+    for (let i = M - 2; i >= 1; i--) out[i] = dp[i] - cp[i] * out[i + 1];
+  }
+  const R = theta === 0.5 ? Math.max(0, Math.floor(rannacher)) : 0;
+  const all = keepAll ? new Float64Array((N + 1) * (M + 1)) : null;
+  let cur = Float64Array.from(V0);
+  let nxt = new Float64Array(M + 1);
+  const half = new Float64Array(M + 1);
+  let prev = null;
+  if (all) all.set(cur, 0);
+  let left = R;
+  for (let n = 0; n < N; n++) {
+    const tau0 = n * dt;
+    if (left > 0) {
+      step(cur, half, tau0, dt / 2, 1);
+      step(half, nxt, tau0 + dt / 2, dt / 2, 1);
+      left--;
+    } else {
+      step(cur, nxt, tau0, dt, theta);
+    }
+    if (isDate && isDate(n + 1)) {
+      knock(nxt);
+      left = R;
+    }
+    if (n === N - 1) prev = Float64Array.from(cur);
+    [cur, nxt] = [nxt, cur];
+    if (all) all.set(cur, (n + 1) * (M + 1));
+  }
+  return { last: cur, prev, all, dt };
+}
+
+export function solveBarrierPDE(p, {
+  M: M0 = 200, N: N0 = 100, theta = 0.5, rannacher = 2, width = 5,
+  smoothing = 'average', display = null, keep = 'all',
+} = {}) {
+  const t0 = now();
+  const { K, T, sigma, r, type } = p;
+  const { H, dir, knock = 'out', monitoring = 'continuous' } = p.barrier;
+  const discrete = monitoring === 'discrete';
+  const nDates = discrete ? Math.max(1, Math.round(p.barrier.dates)) : 0;
+  const M1 = Math.max(4, Math.round(M0));
+  let N = Math.max(1, Math.round(N0));
+  if (discrete) N = nDates * Math.ceil(N / nDates);
+  const lnH = Math.log(H);
+  const keepAll = keep === 'all';
+  const grid = barrierGrid(p, { M: M1, width, display });
+  const { x, S, dx } = grid;
+  const M = grid.M;
+  const knockedX = (xv) => (dir === 'down' ? xv <= lnH + 1e-12 : xv >= lnH - 1e-12);
+
+  // The knock-out.
+  const V0 = new Float64Array(M + 1);
+  for (let i = 1; i < M; i++) {
+    V0[i] = smoothing === 'average'
+      ? liveCellAverage(type, K, x[i] - dx / 2, x[i] + dx / 2, lnH, dir)
+      : (knockedX(x[i]) ? 0 : payoff(type, S[i], K));
+  }
+  const bvOut = (tau) => {
+    const df = Math.exp(-r * tau);
+    const lo = dir === 'down' ? 0 : (type === 'call' ? 0 : K * df - S[0]);
+    const hi = dir === 'up' ? 0 : (type === 'call' ? S[M] - K * df : 0);
+    return [lo, hi];
+  };
+  [V0[0], V0[M]] = bvOut(0);
+  const frac = new Float64Array(M + 1); // live fraction of each node's cell (discrete dates)
+  for (let i = 0; i <= M; i++) {
+    const f = dir === 'down' ? (x[i] + dx / 2 - lnH) / dx : (lnH - (x[i] - dx / 2)) / dx;
+    frac[i] = smoothing === 'average' ? Math.min(1, Math.max(0, f)) : (knockedX(x[i]) ? 0 : 1);
+  }
+  const perDate = discrete ? N / nDates : 0;
+  const out = marchBarrier({
+    x, dx, V0, bv: bvOut, sigma, r, T, N, theta, rannacher, keepAll,
+    isDate: discrete ? (level) => level % perDate === 0 && level < N : null,
+    knock: (row) => {
+      for (let i = 0; i <= M; i++) row[i] *= frac[i];
+    },
+  });
+  const dt = out.dt;
+
+  // Price and Greeks today, at the nodes then at S.
+  const delta = new Float64Array(M + 1);
+  const gamma = new Float64Array(M + 1);
+  nodeGreeks(out.last, 0, M, dx, S, delta, gamma);
+  const xs = Math.log(p.S);
+  const dead = !discrete && knockedX(xs);
+  const at = (row) => (dead ? 0 : finite(lagrangeAt(x, dx, row, xs)));
+  let price = at(out.last);
+  let dl = at(delta);
+  let gm = at(gamma);
+  let th = dead ? 0 : -(at(out.last) - at(out.prev)) / dt;
+
+  if (knock === 'in') {
+    // The vanilla on the same nodes, extended past H for continuous monitoring.
+    let xv = x;
+    let off = 0;
+    if (!discrete) {
+      const spread = width * sigma * Math.sqrt(T);
+      const far = dir === 'down' ? Math.min(p.S, 0.6 * K) : Math.max(p.S, 1.4 * K);
+      const ext = Math.max(4, Math.ceil(spread / dx) + Math.ceil(Math.abs(Math.log(far) - lnH) / dx));
+      xv = new Float64Array(M + 1 + ext);
+      off = dir === 'down' ? ext : 0;
+      for (let i = 0; i < xv.length; i++) xv[i] = x[0] + (i - off) * dx;
+    }
+    const Mv = xv.length - 1;
+    const Sv = Float64Array.from(xv, Math.exp);
+    const W0 = new Float64Array(Mv + 1);
+    for (let i = 1; i < Mv; i++) W0[i] = smoothing === 'average' ? cellAverage(type, K, xv[i] - dx / 2, xv[i] + dx / 2) : payoff(type, Sv[i], K);
+    const bvVan = (tau) => boundaryValues(p, false, Sv[0], Sv[Mv], tau);
+    [W0[0], W0[Mv]] = bvVan(0);
+    const van = marchBarrier({ x: xv, dx, V0: W0, bv: bvVan, sigma, r, T, N, theta, rannacher, keepAll: false });
+    const dv = new Float64Array(Mv + 1);
+    const gv = new Float64Array(Mv + 1);
+    nodeGreeks(van.last, 0, Mv, dx, Sv, dv, gv);
+    const atv = (row) => finite(lagrangeAt(xv, dx, row, xs));
+    price = atv(van.last) - price;
+    dl = atv(dv) - dl;
+    gm = atv(gv) - gm;
+    th = -(atv(van.last) - atv(van.prev)) / dt - th;
+  }
+
+  let surface = null;
+  if (keepAll && display && knock === 'out') {
+    const tau = new Float64Array(N + 1);
+    for (let n = 0; n <= N; n++) tau[n] = n * dt;
+    surface = resample(out.all, x, dx, S, tau, dt, M, N, display);
+    const nx = display.S.length;
+    display.S.forEach((s, ix) => {
+      if (!knockedX(Math.log(s)) && s >= S[0] * (1 - 1e-12) && s <= S[M] * (1 + 1e-12)) return;
+      for (let jy = 0; jy < display.tau.length; jy++) {
+        const k = jy * nx + ix;
+        surface.V[k] = NaN;
+        surface.delta[k] = NaN;
+        surface.gamma[k] = NaN;
+      }
+    });
+  }
+  return {
+    x, S, V: out.all, price, delta: dl, gamma: gm, theta: th,
+    nodeGamma: knock === 'out' ? gamma : null,
+    surface, mUsed: M, nUsed: N, dt, kIndex: grid.kIndex,
+    ms: now() - t0,
+  };
+}
