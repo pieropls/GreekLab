@@ -654,7 +654,6 @@ function quoteTable(e, F) {
 // Step 2: clean the quotes
 
 let cleanChart, cleanCtl;
-const FILTER_LABEL = { zeroBid: 'zero bids', crossed: 'crossed or locked quotes', wide: 'spread wider than', short: 'less than' };
 let recleanTimer = null;
 function setFilter(changes) {
   Object.assign(S.st, changes);
