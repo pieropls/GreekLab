@@ -25,66 +25,112 @@
     <header class="strat-head">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Price</a> / <a href="exotics.html" aria-current="page">Exotics</a></nav>
       <h1>Exotics</h1>
-      <div class="todo" data-todo="exotics-lede">Romain: the lede of the page, one sentence.</div>
+      <p class="lede">Barrier and Asian options: what the payoff needs from the path decides which method works.</p>
     </header>
     <div class="price-bar" data-mount="bar"></div>
 
 <section id="what-works">
 <h2><span class="n">01</span>What works where</h2>
-<div class="todo" data-todo="what-works-idea">Romain: what the payoff needs from the path (a boundary, or one more state variable) decides which method works; how to read the table.</div>
+<p>On page 1 the payoff depended on $S_T$ only. Here it depends on the path, and each product asks it a different question. A barrier option asks whether the path touched $H$: that is a <em>boundary</em> in the space of prices. An Asian option asks for the average of the path: that is <em>one more state variable</em>, one more dimension. A method works when it can represent what the payoff needs, and breaks when it cannot.</p>
+<p>The table gives the answer before the sections prove it. Each cell is the error of a method on a product for the same compute budget, about 50 ms, at the model of the bar; it is recomputed when the bar changes. A click on a cell goes to the chart that shows it.</p>
 <div data-mount="what-works-table"></div>
-<div class="todo" data-todo="what-works-legend">Romain: the verdict words of the legend, and one line on Fourier (it sees only the law of S_T, so it prices none of these exotics).</div>
+<p>How to read the colours: below 0.001, the method <em>works</em>; from 0.001 to 0.01, it is <em>usable</em> but needs more effort; 0.01 and above, it is <em>poor</em> at this budget; <em>n.a.</em> means the method does not apply to the product; <em>breaks</em> means it applies in principle but cannot be run at any reasonable cost. Fourier has no row: it works from the law of $S_T$ alone, so it prices none of these path-dependent payoffs.</p>
 </section>
 
 <section id="barriers">
 <h2><span class="n">02</span>Barrier options</h2>
 <h3>The two barriers</h3>
-<div class="todo" data-todo="barriers-product">Romain: the regular down-and-out call and the reverse up-and-out call, continuous and daily monitoring, with the link to the barrier pages of Exotics.</div>
+<p>A knock-out option is a vanilla option that dies the first time the spot touches the barrier $H$. Two calls cover the cases that matter:</p>
+<ul>
+<li>the <em>down-and-out call</em>, with $H$ below the spot and below the strike. The barrier sits where the call is out of the money, so the payoff is already small when it is knocked out: a <em>regular</em> barrier, see <a href="../exotics/long-down-and-out-call.html">Down-and-out call</a>;</li>
+<li>the <em>up-and-out call</em>, with $H$ above the spot and above the strike. The barrier sits where the call is in the money: at $H$ its value drops from about $H - K$ to zero. A <em>reverse</em> barrier, see <a href="../exotics/up-and-out-call.html">Up-and-out call</a>.</li>
+</ul>
+<p>The closed forms of the site assume a barrier watched <em>continuously</em>; real contracts usually check it once a day, at the close. The switch above the charts chooses between the two. The rules of the closed forms are on <a href="../exotics/barriers.html">How barriers work</a>.</p>
 <h3>How each method sees the barrier</h3>
-<div class="todo" data-todo="barriers-methods">Romain: a grid boundary for the PDE, layers of nodes for the tree, a check of each simulated date for Monte Carlo; links to the page 1 sections.</div>
+<ul>
+<li><em>Finite differences</em> (<a href="index.html#finite-differences">page 1</a>): the barrier is a boundary of the grid, with $V = 0$ on it. Placing a node exactly on $\ln H$ (and one on $\ln K$) makes the boundary exact. With daily monitoring, the grid extends past $H$, and $V$ is set to zero beyond the barrier only at the time levels of the monitoring dates.</li>
+<li><em>Binomial trees</em> (<a href="index.html#trees">page 1</a>): the nodes beyond $H$ are set to zero. But nodes only exist on layers $S e^{j\sigma\sqrt{\Delta t}}$, so the tree sees the barrier at the first layer beyond $H$, not at $H$.</li>
+<li><em>Monte Carlo</em> (<a href="index.html#monte-carlo">page 1</a>): each simulated path is checked against $H$ on its simulated dates. What happens between two dates is invisible.</li>
+</ul>
 <h3>Explore</h3>
 <div data-mount="barriers-controls"></div>
 <div data-mount="barriers-surfaces"></div>
 <h3>The tree's zigzag</h3>
-<div class="todo" data-todo="barriers-zigzag">Romain: why the error of the tree jumps with N when the barrier falls between two layers of nodes, and the Boyle-Lau choice of N.</div>
+<p>In a CRR tree the effective barrier is the first layer of nodes beyond $H$. As $N$ changes, the layers move, and the effective barrier jumps between positions up to $\sigma\sqrt{\Delta t}$ away from $H$ (in log terms). The price of a knock-out is very sensitive to the barrier's position, so the error jumps with it: a zigzag much larger than that of the vanilla on page 1, and decreasing only like $1/\sqrt{N}$.</p>
+<p>Boyle and Lau choose $N$ so that a layer falls on the barrier. The layers sit at $\ln S \pm m\,\sigma\sqrt{T/N}$, so the barrier is on layer $m$ when $N = m^2\sigma^2T/\ln(S/H)^2$; rounding down keeps the layer just on the live side:</p>
+<div class="eq">$$N^* = \left\lfloor \frac{m^2\,\sigma^2\,T}{\ln(S/H)^2} \right\rfloor, \qquad m = 1, 2, \dots$$</div>
+<p>At these values of $N$ (the points on the chart) the barrier's own error nearly vanishes, and what is left is the ordinary zigzag of the strike.</p>
 <div data-mount="barriers-zigzag"></div>
 <h3>Monte Carlo and the Brownian bridge</h3>
-<div class="todo" data-todo="barriers-bridge">Romain: why checking the barrier on simulated dates only overprices a knock-out, and how the Brownian bridge corrects it.</div>
-<details class="derivation"><summary>Derivation: the probability of crossing between two dates</summary><div class="todo" data-todo="barriers-bridge-derivation">Romain: the crossing probability of a Brownian bridge, exp(−2 ln(S_i/H) ln(S_{i+1}/H) / (σ² Δt)).</div></details>
+<p>A path simulated on dates $t_0 &lt; t_1 &lt; \dots$ may stay above a down barrier at every date and still have crossed it in between. Checking only the dates misses these crossings, so too many paths survive, and the knock-out is <em>overpriced</em>. The bias shrinks only like $\sqrt{\Delta t}$: halving it takes four times as many dates.</p>
+<p>The Brownian bridge removes it without simulating anything more. Given the two ends of an interval, both on the live side, the probability that the path crossed the barrier in between is known in closed form. Multiplying each path's payoff by its probability of surviving every interval replaces a yes-or-no check by its exact conditional expectation: the estimator becomes unbiased for the continuous barrier, and less noisy.</p>
+<details class="derivation"><summary>Derivation: the probability of crossing between two dates</summary><p>Work with $X_t = \ln S_t$, a Brownian motion with drift and volatility $\sigma$, and a down barrier $b = \ln H$. Condition on $X_{t_i} = a$ and $X_{t_{i+1}} = c$, with $a, c > b$ and $\Delta t = t_{i+1} - t_i$. Given its two ends, the path is a Brownian bridge, and the drift drops out.</p>
+<p><em>Reflection.</em> Reflect every path that touches $b$ after its first touch: it becomes a path from $a$ to $2b - c$, and the map is one-to-one. So the density of the paths from $a$ to $c$ that touch $b$ equals the density of all the paths from $a$ to $2b - c$:</p>
+<div class="eq">$$\mathbb{P}\big(\min X \le b \mid a, c\big) = \frac{\varphi\!\left(\frac{2b - c - a}{\sigma\sqrt{\Delta t}}\right)}{\varphi\!\left(\frac{c - a}{\sigma\sqrt{\Delta t}}\right)} = \exp\!\left(-\frac{(2b - c - a)^2 - (c - a)^2}{2\sigma^2\Delta t}\right),$$</div>
+<p>with $\varphi$ the standard normal density. Since $(2b - c - a)^2 - (c - a)^2 = 4(b - a)(b - c) = 4(a - b)(c - b)$,</p>
+<div class="eq">$$\mathbb{P}\big(\text{crossing} \mid S_{t_i}, S_{t_{i+1}}\big) = \exp\!\left(-\frac{2\,\ln(S_{t_i}/H)\,\ln(S_{t_{i+1}}/H)}{\sigma^2\Delta t}\right).$$</div>
+<p>The same formula holds for an up barrier: both logarithms are then negative and their product positive. A path survives the interval with probability $q_i = 1 - \mathbb{P}(\text{crossing})$, and the estimator multiplies its payoff by $\prod_i q_i$.</p>
+<div class="eq">$$\blacksquare$$</div></details>
 <div data-mount="barriers-bridge"></div>
 <h3>Discrete monitoring</h3>
-<div class="todo" data-todo="barriers-discrete">Romain: a barrier checked once a day is not the continuous barrier of the closed form; the Broadie-Glasserman-Kou shift of the barrier.</div>
+<p>A barrier checked once a day is a different contract from the continuous barrier of the closed form: there are fewer chances to be knocked out, so a discretely monitored knock-out is worth more, and its price falls toward the continuous one as the number of dates grows. With daily checks over three months at the Reference case, the difference is under 1% of the price for the regular down-and-out call (H = 90), but about 4.5% for the reverse up-and-out call (H = 120), whose value is concentrated near the barrier.</p>
+<p>Broadie, Glasserman and Kou showed that the discrete price is well approximated by the continuous closed form with the barrier moved away from the spot,</p>
+<div class="eq">$$H' = H\,e^{\pm\beta\sigma\sqrt{\Delta t}}, \qquad \beta = -\frac{\zeta(1/2)}{\sqrt{2\pi}} \approx 0.5826,$$</div>
+<p>with $+$ for an up barrier and $-$ for a down barrier, $\Delta t$ the time between two monitoring dates and $\zeta$ the Riemann zeta function. The shift accounts for the overshoot: between two checks, the path has on average gone past the barrier before the check sees it. The chart compares the shifted formula with the exact discrete price of the PDE and with a Monte Carlo on the same dates.</p>
 <div data-mount="barriers-discrete"></div>
 <h3>Gamma near the barrier</h3>
-<div class="todo" data-todo="barriers-gamma">Romain: the reverse barrier's gamma near H, and why it is hard to hedge.</div>
+<p>Near expiry, the up-and-out call is worth about $S - K$ just below $H$ and nothing at $H$. Its delta, positive far below the barrier, turns sharply negative as the spot approaches $H$, and its gamma swings to large values on a narrow range of spot. The chart shows the spike, from the PDE and from the closed form.</p>
+<p>For a hedger this is the worst kind of position: near the barrier, small moves in the spot require large trades in the underlying, and if the spot gaps through $H$, the hedge is left on while the option is gone. That is why reverse barriers are expensive to hedge, and why desks price them with a margin (see <em>In practice</em>).</p>
 <div data-mount="barriers-gamma"></div>
 </section>
 
 <section id="asians">
 <h2><span class="n">03</span>Asian options</h2>
 <h3>The two averages</h3>
-<div class="todo" data-todo="asians-product">Romain: the arithmetic average call and put on discrete dates, and the geometric average, whose price has a closed form.</div>
+<p>An Asian option pays on the average of the spot over fixed dates $t_i = iT/n$, $i = 1, \dots, n$, rather than on the final spot. With the arithmetic average,</p>
+<div class="eq">$$A = \frac1n\sum_{i=1}^n S_{t_i}, \qquad \text{call} = (A - K)^+, \qquad \text{put} = (K - A)^+.$$</div>
+<p>This is the contract that trades, in commodities and currencies in particular: averaging makes the payoff harder to manipulate at a single date and cheaper, since an average moves less than the spot. Its geometric cousin uses $G = \left(\prod_i S_{t_i}\right)^{1/n}$ instead. By the inequality of arithmetic and geometric means, $A \ge G$ on every path, so the arithmetic call is worth more than the geometric call. The site's <a href="../exotics/long-asian-call.html">Asian pages</a> price the geometric average watched continuously.</p>
 <h3>Explore</h3>
 <div data-mount="asians-controls"></div>
 <h3>Monte Carlo and the geometric control</h3>
-<div class="todo" data-todo="asians-control">Romain: why the geometric average is an excellent control variate for the arithmetic one.</div>
+<p>On a path, $A$ and $G$ are almost equal: they differ only through the dispersion of the path's values, which is small when $\sigma\sqrt{T}$ is moderate. So the two payoffs are almost perfectly correlated, typically $\rho \ge 0.99$, and the price of the geometric option is known exactly (below). Used as a control variate (<a href="index.html#monte-carlo">page 1</a>), it divides the variance by $1/(1 - \rho^2)$: a factor of 50 at $\rho = 0.99$, more in practice. This pairing, due to Kemna and Vorst, is the textbook example of a control variate.</p>
 <div data-mount="asians-mc"></div>
 <h3>Turnbull-Wakeman</h3>
-<div class="todo" data-todo="asians-turnbull-wakeman">Romain: the moment-matching approximation, and where it is accurate.</div>
-<details class="derivation"><summary>Derivation: the first two moments of the average</summary><div class="todo" data-todo="asians-turnbull-wakeman-derivation">Romain: M₁ and M₂ of the arithmetic average and the matched log-normal.</div></details>
+<p>The law of the arithmetic average has no closed form, but its first two moments do. Turnbull and Wakeman replace it by the log-normal law with the same two moments, and price the option with a Black-type formula. It is instant, and it is accurate when the average is close to log-normal: low volatility and short maturities. As $\sigma\sqrt{T}$ grows, the true law of the average departs from the log-normal one (its tails differ) and the error grows. The surface shows where, against a Monte Carlo reference with the geometric control.</p>
+<details class="derivation"><summary>Derivation: the first two moments of the average</summary><p>Under $\mathbb{Q}$, $\mathbb{E}[S_t] = Se^{rt}$ and, since $\text{Cov}(W_t, W_u) = \min(t, u)$, $\mathbb{E}[S_tS_u] = S^2e^{r(t+u) + \sigma^2\min(t,u)}$. The first two moments of $A$ follow:</p>
+<div class="eq">$$M_1 = \mathbb{E}[A] = \frac{S}{n}\sum_{i=1}^n e^{rt_i}, \qquad M_2 = \mathbb{E}[A^2] = \frac{S^2}{n^2}\sum_{i=1}^n\sum_{j=1}^n e^{r(t_i + t_j) + \sigma^2\min(t_i, t_j)}.$$</div>
+<p>Take $\ln A \sim \mathcal{N}(m, s^2)$ with the same moments: $e^{m + s^2/2} = M_1$ and $e^{2m + 2s^2} = M_2$, so</p>
+<div class="eq">$$s^2 = \ln M_2 - 2\ln M_1, \qquad m = \ln M_1 - \tfrac12 s^2.$$</div>
+<p>For a log-normal $A$ with mean $M_1$, the call is the Black formula on the forward $M_1$:</p>
+<div class="eq">$$C = e^{-rT}\left[M_1\,N(d_1) - K\,N(d_2)\right], \qquad d_1 = \frac{\ln(M_1/K) + \tfrac12 s^2}{s}, \qquad d_2 = d_1 - s,$$</div>
+<p>and the put is $e^{-rT}\left[K\,N(-d_2) - M_1\,N(-d_1)\right]$.</p>
+<div class="eq">$$\blacksquare$$</div></details>
 <div data-mount="asians-tw"></div>
 <h3>The geometric average in closed form</h3>
-<div class="todo" data-todo="asians-geometric">Romain: the discrete geometric average is log-normal, so its option has a closed form, and its limit for continuous averaging.</div>
-<details class="derivation"><summary>Derivation: the law of the discrete geometric average</summary><div class="todo" data-todo="asians-geometric-derivation">Romain: the mean and variance of ln G and the price.</div></details>
+<p>The logarithm of the geometric average is an average of logarithms, each normal under Black-Scholes, so $\ln G$ is normal and $G$ is log-normal. Its option therefore has an exact closed form of the Black-Scholes type, for any number of dates. When the dates become continuous, the variance of $\ln G$ tends to $\sigma^2T/3$: the continuous formula of the site's Asian pages, with volatility $\sigma/\sqrt{3}$. The chart checks both: Monte Carlo against the discrete formula, and the discrete formula converging to the continuous one as $n$ grows.</p>
+<details class="derivation"><summary>Derivation: the law of the discrete geometric average</summary><p>Under $\mathbb{Q}$, $\ln S_{t_i} = \ln S + (r - \tfrac12\sigma^2)\,t_i + \sigma W_{t_i}$. Averaging over the dates,</p>
+<div class="eq">$$\ln G = \frac1n\sum_{i=1}^n \ln S_{t_i} = \ln S + \left(r - \tfrac12\sigma^2\right)\bar t + \frac{\sigma}{n}\sum_{i=1}^n W_{t_i}, \qquad \bar t = \frac1n\sum_{i=1}^n t_i.$$</div>
+<p>A sum of jointly normal variables is normal, so $\ln G \sim \mathcal{N}(\mu_G, \sigma_G^2)$ with</p>
+<div class="eq">$$\mu_G = \ln S + \left(r - \tfrac12\sigma^2\right)\bar t, \qquad \sigma_G^2 = \frac{\sigma^2}{n^2}\sum_{i=1}^n\sum_{j=1}^n \min(t_i, t_j).$$</div>
+<p>For a log-normal $G$, $\mathbb{E}[G] = e^{\mu_G + \sigma_G^2/2}$, and the computation of the call on <a href="../vanillas/long-call.html">Long call</a> gives</p>
+<div class="eq">$$C = e^{-rT}\left[e^{\mu_G + \frac12\sigma_G^2}N(d_1) - K\,N(d_2)\right], \qquad d_1 = \frac{\mu_G - \ln K + \sigma_G^2}{\sigma_G}, \qquad d_2 = d_1 - \sigma_G.$$</div>
+<p>With $t_i = iT/n$: $\bar t = T\,\frac{n+1}{2n}$ and $\sum_{i,j}\min(i,j) = \frac{n(n+1)(2n+1)}{6}$, so</p>
+<div class="eq">$$\sigma_G^2 = \sigma^2T\,\frac{(n+1)(2n+1)}{6n^2} \;\longrightarrow\; \frac{\sigma^2T}{3}, \qquad \bar t \longrightarrow \frac T2 \qquad (n \to \infty),$$</div>
+<p>which is the continuous geometric Asian of the site.</p>
+<div class="eq">$$\blacksquare$$</div></details>
 <div data-mount="asians-geometric"></div>
 <h3>Why trees break</h3>
-<div class="todo" data-todo="asians-trees">Romain: a tree recombines prices but not averages, so the number of averages explodes with N; the one-dimensional PDE of Večeř, cited.</div>
+<p>A tree is efficient because it recombines: an up move followed by a down move lands on the same spot as the reverse, so $N$ steps leave only $N + 1$ final prices. Averages do not recombine: the path up-then-down and the path down-then-up end at the same spot but with different averages. To price an Asian option exactly, the tree would have to carry every distinct average at every node, and their number explodes: 338 after 10 steps, 51,941 after 20, against 11 and 21 final prices. The chart shows the gap.</p>
+<p>Two ways around it exist. Hull and White keep a few representative averages per node and interpolate between them. Večeř found a change of variables that reduces the Asian option to a PDE in a single state variable, which finite differences then solve like a vanilla; it is not implemented here.</p>
 <div data-mount="asians-trees"></div>
 </section>
 
 <section id="in-practice">
 <h2><span class="n">04</span>In practice</h2>
-<div class="todo" data-todo="in-practice-desks">Romain: how desks price and hedge barrier and Asian options.</div>
+<ul>
+<li><em>Barriers.</em> Desks price them with finite differences under a local or stochastic-local volatility model, or with Monte Carlo and a Brownian-bridge correction. Discretely monitored barriers are often quoted from the continuous price with the Broadie-Glasserman-Kou shift. Reverse barriers carry a reserve: the barrier is shifted in the bank's favour, or the payoff near $H$ is replaced by a call spread that can be hedged, to pay for the gamma spike and the risk of a gap through $H$.</li>
+<li><em>Asians.</em> They are priced by Monte Carlo with the geometric control, or with moment-matching approximations (Turnbull-Wakeman, Levy, Curran) for quick quotes. Once part of the averaging period has passed, the fixed dates are known, and the remaining option is an Asian on fewer dates with an adjusted strike. Their delta shrinks as the averaging dates go by, which makes them easier to hedge than a vanilla near expiry; they are common in commodities and foreign exchange.</li>
+</ul>
 </section>
 
 <p class="page-nav"><a href="index.html">← Theory and vanillas</a></p>
