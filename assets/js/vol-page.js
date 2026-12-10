@@ -799,6 +799,19 @@ function drawSolve(dur) {
   solveCtl.maxVol = maxVol;
   paintSolve(dur);
 }
+// The iterates, each with the digits it has right (Newton doubles them at every step).
+function newtonTrail(path) {
+  const last = path[path.length - 1];
+  const shown = path.length > 6 ? [...path.slice(0, 3), null, ...path.slice(-2)] : path;
+  const out = shown.map((x) => {
+    if (x === null) return '…';
+    const err = Math.abs(x - last);
+    const dp = Math.min(8, Math.max(1, err > 0 ? Math.ceil(-Math.log10(err * 100)) : 8));
+    return `${(100 * x).toFixed(dp)}%`;
+  });
+  if (out.length > 1 && out[out.length - 1] === out[out.length - 2]) out.pop();
+  return out.join(' → ');
+}
 // The sigma slider of one option: up to about 2.5 times its implied vol, at least 20%.
 const volRange = (i) => Math.max(20, Math.min(400, Math.ceil(250 * (S.R.iv.mid[i] || 0.2) / 5) * 5));
 function paintSolve(dur = 0) {
@@ -834,7 +847,7 @@ function paintSolve(dur = 0) {
     ],
   }, dur);
   $('.solve-read', solveChart.box.parentNode).innerHTML = locked
-    ? `<span>${call ? 'call' : 'put'} ${kFmt(K)}</span><span>implied vol <b>${pct(sol.vol, 2)}</b></span><span>Newton found it in <b>${plural(sol.steps, 'step', 'steps')}</b> from ${pct(sol.path[0], 0)} (grey dots)</span>`
+    ? `<span>${call ? 'call' : 'put'} ${kFmt(K)}</span><span>implied vol <b>${pct(sol.vol, 2)}</b></span><span>Newton found it in <b>${plural(sol.steps, 'step', 'steps')}</b> (grey dots): ${newtonTrail(sol.path)}</span>`
     : `<span>${call ? 'call' : 'put'} ${kFmt(K)}</span><span>Black at σ ${pct(sigma, 1)}: <b>${pts(price(sigma))}</b></span><span>market mid <b>${pts(midOf(i))}</b></span><span>${price(sigma) > midOf(i) ? 'too high: lower σ' : 'too low: raise σ'}</span>`;
 }
 STEPS[3] = (dur) => {
