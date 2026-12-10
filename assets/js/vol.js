@@ -657,7 +657,7 @@ export function arbitrage(fits) {
 
 // Breeden-Litzenberger on the raw out-of-the-money mids of one expiry: call prices (puts
 // through parity), second differences divided by D, on strikes at least a tenth of a standard
-// deviation apart (h = 0.1 F atm sqrt(tau)). { K, density, dips }
+// deviation apart (h = 0.1 F atm sqrt(tau)). { K, density, dips, pts (the quotes used) }
 export function rawDensity(Q, V, P, rec) {
   const p = P.get(rec.e);
   const h = 0.1 * p.F * rec.atm * Math.sqrt(rec.tau);
@@ -674,7 +674,7 @@ export function rawDensity(Q, V, P, rec) {
     const s2 = (Cp[j + 1] - Cp[j]) / (K[j + 1] - K[j]);
     density.push(2 * (s2 - s1) / (K[j + 1] - K[j - 1]) / p.D);
   }
-  return { K: K.slice(1, -1), density, dips: runs(density.map((x) => x < 0)).length };
+  return { K: K.slice(1, -1), density, dips: runs(density.map((x) => x < 0)).length, pts };
 }
 
 // ---------------------------------------------------------------------------

@@ -1077,6 +1077,7 @@ STEPS[6] = (dur) => {
     const p = S.R.parity.get(r.e), rec = S.R.smiles.list.find((q) => q.e === r.e);
     const rd = V.rawDensity(S.Q, S.R.iv, S.R.parity, rec);
     dips = rd.dips;
+    bflyNote(fd, rd);
     const F = p.F, k0 = r.grid[0], k1 = r.grid[1];
     const Ks = d3.range(0, 301).map((j) => F * Math.exp(k0 + (k1 - k0) * j / 300));
     const fitD = Ks.map((K) => [K, DENS_SCALE * V.sviDensity(r[key], Math.log(K / F), F)]);
@@ -1143,6 +1144,26 @@ STEPS[6] = (dur) => {
 };
 SELECTED.add(6);
 
+// The deepest dip as a trade: the butterfly on its three strikes (all calls or all puts), at
+// mid prices and at the prices one can trade (the asks to buy, the bids to sell).
+function bflyNote(fd, rd) {
+  const Q = S.Q;
+  let best = null;
+  for (let j = 1; j + 1 < rd.pts.length; j++) {
+    const [i1, i2, i3] = [rd.pts[j - 1], rd.pts[j], rd.pts[j + 1]];
+    if (Q.call[i1] !== Q.call[i2] || Q.call[i2] !== Q.call[i3]) continue;
+    const lam = (Q.K[i3] - Q.K[i2]) / (Q.K[i3] - Q.K[i1]);
+    const atMid = lam * midOf(i1) - midOf(i2) + (1 - lam) * midOf(i3);
+    if (atMid < 0 && (!best || atMid < best.atMid)) best = { i1, i2, i3, lam, atMid, atTrade: lam * Q.ask[i1] - Q.bid[i2] + (1 - lam) * Q.ask[i3] };
+  }
+  let n = fd.querySelector('.bfly');
+  if (!n) { n = document.createElement('p'); n.className = 'fig-caption bfly'; fd.appendChild(n); }
+  if (!best) { n.textContent = 'No butterfly of three neighbouring strikes costs less than nothing at mid prices here.'; return; }
+  const w = (x) => +(2 * x).toFixed(2);
+  const type = Q.call[best.i2] ? 'call' : 'put';
+  n.innerHTML = `The deepest dip as a trade: buy ${w(best.lam)} ${type}${w(best.lam) === 1 ? '' : 's'} at ${kFmt(Q.K[best.i1])}, sell 2 at ${kFmt(Q.K[best.i2])}, buy ${w(1 - best.lam)} at ${kFmt(Q.K[best.i3])}. At mid prices it pays you ${pts(-2 * best.atMid)} points to hold a position that can never lose: a free lunch on paper. At the prices you can trade (the asks to buy, the bids to sell) it costs ${pts(2 * best.atTrade)} points: no free lunch.`;
+}
+
 // ---------------------------------------------------------------------------
 // Step 8: the surface (3D, or a map with contour lines)
 
@@ -1167,6 +1188,13 @@ function quotePoints() {
     out.push({ fx: mPos(m), fy: tPos(r.tau), z: IV.mid[i] });
   }
   return out;
+}
+// The selected expiry's smile along the surface (implied or local), if its maturity is shown
+function selectedLine(kind) {
+  const r = fitOf(S.sel);
+  if (!r || !r.pa || r.tau < V.SURF_T[0] || r.tau > V.SURF_T[V.SURF_T.length - 1]) return null;
+  const ks = d3.range(0, 121).map((j) => Math.log(0.7 + 0.005 * j));
+  return V.sliceAt(S.R.svi, r.tau, ks).map((q) => ({ fx: mPos(Math.exp(q.k)), fy: tPos(r.tau), z: q[kind] }));
 }
 function surfaceLegend(mount, lo, hi, label) {
   mount.replaceChildren(colorBar(lo, hi, label, [volFmt(lo), volFmt(hi)], viridis));
@@ -1199,11 +1227,13 @@ STEPS[7] = (dur) => {
   const vals = Z.flat().filter(Number.isFinite);
   const lo = Math.floor(20 * d3.min(vals)) / 20, hi = Math.ceil(20 * d3.max(vals)) / 20;
   surfaceLegend(leg, lo, hi, 'implied vol');
-  leg.insertAdjacentHTML('beforeend', `<span>${S.ui.view === '3d' ? 'maturity on a square-root scale' : `contour lines every ${(mapZ = Z, +(100 * mapStep()).toFixed(1))} vol points; maturity on a square-root scale`}</span>`);
+  leg.insertAdjacentHTML('beforeend', `<span>${S.ui.view === '3d' ? `maturity on a square-root scale; the black line: ${expiryLabel(sel())}, the smile of steps 4 to 6` : `contour lines every ${(mapZ = Z, +(100 * mapStep()).toFixed(1))} vol points; maturity on a square-root scale`}</span>`);
   box3.hidden = S.ui.view !== '3d';
   boxMap.hidden = S.ui.view !== 'map';
   s3.showGrid = S.ui.grid;
   s3.showPoints = S.ui.quotes;
+  s3.line = selectedLine('iv');
+  s3.lineColor = COL.ink;
   s3.setData({ xs: V.SURF_M, ys: V.SURF_T, z: Z, zDomain: [lo, hi], xPos: mPos, yPos: tPos, points: quotePoints() }, dur >= DAY_MS ? DAY_MS : 0);
   if (S.ui.view === 'map') drawMap(boxMap, Z, lo, hi);
   const sl = V.slicesOf(S.R.svi);
@@ -1215,6 +1245,7 @@ STEPS[7] = (dur) => {
 
 // Contour spacing: about twelve lines across the middle 90% of the surface's values
 let mapZ = null;
+SELECTED.add(7);
 const mapStep = () => {
   const v = mapZ.flat().filter(Number.isFinite).sort(d3.ascending);
   const span = (d3.quantile(v, 0.95) - d3.quantile(v, 0.05)) / 12;
@@ -1315,7 +1346,7 @@ STEPS[8] = (dur) => {
   $$('button', ch).forEach((x) => setChip(x, x.dataset.k === S.ui.local));
   const dom = localDomain();
   surfaceLegend(leg, dom[0], dom[1], 'volatility');
-  leg.insertAdjacentHTML('beforeend', `<span>the same colours for both; local vol above ${volFmt(dom[1])} is drawn at the top of the scale</span>`);
+  leg.insertAdjacentHTML('beforeend', `<span>the same colours for both; local vol above ${volFmt(dom[1])} is drawn at the top of the scale; the black line: ${expiryLabel(sel())}</span>`);
   if (!f.querySelector('.terraces')) f.insertAdjacentHTML('beforeend', '<p class="fig-caption terraces">Local vol is drawn where the market quotes: outside, its derivatives would come from the extrapolated wings of the fits. Its terraces along maturity are real: total variance is linear in time between two expiries, so ∂w/∂T is constant between them and jumps at each one.</p>');
   const both = S.ui.local === 'both';
   pair.className = both ? 'surface-pair' : '';
@@ -1324,6 +1355,8 @@ STEPS[8] = (dur) => {
   a.o.z.title = showLocal ? 'local volatility, %' : 'implied volatility, %';
   a.o.tip = surfaceTip(null, showLocal ? 'local vol' : 'implied vol');
   const base = { xs: V.SURF_M, ys: V.SURF_T, zDomain: dom, xPos: mPos, yPos: tPos };
+  a.line = selectedLine(showLocal ? 'lv' : 'iv'); a.lineColor = COL.ink;
+  b.line = selectedLine('iv'); b.lineColor = COL.ink;
   a.setData({ ...base, z: showLocal ? S.R.localVol : S.R.surface }, dur >= CHANGE_MS ? (dur >= DAY_MS ? DAY_MS : DAY_MS) : 0);
   if (both) { b.setData({ ...base, z: S.R.surface }, 0); a.setView(b.view); }
   // The slice at the selected expiry

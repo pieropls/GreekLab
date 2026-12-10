@@ -3,7 +3,7 @@
 // + and -) and resets (double click, or 0). Quads are drawn back to front (painter's
 // algorithm), each filled with the colour of its mean value and shaded by the orientation of
 // its facet; grid lines in a darker shade of the fill; optional points (market quotes) sorted
-// with the quads; axes on the edges facing the reader, with ticks and titles. Hovering reads
+// with the quads; an optional highlighted line (setLine); axes on the edges facing the reader, with ticks and titles. Hovering reads
 // the nearest node. setData() with ms > 0 morphs the values from the previous grid.
 // Used by volatility/surface.html (steps 8 and 9).
 
@@ -165,6 +165,14 @@ export class Surface3D {
       const shade = 0.72 + 0.28 * Math.max(0, nxv * L[0] + nyv * L[1] + nzv * L[2]);
       items.push({ q: [a, b, c, e], depth: (a[2] + b[2] + c[2] + e[2]) / 4, t: (mean - lo) / (hi - lo), shade });
     }
+    // A highlighted line on the surface (the selected expiry's smile), segment by segment
+    if (this.line) for (let n = 0; n + 1 < this.line.length; n++) {
+      const a = this.line[n], b = this.line[n + 1];
+      if (!Number.isFinite(a.z) || !Number.isFinite(b.z)) continue;
+      const pa = this.project(-1 + 2 * a.fx, -1 + 2 * a.fy, 1.1 * clamp((a.z - lo) / (hi - lo), 0, 1));
+      const pb = this.project(-1 + 2 * b.fx, -1 + 2 * b.fy, 1.1 * clamp((b.z - lo) / (hi - lo), 0, 1));
+      items.push({ seg: [pa, pb], depth: (pa[2] + pb[2]) / 2 - 0.01 });
+    }
     if (this.showPoints) for (const p of this.points) {
       const X = -1 + 2 * p.fx, Y = -1 + 2 * p.fy, Z = 1.1 * clamp((p.z - lo) / (hi - lo), 0, 1);
       if (p.fx < 0 || p.fx > 1 || p.fy < 0 || p.fy > 1) continue;
@@ -174,6 +182,16 @@ export class Surface3D {
     items.sort((m, n) => n.depth - m.depth);
     ctx.lineJoin = 'round';
     for (const it of items) {
+      if (it.seg) {
+        ctx.beginPath();
+        ctx.moveTo(it.seg[0][0], it.seg[0][1]);
+        ctx.lineTo(it.seg[1][0], it.seg[1][1]);
+        ctx.strokeStyle = this.lineColor || '#111111';
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        continue;
+      }
       if (it.pt) {
         ctx.beginPath();
         ctx.arc(it.pt[0], it.pt[1], 1.6, 0, TAU);
