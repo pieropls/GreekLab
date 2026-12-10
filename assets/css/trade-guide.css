@@ -77,7 +77,7 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-best .chip { font-size: 11px; padding: 4px 8px; }
 .g-best .warn { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 .g-goal { margin: 0 0 18px; }
-.g-goal h3 { font-size: 15px; margin: 0 0 2px; }
+.g-goal h3, .g-block h3 { font-size: 15px; margin: 0 0 2px; }
 .g-goal > p { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
 
 /* Step 5 and 6: chips with their bars in a row, a side chart, three blocks. */
@@ -87,7 +87,6 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-prob { font-size: 13px; margin: 6px 0 0; }
 .g-prob li { margin: 0 0 2px; }
 .g-block { margin: 0 0 22px; }
-.g-block h3 { font-size: 15px; margin: 0 0 2px; }
 .g-block > p.def { font-size: 12px; color: var(--muted); margin: 0 0 10px; max-width: 860px; }
 .g-hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
 .g-hint:empty { display: none; }
@@ -105,5 +104,3 @@ main.guide .g-results h2 { font-size: 24px; margin: 48px 0 16px; }
 /* Before the first result, its sentence and five numbers keep their height. */
 .g-sentence:empty { min-height: 88px; }
 .g-results .kpis.five:empty { min-height: 157px; }
-.trade .g-results .up { color: var(--pos); }
-.trade .g-results .down { color: var(--neg); }
