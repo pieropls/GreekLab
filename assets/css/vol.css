@@ -54,8 +54,9 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .readouts b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
 .vol .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
 .vol .pair .fig { margin-top: 0; }
-.vol .busy-veil { transition: opacity 200ms; }
-.vol .fig.stale .plot { opacity: 0.45; }
+/* While the worker rebuilds the steps after a change, their figures dim (the skeleton state) */
+.vol .fig .plot, .vol .fig .s3d { transition: opacity 200ms; }
+.vol .fig.stale .plot, .vol .fig.stale .s3d { opacity: 0.45; }
 
 /* What to notice: a 1px rule on the left, muted heading, never a filled box. */
 .vol .notice { border-left: 1px solid var(--line); padding: 2px 0 2px 18px; margin: 4px 0 8px; }
@@ -105,8 +106,6 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 /* SVI (step 6) */
 .vol .svi-actions { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; }
 .vol .svi-how { margin: 0 0 14px; }
-.vol .chip.go { color: var(--accent); border-color: var(--accent); }
-.vol .chip.go:hover { color: var(--bg); background: var(--accent); }
 
 /* 3D surface (steps 8 and 9) */
 .vol .s3d { position: relative; height: 520px; cursor: grab; outline: none; user-select: none; touch-action: none; }
