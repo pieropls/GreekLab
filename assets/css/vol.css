@@ -134,11 +134,9 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .closing .sources { font-size: 12px; color: var(--muted); margin-top: 24px; }
 
 /* Volatility index page: the tutorial's ten steps under its chapter */
-.vol-chapters { margin-bottom: 24px; }
 .vol-chapters > li > div { color: var(--ink); }
 .vol-chapters .steps { list-style: none; margin: 10px 0 2px; padding: 0; columns: 2; column-gap: 40px; font-size: 13px; counter-reset: step; }
 .vol-chapters .steps li { display: block; margin: 0 0 4px; padding: 0; border: 0; counter-increment: step; break-inside: avoid; }
 .vol-chapters .steps li::before { content: counter(step, decimal-leading-zero); color: #B3B3AE; margin-right: 10px; }
 .vol-chapters .steps a { color: var(--muted); }
 .vol-chapters .steps a:hover { color: var(--accent); }
-.vol-see { color: var(--muted); font-size: 14px; margin: 0 0 96px; }
