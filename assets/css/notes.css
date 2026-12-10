@@ -63,3 +63,4 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; }
 .kde-panel .busy { color: var(--muted); font-size: 13px; }
 .kde-panel .err { color: var(--neg); font-size: 13px; }
 .kde-panel .err:empty { display: none; }
+.kde-panel .krow .def { flex-basis: 100%; padding-left: 134px; font-size: 12px; color: var(--muted); margin-top: -2px; }

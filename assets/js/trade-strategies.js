@@ -76,6 +76,81 @@ function searchName({ family, map }) {
 }
 
 // ---------------------------------------------------------------------------
+// The guide (trade/index.html): five goals, twelve structures. A structure is a template:
+// its legs from the step-5 choice, its choices (default first), the step-4 expiries it
+// offers, its step-6 defaults. The guide's state {t, e, k, r, x, h} (structure, expiry,
+// strike choice, schedule, size, hedge) gives a strategy object (guideStrategy); every
+// strategy of the search maps back onto one, or is the builder's only (guideOf).
+
+export const GOALS = [
+  { id: 'premium', name: 'Collect premium', line: 'Sell insurance that usually expires worthless; you keep the premium and accept rare large losses.' },
+  { id: 'index', name: 'Earn on the index with less risk', line: 'Hold the index and use options to trade some of its upside for protection or income.' },
+  { id: 'protect', name: 'Protect against a crash', line: 'Pay a small premium regularly for a large payout in a sell-off.' },
+  { id: 'rise', name: 'Bet on a rise, cheaply', line: 'Get upside exposure for a limited premium.' },
+  { id: 'vol', name: 'Trade volatility, not direction', line: 'Hedge the direction every day so that only the bet on volatility is left.' },
+];
+export const GUIDE_EXPIRIES = {
+  weekly: { label: 'Weekly', adj: 'weekly', expiry: friday },
+  monthly: { label: 'Monthly', adj: 'monthly', expiry: month },
+  '2m': { label: '2 months', adj: '2-month', expiry: days(60) },
+  '3m': { label: '3 months', adj: '3-month', expiry: days(91) },
+  '6m': { label: '6 months', adj: '6-month', expiry: days(182) },
+};
+export const GUIDE_SCHEDULES = {
+  expiry: { label: 'Hold to expiry, then re-strike', schedule: atExpiry },
+  month: { label: 'Re-strike every month', schedule: { mode: 'single', roll: { every: 21 } } },
+  ladder: { label: 'A new slice every day (ladder)', schedule: { mode: 'ladder', every: 1 } },
+  fridays: { label: 'Re-strike on the 2nd and last Friday', schedule: { mode: 'single', roll: { fridays: [2, 'last'] } } },
+};
+export const GUIDE_SIZES = [1, 2, 3, 4];
+const pair = (k) => k.split('/').map(Number);
+const PLAIN = ['weekly', 'monthly', '2m', '3m'];
+const PROTECT = ['monthly', '2m', '3m', '6m'];
+// [id, goal, name, card sentence, strike kind, choices, legs(choice, expiry), defaults]
+export const TEMPLATES = [
+  ['put-write', 'premium', 'Put-write', 'Sell a put below the market each month.', 'pct', ['90', '80', '85', '95', '100'], (k, E) => [leg(-1, 'put', E, { pct: +k })]],
+  ['short-strangle', 'premium', 'Short strangle', 'Sell a put below and a call above the market.', 'delta', ['16', '10', '25'], (k, E) => [leg(-1, 'put', E, { delta: +k }), leg(-1, 'call', E, { delta: +k })]],
+  ['short-straddle', 'premium', 'Short straddle', 'Sell a put and a call at the market: the most premium, the most risk.', 'atm', ['100'], (k, E) => [leg(-1, 'call', E, { pct: 100 }), leg(-1, 'put', E, { pct: 100 })]],
+  ['put-spread-sale', 'premium', 'Put spread sale', 'Sell a put, buy a cheaper one below it to cap the loss.', 'pair', ['95/85', '100/90', '90/80'], (k, E) => [leg(-1, 'put', E, { pct: pair(k)[0] }), leg(1, 'put', E, { pct: pair(k)[1] })]],
+  ['buy-write', 'index', 'Buy-write', 'Hold the index and sell a call above it.', 'pct', ['102', '100', '105', '110'], (k, E) => [index, leg(-1, 'call', E, { pct: +k })]],
+  ['collar', 'index', 'Collar', 'Hold the index, buy a put below it, sell a call above it.', 'pair', ['90/105', '95/105', '90/110', '95/102'], (k, E) => [index, leg(1, 'put', E, { pct: pair(k)[0] }), leg(-1, 'call', E, { pct: pair(k)[1] })]],
+  ['tail-hedge', 'protect', 'Tail hedge', 'Buy puts well below the market and keep them rolling.', 'pct', ['80', '85', '90'], (k, E) => [leg(1, 'put', E, { pct: +k })], { e: '3m', r: 'month' }],
+  ['put-spread', 'protect', 'Put spread', 'Buy a put and sell a lower one: cheaper protection, down to a floor.', 'pair', ['95/85', '100/90'], (k, E) => [leg(1, 'put', E, { pct: pair(k)[0] }), leg(-1, 'put', E, { pct: pair(k)[1] })]],
+  ['call-spread', 'rise', 'Call spread', 'Buy a call and sell a higher one.', 'pair', ['100/105', '102/110'], (k, E) => [leg(1, 'call', E, { pct: pair(k)[0] }), leg(-1, 'call', E, { pct: pair(k)[1] })]],
+  ['risk-reversal', 'rise', 'Risk reversal', 'Sell a put to pay for a call.', 'delta', ['25', '10'], (k, E) => [leg(1, 'call', E, { delta: +k }), leg(-1, 'put', E, { delta: +k }, 'pays')]],
+  ['sell-vol', 'vol', 'Sell volatility', 'Sell a straddle and hedge its delta daily.', 'atm', ['100'], (k, E) => [leg(-1, 'call', E, { pct: 100 }), leg(-1, 'put', E, { pct: 100 })], { h: true }],
+  ['buy-vol', 'vol', 'Buy volatility', 'Buy a straddle and hedge its delta daily.', 'atm', ['100'], (k, E) => [leg(1, 'call', E, { pct: 100 }), leg(1, 'put', E, { pct: 100 })], { h: true }],
+].map(([id, goal, name, text, kind, choices, legs, d = {}]) => ({
+  id, goal, name, text, kind, choices, legs, expiries: goal === 'protect' ? PROTECT : PLAIN,
+  defaults: { t: id, e: d.e || 'monthly', k: choices[0], r: d.r || 'expiry', x: 1, h: !!d.h },
+}));
+export const templateOf = (id) => TEMPLATES.find((t) => t.id === id);
+
+// The strategy object of a guide state. The 2nd-and-last-Friday schedule has each option
+// expire at the next roll (the step-4 expiry then does not apply).
+export function guideStrategy({ t, e, k, r, x, h }) {
+  const T = templateOf(t);
+  const E = r === 'fridays' ? { listed: 'nextRoll' } : GUIDE_EXPIRIES[e].expiry;
+  return { legs: JSON.parse(JSON.stringify(T.legs(k, E))), schedule: JSON.parse(JSON.stringify(GUIDE_SCHEDULES[r].schedule)), notional: 100 * x, hedge: !!h };
+}
+// Key order does not matter: two strategy objects are the same when their sorted JSON is.
+const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v));
+export const sameStrategy = (a, b) => canon({ legs: a.legs, schedule: a.schedule, notional: a.notional ?? 100, hedge: !!a.hedge }) === canon({ legs: b.legs, schedule: b.schedule, notional: b.notional ?? 100, hedge: !!b.hedge });
+let GUIDE_INDEX = null;
+// The guide state of a strategy object, or null (the builder only).
+export function guideOf(st) {
+  if (!GUIDE_INDEX) {
+    GUIDE_INDEX = new Map();
+    for (const T of TEMPLATES) for (const k of T.choices) for (const r of Object.keys(GUIDE_SCHEDULES)) for (const e of (r === 'fridays' ? [T.defaults.e] : T.expiries)) for (const h of [false, true]) for (const x of GUIDE_SIZES) {
+      const g = { t: T.id, e, k, r, x, h };
+      const key = canon((({ legs, schedule, notional, hedge }) => ({ legs, schedule, notional, hedge }))(guideStrategy(g)));
+      if (!GUIDE_INDEX.has(key)) GUIDE_INDEX.set(key, g);
+    }
+  }
+  return GUIDE_INDEX.get(canon({ legs: st.legs, schedule: st.schedule, notional: st.notional ?? 100, hedge: !!st.hedge })) || null;
+}
+
+// ---------------------------------------------------------------------------
 // Words
 
 const ORD = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', last: 'last' };

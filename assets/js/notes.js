@@ -6,9 +6,11 @@
 import { injectHeader, toc, fmt } from './ui.js';
 import { Plot, C, el, chip, setOn } from './charts.js';
 import { example, EXAMPLE } from './box.js';
-import { loadSurface, withCash, curveAt, fmtDate, isoOf, dayNumber } from './backtest.js';
+import { loadSurface, withCash, curveAt, fmtDate, isoOf, dayNumber, entryPnl } from './backtest.js';
+import { TEMPLATES, GOALS, templateOf, guideStrategy } from './trade-strategies.js';
+import { kde, kdeCdf, ecdf, scott, pObs, pKde, esEmp, esKde } from './kde.js';
 import { UNDERLYINGS } from './trade-underlyings.js';
-import { GEN, GREY, pct, pctS, num, dateTicks, xsOf, snapper, yRange, legend, q1 } from './trade-ui.js';
+import { GEN, GREY, pct, pctS, num, dateTicks, xsOf, snapper, yRange, legend, q1, parseDate, plural } from './trade-ui.js';
 
 const d3 = window.d3;
 const LIVE = UNDERLYINGS.filter((u) => u.live);
@@ -320,6 +322,209 @@ export function boxPage() {
   figPrepaidSpotForward(figs['prepaid-spot-forward'], e, EXAMPLE);
   renderNoteMath(q1('main'));
   onBoxData(q1('[data-mount="on-data"]')).catch((err) => {
+    q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}).</p>`;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The KDE note's section "On GreekLab's data": the note's x_i(H) computed by the engine on
+// the surfaces (one entry a day, fixed contracts, marked H trading days later at mid, in %
+// of notional), smoothed by kde.js, with the readouts of its sections 01 and 04.
+
+// The P&L distribution of a sample, as the guide and the note show it: the density (or the
+// empirical CDF against the smoothed one) with the worst 5% marked, and the readouts.
+// Returns {draw(sample, opts)}; sample: [{x, date}], x in %.
+export function pnlChart(mount, { height = 300 } = {}) {
+  const fig = el('figure', 'chart');
+  mount.appendChild(fig);
+  const plot = new Plot(fig, { height, highlight: false, ariaLabel: 'Distribution of the P&L of each entry' });
+  return {
+    fig,
+    draw(xs, { b, view, unit = '% of notional' }) {
+      const sorted = [...xs].sort((a, c) => a - c);
+      const n = sorted.length;
+      const q05 = sorted[Math.max(0, Math.ceil(0.05 * n) - 1)];
+      const lo = sorted[0] - 3 * b, hi = sorted[n - 1] + 3 * b;
+      const grid = d3.range(0, 401).map((k) => lo + ((hi - lo) * k) / 400);
+      const worst = sorted.filter((v) => v <= q05).length;
+      const rug = sorted.map((v, k) => ({ id: `r${k}`, x: v, y: 0, cls: v <= q05 ? 'down' : '' }));
+      const region = [{ axis: 'x', from: -Infinity, to: q05, color: C.neg, opacity: 0.06 }];
+      const markers = [{ id: 'q05', axis: 'x', value: q05, label: `worst 5% (${worst}) below ${fmt(q05, 2)}%`, anchor: 'end', cls: 'level' }];
+      if (view === 'cumulative') {
+        const F = ecdf(xs);
+        const steps = [[lo, 0]];
+        for (const st of F.steps) steps.push([st.x, steps.at(-1)[1]], [st.x, 100 * st.F]);
+        steps.push([hi, 100]);
+        const C2 = kdeCdf(xs, null, b);
+        plot.render({
+          x: { domain: [lo, hi], label: `P&L (${unit})` }, y: { domain: [0, 100], label: 'cumulative probability (%)' },
+          tip: { head: (v) => `P&L ${fmtSigned2(v)}%`, val: (v) => `${fmt(v, 1)}%` },
+          series: [{ id: 'emp', label: 'empirical CDF', color: C.ink, width: 1.5, points: steps }, { id: 'kde', label: 'smoothed CDF', color: C.accent, width: 1.5, dash: '5 4', points: grid.map((t) => [t, 100 * C2(t)]) }],
+          regions: region, markers, ticks: rug,
+        }, false);
+      } else {
+        const f = kde(xs, null, b);
+        plot.render({
+          x: { domain: [lo, hi], label: `P&L (${unit})` }, y: { label: 'density (per percentage point)' },
+          tip: { head: (v) => `P&L ${fmtSigned2(v)}%`, val: (v) => fmt(v, 3) },
+          series: [{ id: 'kde', label: 'density', color: C.ink, width: 1.75, points: grid.map((t) => [t, f(t)]) }],
+          regions: region, markers, ticks: rug,
+        }, false);
+      }
+      return { q05, worst };
+    },
+  };
+}
+const fmtSigned2 = (v) => (v > 0 ? '+' : '') + fmt(v, 2);
+
+// The readouts of one sample: entries, median, mean, ES 5% empirical and KDE.
+export function pnlStats(xs, b) {
+  const sorted = [...xs].sort((a, c) => a - c);
+  const n = sorted.length;
+  const median = n % 2 ? sorted[(n - 1) >> 1] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  return { n, median, mean: xs.reduce((a, c) => a + c, 0) / n, esEmp: esEmp(xs, null, 0.05), esKde: esKde(xs, null, b, 0.05), q05: sorted[Math.max(0, Math.ceil(0.05 * n) - 1)], losing: xs.filter((v) => v < 0).length / n };
+}
+
+async function onPnlData(mount) {
+  const st = { u: LIVE[0].key, t: 'short-straddle', H: 5, from: '2025-01-02', to: '2025-08-15', bw: 1, view: 'density', L: null };
+  const cache = {};
+  const row = (label) => {
+    const r = el('div', 'krow');
+    r.append(el('span', 'klabel', label));
+    return r;
+  };
+  const chipRow = (label, items, key, title) => {
+    const r = row(label);
+    const bs = items.map(([v, text]) => {
+      const b = chip(text, st[key] === v, () => {
+        st[key] = v;
+        bs.forEach((c, i) => setOn(c, items[i][0] === st[key]));
+        if (key !== 'view' && key !== 'bw') st.L = null;
+        if (key === 'view' || key === 'bw') redraw();
+        else update();
+      });
+      b.title = title(v);
+      return b;
+    });
+    r.append(...bs);
+    return r;
+  };
+  const rU = chipRow('Underlying', LIVE.map((u) => [u.key, u.label]), 'u', (k) => `Options on the ${LIVE.find((u) => u.key === k).name}`);
+  const rS = row('Structure');
+  const sel = el('select');
+  sel.title = 'One of the guide\'s twelve structures, at its default strike and on the monthly expiry';
+  for (const g of GOALS) {
+    const og = el('optgroup');
+    og.label = g.name;
+    for (const T of TEMPLATES.filter((x) => x.goal === g.id)) og.appendChild(Object.assign(el('option', null, T.name), { value: T.id }));
+    sel.appendChild(og);
+  }
+  sel.value = st.t;
+  sel.addEventListener('change', () => { st.t = sel.value; st.L = null; update(); });
+  const selWrap = el('span', 'sel');
+  selWrap.appendChild(sel);
+  const sDef = el('span', 'def');
+  rS.append(selWrap, sDef);
+  const rH = chipRow('Holding period H', [[1, '1'], [5, '5'], [10, '10'], [21, '21']], 'H', (h) => `Mark each entry ${h} trading day${h > 1 ? 's' : ''} after it is opened`);
+  rH.append(el('span', 'muted', 'trading days'));
+  const rP = row('Entries from');
+  const dateIn = (key) => {
+    const i = el('input', 'num date');
+    Object.assign(i, { type: 'text', autocomplete: 'off', spellcheck: false, value: fmtDate(st[key]) });
+    i.title = key === 'from' ? 'First entry date (type a date like 2 Jan 2025)' : 'Last entry date';
+    i.addEventListener('change', () => {
+      const v = parseDate(i.value);
+      if (v) st[key] = v;
+      i.value = fmtDate(st[key]);
+      st.L = null;
+      update();
+    });
+    return i;
+  };
+  rP.append(dateIn('from'), el('span', 'muted', 'to'), dateIn('to'), el('span', 'muted', 'one entry every trading day'));
+  const rB = chipRow('Bandwidth', [[0.5, '0.5 × Scott'], [1, '1 × Scott'], [2, '2 × Scott']], 'bw', (v) => `${v} times Scott's rule, b = sd × n^(−1/5)`);
+  const bText = el('span', 'muted small');
+  rB.append(bText);
+  const rV = chipRow('View', [['density', 'density'], ['cumulative', 'cumulative']], 'view', (v) => (v === 'density' ? 'The kernel density estimate' : 'The empirical CDF against the smoothed CDF'));
+  const err = el('p', 'err');
+  const chart = pnlChart(el('div'));
+  const readouts = el('div', 'readouts');
+  const loss = el('div', 'loss');
+  const Lin = el('input', 'num');
+  Object.assign(Lin, { type: 'text', autocomplete: 'off', spellcheck: false, inputmode: 'decimal' });
+  Lin.style.width = '6ch';
+  Lin.title = 'A loss threshold L in % of notional (positive)';
+  const lossOut = el('span');
+  Lin.addEventListener('change', () => {
+    const v = parseFloat(Lin.value.replace(',', '.').replace('−', '-'));
+    if (Number.isFinite(v) && v > 0) st.L = v;
+    redraw();
+  });
+  loss.append(el('span', null, 'Probability of losing at least'), Lin, el('span', 'muted', '% of notional:'), lossOut);
+  const h4 = el('h3', null, 'Outcomes by entry date');
+  const fig4 = el('figure', 'chart');
+  const p4 = new Plot(fig4, { height: 260, highlight: false, ariaLabel: 'P&L of each entry by entry date' });
+  const line = el('p', 'note-line');
+  mount.replaceChildren(rU, rS, rH, rP, rB, rV, err, chart.fig, readouts, loss, h4, fig4, line);
+
+  let cur = null;
+  async function update() {
+    const u = LIVE.find((x) => x.key === st.u);
+    if (!cache[st.u]) {
+      err.textContent = '';
+      readouts.innerHTML = `<p class="busy">Loading the ${u.label} surface…</p>`;
+      cache[st.u] = loadSurface(GEN, st.u);
+    }
+    const s = await cache[st.u];
+    const T = templateOf(st.t);
+    const strategy = { ...guideStrategy({ ...T.defaults, e: 'monthly', r: 'expiry', h: false }), start: st.from, end: st.to };
+    sDef.textContent = `${T.text.replace(/ each month\.$/, '.').replace(/\.$/, '')}; monthly expiry, the third Friday at least 20 days away.`;
+    const res = entryPnl(s, strategy, st.H, { step: u.strikeStep });
+    const xs = res.entries.map((e) => e.x);
+    if (xs.length < 5) {
+      err.textContent = xs.length ? `Only ${plural(xs.length, 'entry', 'entries')} in this period: choose a longer one.` : `No entry could be made from ${fmtDate(st.from)} to ${fmtDate(st.to)} with a mark ${st.H} trading days later inside the data (${fmtDate(s.dates[0])} to ${fmtDate(s.dates[s.n - 1])}).`;
+      cur = null;
+      return;
+    }
+    err.textContent = res.refused.length ? `${plural(res.refused.length, 'entry', 'entries')} could not be made (${res.refused[0].error.replace(/\.$/, '')}).` : '';
+    cur = { s, res, xs, b0: scott(xs) };
+    redraw();
+  }
+  function redraw() {
+    if (!cur) return;
+    const { res, xs, b0 } = cur;
+    const b = b0 * st.bw;
+    bText.textContent = `b = ${fmt(b, 3)}% of notional`;
+    const { q05 } = chart.draw(xs, { b, view: st.view });
+    const S = pnlStats(xs, b);
+    if (st.L == null) st.L = Math.max(0.1, Math.round(-10 * q05) / 10);
+    Lin.value = fmt(st.L, 1);
+    const card = (v, l) => `<div class="r"><span class="v">${v}</span><span class="l">${l}</span></div>`;
+    readouts.innerHTML = card(S.n.toLocaleString('en-US'), 'entries, one a trading day') + card(`${fmtSigned2(S.median)}%`, 'median P&amp;L, % of notional') + card(`${fmtSigned2(S.mean)}%`, 'mean P&amp;L, % of notional') +
+      card(`${fmt(S.esEmp, 2)}%`, 'ES 5%, empirical: the average loss of the worst 5%') + card(`${fmt(S.esKde, 2)}%`, 'ES 5%, KDE: the same under the smoothed law') + card(`${fmt(100 * S.losing, 0)}%`, 'share of entries that lost');
+    lossOut.innerHTML = `observed <em>p</em><sub>obs</sub> = ${fmt(100 * pObs(xs, null, st.L), 2)}%, smoothed <em>p</em><sub>KDE</sub> = ${fmt(100 * pKde(xs, null, b, st.L), 2)}%`;
+    // Outcomes by entry date, the worst 5% in red.
+    const days = res.entries.map((e) => dayNumber(e.date));
+    const dom = [days[0], days.at(-1) === days[0] ? days[0] + 1 : days.at(-1)];
+    const t = dateTicks(dom);
+    const ys = xs;
+    p4.render({
+      x: { domain: dom, label: 'entry date', ticks: t.ticks, format: t.format, snap: snapper(days) },
+      y: { domain: d3.extent(ys), label: `P&L after ${st.H} trading day${st.H > 1 ? 's' : ''} (% of notional)` },
+      tip: { head: (v) => `entered ${fmtDate(isoOf(v))}`, val: (v) => `${fmtSigned2(v)}%` },
+      series: [{ id: 'x', label: 'P&L', color: 'transparent', points: days.map((d, k) => [d, ys[k]]), tipOnly: true }],
+      dots: res.entries.map((e, k) => ({ id: e.date, x: days[k], y: ys[k], color: ys[k] <= q05 ? C.neg : '#9A9A95' })),
+    }, false);
+    line.innerHTML = 'Entries fewer than H days apart share market days, so they are not independent draws (section <a href="#dependence-between-entries">Dependence between entries</a>).';
+  }
+  await update();
+}
+
+export function pnlPage() {
+  injectHeader();
+  noteToc();
+  renderNoteMath(q1('main'));
+  onPnlData(q1('[data-mount="on-data"]')).catch((err) => {
     q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}).</p>`;
   });
 }

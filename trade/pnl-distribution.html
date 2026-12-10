@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kernel density estimation of option PnL · GreekLab</title>
+<meta name="description" content="The law of an option trade's P&amp;L: payoff diagrams, wealth paths and densities, the Gaussian KDE, tail probability and expected shortfall, scenario weights, dependence and point masses.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/greeklab.css">
+<link rel="stylesheet" href="../assets/css/notes.css">
+<script defer src="../vendor/katex/katex.min.js"></script>
+<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../vendor/d3/d3.min.js"></script>
+</head>
+<body>
+<!-- Isabella Lai's note, converted from option-pnl.tex (text, equations, tables and captions
+     as she wrote them; her figures are her images). The section "On GreekLab's data" is
+     GreekLab's: assets/js/notes.js, the estimator assets/js/kde.js, the outcomes from the
+     engine assets/js/backtest.js. -->
+<div class="container doc">
+  <nav class="toc" aria-label="On this page"></nav>
+  <main class="doc-main note">
+    <header class="strat-head" id="kernel-density-estimation-of-option-pnl">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">Trade</a> / <a href="pnl-distribution.html" aria-current="page">P&amp;L distribution</a></nav>
+      <h1>Kernel density estimation of option PnL</h1>
+    </header>
+<p class="lead">Fix an option strategy and a holding period \(H\). Each historical entry, or each simulated scenario, yields one dollar gain or loss, and the object of interest is the law of that number. A payoff diagram draws the map from market state to PnL. A wealth path draws one ordered realization under one sizing rule. Neither is a probability statement. A kernel density estimate (KDE) is: it places a measure on outcomes, so tail probabilities and expected shortfall can be read from it, bounded, and recomputed under any reweighting of the scenarios that produced it.</p>
+
+<section id="observations">
+<h2><span class="n">01</span>Observations</h2>
+<p>Fix the contract quantities and retain the selected contracts until exit. Let \(V_t\) be the signed value of live positions and \(C_{i,H}\) the net cash received during the holding period, including settlements removed from \(V\). Entry \(i\) at time \(t_i\) yields</p>
+<div class="eq">\[
+x_i(H)=V_{t_i+H}-V_{t_i}+C_{i,H},
+\]</div>
+<p>where \(t_i+H\) means \(H\) trading days after entry. Sum the legs within each entry before estimating anything: the law of \(\sum_k X^{(k)}\) depends on the joint law of the legs, and only the per-entry sum retains it.</p>
+<p>The examples use daily option midpoints, a $100 multiplier, and zero funding and fees. On January 2, 2025, the February 21 SPX call and put at strike 5,875 had midpoints of 134.80 and 112.25 points. Selling one of each forms a short straddle and credits \(100(134.80+112.25)=\$24{,}705\). Its marked gain after five trading days was $1,340: one observation at \(H=5\). The three horizons use the same 155 entry dates, January 2–August 15, 2025; the final exit is August 29.</p>
+<div class="table-wrap">
+<table class="r2 r3 r4">
+<colgroup><col style="width: 20%"><col style="width: 26.67%"><col style="width: 26.67%"><col style="width: 26.66%"></colgroup>
+<thead><tr><th>Holding period, trading days</th><th>Median, USD</th><th>Mean, USD</th><th>Worst 5% mean, USD</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>180</td><td>−183</td><td>−6,042</td></tr>
+<tr><td>5</td><td>630</td><td>−491</td><td>−17,354</td></tr>
+<tr><td>10</td><td>1,995</td><td>−429</td><td>−26,910</td></tr>
+</tbody>
+</table>
+</div>
+<p>Large losses pull the mean below zero despite a positive median at every horizon. The marking convention is part of the definition of \(x_i\): crossing vanilla bid and ask prices instead of using midpoints reduces the five-day median from $630 to $440 and the worst 5% mean from −$17,354 to −$17,920.</p>
+</section>
+
+<section id="three-displays-of-one-trade">
+<h2><span class="n">02</span>Three displays of one trade</h2>
+<figure>
+<img src="../assets/img/notes/short-straddle.png" alt="Short straddle: expiry payoff map, one funded-account wealth path over five-trading days rolls, 1-, 5- and 10-trading days KDEs, and five-trading days outcomes by entry date." width="1944" height="1197" loading="lazy">
+<figcaption>Short straddle: expiry payoff map, one funded-account wealth path over five-trading days rolls, 1-, 5- and 10-trading days KDEs, and five-trading days outcomes by entry date.</figcaption>
+</figure>
+<div class="table-wrap">
+<table>
+<colgroup><col style="width: 33.33%"><col style="width: 33.33%"><col style="width: 33.34%"></colgroup>
+<thead><tr><th>Display</th><th>Encodes</th><th>Does not encode</th></tr></thead>
+<tbody>
+<tr><td>Payoff diagram</td><td>the map \(s\mapsto g(s)\) from settlement to PnL</td><td>probability; volatility and time before expiry; exits before expiry</td></tr>
+<tr><td>Wealth path</td><td>terminal wealth, a symmetric function of the outcomes, plus one arbitrary order</td><td>probability; entries outside its roll schedule</td></tr>
+<tr><td>Density or ECDF</td><td>the law of PnL under scenario weights \(w\)</td><td>order of outcomes; attribution of PnL to state variables</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>The payoff diagram is a map, not a measure.</em> Held to expiry, a path-independent position pays \(X=g(S_T)\) net of its entry premium. Its law is the pushforward of the state law,</p>
+<div class="eq">\[
+\mathbb P(X\in A)=\mathbb P\big(S_T\in g^{-1}(A)\big).
+\]</div>
+<p>The diagram exhibits \(g\), hence the loss region \(g^{-1}\big((-\infty,-L]\big)\), and nothing about that region's probability. For the straddle, \(g(s)=100\,(247.05-|s-5875|)\), so a loss of at least \(L\) dollars at expiry is the event \(|S_T-5875|\ge 247.05+L/100\); at \(L=\$10{,}000\) it is \(S_T\le5{,}527.95\) or \(S_T\ge6{,}222.05\). Where \(g\) is strictly monotone on pieces \(g_k\) and \(S_T\) has density \(f_S\), change of variables gives</p>
+<div class="eq">\[
+f_X(x)=\sum_k\frac{f_S\big(g_k^{-1}(x)\big)}{\big|g'\big(g_k^{-1}(x)\big)\big|},
+\]</div>
+<p>and every interval \(I\) on which \(g\) is constant becomes an atom of mass \(\mathbb P(S_T\in I)\), the point masses treated in the last section. Before expiry the diagram is not even the right map. A position closed at \(t+H&lt;T\) is worth \(V(S_{t+H},\Sigma_{t+H},T-t-H)\), a function of the implied-volatility surface \(\Sigma\) and of remaining time; the expiry diagram is its section at zero remaining time, with the volatility coordinate removed. The diagram therefore lacks probability, every state variable except the terminal index level, and every exit before expiry. Combined with a law for \((S,\Sigma)\) it yields the PnL law, and that combination is what a scenario simulation computes.</p>
+<p><em>The wealth path is one ordering of the same outcomes.</em> Place trades \(x_{\pi(1)},\dots,x_{\pi(m)}\) in sequence. At a fixed package count wealth is additive, \(W_m=W_0+\sum_jx_j\). Sizing one package per \(W_0\) of current equity gives \(W_k=W_{k-1}(1+r_k)\) with \(r_k=x_k/W_0\), so \(W_m=W_0\prod_j(1+r_j)\). Both terminal values are symmetric in the outcomes, invariant under \(\pi\), and therefore functions of the empirical distribution alone. The two rules differ only at second order:</p>
+<div class="eq">\[
+\Big|\prod_j(1+r_j)-1-\sum_jr_j\Big|\le\sum_{|S|\ge2}\prod_{j\in S}|r_j|=\prod_j(1+|r_j|)-1-R\le e^{R}-1-R,\qquad R=\sum_j|r_j|,
+\]</div>
+<p>consistent with the panel's one-package and equity-scaled curves nearly coinciding. What the path adds is order. At a fixed package count its maximum drawdown \(D_\pi=\max_{0\le s\le t\le m}(W_s-W_t)\) is minus the sum of some contiguous block of trades, so with \(x^-=\max(-x,0)\),</p>
+<div class="eq">\[
+\max_jx_j^-\;\le\;D_\pi\;\le\;\sum_jx_j^-.
+\]</div>
+<p>The lower bound takes the block containing only the worst loss. The upper bound holds because a block's loss cannot exceed the sum of its own losses, and it is attained by placing all losses consecutively. The same outcomes thus produce any drawdown in this range. Two further choices are arbitrary as well: with daily entries and \(H\)-day holds there are \(H\) disjoint roll schedules, each discarding a fraction \((H-1)/H\) of the entries, and the sizing rule itself.</p>
+<p>Compounding is what makes a wealth curve informative for a cash-equity holding. Proportional reinvestment makes \(\log W\) a sum, and its growth rate \(\mathbb E\log(1+r)\) becomes the object of choice. Option trades are opened at a chosen contract count against a premium or margin budget and closed at a horizon, without proportional reinvestment into the same position. For them the decision-relevant object is the per-trade law, which a wealth path shows only after one ordering, one schedule and one sizing rule have been imposed.</p>
+<p><em>The density is the law.</em> It carries tail probabilities and shortfall, bounds on both, and their recomputation under new scenario probabilities. The rest of this note develops those three uses.</p>
+</section>
+
+<section id="the-kernel-density-estimate">
+<h2><span class="n">03</span>The kernel density estimate</h2>
+<p>Let scenario \(i\) carry PnL \(x_i\) and probability \(w_i\ge0\) with \(\sum_iw_i=1\); historical entries default to \(w_i=1/n\). The Gaussian KDE with bandwidth \(b&gt;0\) is</p>
+<div class="eq">\[
+\widehat f(x)=\sum_{i=1}^n\frac{w_i}{b}\,\phi\!\left(\frac{x-x_i}{b}\right),
+\]</div>
+<p>where \(\phi\) and \(\Phi\) are the standard normal density and CDF.</p>
+<p><em>Mixture representation.</em> Let \(I\) select index \(i\) with probability \(w_i\), and let \(Z\sim N(0,1)\) be independent of \(I\). Then \(\widetilde X=x_I+bZ\) has density \(\widehat f\), because \(\widetilde X\mid I=i\sim N(x_i,b^2)\). The KDE is the weighted empirical law plus independent Gaussian noise of scale \(b\), and every result below follows from that. It integrates to one, has mean \(\bar x_w=\sum_iw_ix_i\), and has variance</p>
+<div class="eq">\[
+\operatorname{Var}\widetilde X=\sum_iw_i(x_i-\bar x_w)^2+b^2.
+\]</div>
+<p>With equal weights and Scott's bandwidth \(b=s\,n^{-1/5}\), where \(s\) is the sample standard deviation, the variance is \(s^2\big[(n-1)/n+n^{-2/5}\big]\). At \(n=155\) smoothing adds \(0.133\,s^2\), and the KDE's standard deviation is \(1.061\,s\).</p>
+<p><em>Bandwidth.</em> SciPy's Scott rule sets \(b=\hat\sigma_w\,n_{\rm eff}^{-1/5}\), with \(\hat\sigma_w\) the weighted sample standard deviation and \(n_{\rm eff}=1/\sum_iw_i^2\), which equals \(n\) for equal weights. It is a normal-reference rule. For i.i.d. data the asymptotic mean integrated squared error of a Gaussian-kernel KDE is</p>
+<div class="eq">\[
+\mathrm{AMISE}(b)=\frac{1}{2\sqrt\pi\,nb}+\frac{b^4}{4}R(f''),\qquad R(f'')=\int f''(x)^2\,dx.
+\]</div>
+<p>Setting the derivative to zero gives \(b^{*5}=\big(2\sqrt\pi\,R(f'')\,n\big)^{-1}\). For \(f=N(\mu,\sigma^2)\), \(R(f'')=3/(8\sqrt\pi\,\sigma^5)\) and \(b^*=(4/3)^{1/5}\sigma n^{-1/5}\approx1.06\,\sigma n^{-1/5}\); Scott's factor uses 1 where this has 1.06. Two limits follow from the criterion itself. It integrates squared error over the whole line, so the body of the distribution dominates it, not the tail. And it is optimal only for a Gaussian \(f\), which short-straddle PnL (peaked, left-skewed, with isolated large losses) is not. Scott's rule is computed separately for each horizon.</p>
+<p>Bandwidth is measured in dollars. The figures plot \(1000\,\widehat f\), density per $1,000, so areas use widths in thousands of dollars. If all observations coincide, \(s=0\), the empirical law is a point mass, and the rule is undefined.</p>
+</section>
+
+<section id="tail-probability-and-shortfall">
+<h2><span class="n">04</span>Tail probability and shortfall</h2>
+<p><em>Loss probability.</em> For a loss threshold \(L&gt;0\), the observed and smoothed probabilities are</p>
+<div class="eq">\[
+p_{\rm obs}(L)=\sum_iw_i\,\mathbf 1\{x_i\le-L\},\qquad
+p_{\rm KDE}(L)=\mathbb P(\widetilde X\le-L)=\sum_iw_i\,\Phi\!\left(\frac{-L-x_i}{b}\right).
+\]</div>
+<p>Over five trading days, four straddles lost at least $10,000, so \(p_{\rm obs}=4/155=2.58\%\). With Scott's bandwidth of $1,962, \(p_{\rm KDE}=2.91\%\). Halving the bandwidth gives 2.56%; doubling it gives 4.58%. Three properties explain these numbers.</p>
+<p><em>Bias.</em> If the \(x_i\) are i.i.d. with a CDF \(F\) whose fourth derivative is bounded, then</p>
+<div class="eq">\[
+\mathbb E\,p_{\rm KDE}(L)=\mathbb E\,F(-L-bZ)=F(-L)+\frac{b^2}{2}\,f'(-L)+O(b^4),
+\]</div>
+<p>with the odd-order terms vanishing because \(Z\) is symmetric. Left of the mode \(f'&gt;0\), so smoothing overstates the probability of large losses, at second order in \(b\).</p>
+<p><em>Bandwidth sensitivity.</em> With \(z_i=(x_i+L)/b\),</p>
+<div class="eq">\[
+\frac{\partial p_{\rm KDE}}{\partial b}=\frac1b\sum_iw_i\,z_i\,\phi(z_i).
+\]</div>
+<p>As \(b\) grows, each outcome above the threshold (\(z_i&gt;0\)) pushes probability across it and each outcome below pulls probability back, with weight \(z\phi(z)\) peaking at \(|z|=1\). A far-left threshold has nearly all \(z_i&gt;0\), so \(p_{\rm KDE}\) increases with \(b\), as in the example.</p>
+<p><em>Extrapolation.</em> Let \(x_{(1)}\) be the worst outcome and \(w_{(1)}\) its weight. Since \(\Phi\) is increasing and \(x_i\ge x_{(1)}\) for every \(i\),</p>
+<div class="eq">\[
+w_{(1)}\,\Phi\!\left(\frac{-L-x_{(1)}}{b}\right)\;\le\;p_{\rm KDE}(L)\;\le\;\Phi\!\left(\frac{-L-x_{(1)}}{b}\right).
+\]</div>
+<p>Beyond the worst observed loss, the KDE tail decays like a single Gaussian of scale \(b\) centred on that one outcome. The tail's shape past the sample comes from the kernel, not the data. Changing it requires scenarios, which the next section supplies.</p>
+<figure>
+<img src="../assets/img/notes/bandwidth-and-left-tail.png" alt="Bandwidth sensitivity of the five-trading days short-straddle KDE, and its left-tail probability against the empirical CDF." width="1944" height="603" loading="lazy">
+<figcaption>Bandwidth sensitivity of the five-trading days short-straddle KDE, and its left-tail probability against the empirical CDF.</figcaption>
+</figure>
+<p><em>Expected shortfall.</em> Let \(m_\alpha(X)=\alpha^{-1}\int_0^\alpha F_X^{-1}(u)\,du\) be the mean of the worst fraction \(\alpha\) of signed PnL; the loss expected shortfall is \(\mathrm{ES}_\alpha=-m_\alpha\). For 155 equal-weight outcomes at \(\alpha=5\%\), \(n\alpha=7.75\): sum the seven worst and 75% of the eighth, then divide by 7.75. Rockafellar and Uryasev's representation</p>
+<div class="eq">\[
+m_\alpha(X)=\max_{q\in\mathbb R}\Big\{\,q-\alpha^{-1}\,\mathbb E\,(q-X)^+\Big\}
+\]</div>
+<p>has a concave objective whose maximizer is the \(\alpha\)-quantile. Under the KDE,</p>
+<div class="eq">\[
+\mathbb E\,(q-\widetilde X)^+=\sum_iw_i\,B(q;x_i,b),\qquad
+B(q;x,b)=(q-x)\,\Phi\!\left(\frac{q-x}{b}\right)+b\,\phi\!\left(\frac{q-x}{b}\right),
+\]</div>
+<p>and \(B\) is the Bachelier price of a put struck at \(q\) on forward \(x\) with total volatility \(b\). KDE shortfall is a one-dimensional concave maximization over a portfolio of Bachelier puts. Its first-order condition, \(\sum_iw_i\Phi\big((q-x_i)/b\big)=\alpha\), places \(q\) at the KDE's \(\alpha\)-quantile.</p>
+<p><em>Smoothing raises shortfall, by at most a Gaussian's.</em> For the same weights,</p>
+<div class="eq">\[
+\mathrm{ES}^{\rm emp}_\alpha\;\le\;\mathrm{ES}^{\rm KDE}_\alpha\;\le\;\mathrm{ES}^{\rm emp}_\alpha+\frac{b\,\phi\big(\Phi^{-1}(\alpha)\big)}{\alpha}.
+\]</div>
+<p>For the lower bound, \(z\mapsto(q-x-bz)^+\) is convex, so Jensen's inequality over \(Z\) gives \(\mathbb E(q-\widetilde X)^+\ge\mathbb E(q-x_I)^+\) for every \(q\). The objective is pointwise smaller under \(\widetilde X\), hence so is its maximum, and \(m_\alpha(\widetilde X)\le m_\alpha(x_I)\). For the upper bound, \((a+c)^+\le a^++c^+\) gives \(\mathbb E(q_1+q_2-x_I-bZ)^+\le\mathbb E(q_1-x_I)^++\mathbb E(q_2-bZ)^+\), so \(m_\alpha(x_I+bZ)\ge m_\alpha(x_I)+m_\alpha(bZ)\), and \(m_\alpha(bZ)=-b\,\phi\big(\Phi^{-1}(\alpha)\big)/\alpha\). At \(\alpha=5\%\) the gap is \(2.063\,b\). With the five-day bandwidth of $1,962, KDE shortfall lies between $17,354 and about $21,400.</p>
+</section>
+
+<section id="changing-scenario-probabilities">
+<h2><span class="n">05</span>Changing scenario probabilities</h2>
+<p>The KDE takes two inputs, the outcomes \(x_i\) and the weights \(w_i\). Keeping the first and changing the second asks every question above under a different probability without repricing a single position.</p>
+<p><em>Scenarios.</em> Let \(s\) range over a scenario space (index level, implied-volatility surface, path to exit), and let \(\Pi\) map a scenario to the strategy's PnL by full revaluation. A historical sample takes the \(s_i\) to be dated market states, with \(w_i=1/n\). A Monte Carlo or other generator draws \(s_1,\dots,s_N\) from a proposal law \(Q\) on the continuum of scenarios. To target a law \(P\) that is absolutely continuous with respect to \(Q\), use the self-normalized weights</p>
+<div class="eq">\[
+w_j=\frac{(dP/dQ)(s_j)}{\sum_k(dP/dQ)(s_k)}.
+\]</div>
+<p>By the strong law applied to numerator and denominator, \(\sum_jw_j\mathbf 1\{\Pi(s_j)\in A\}\to P(\Pi\in A)\) for every set \(A\). The payoff diagram is \(\Pi\) restricted to one coordinate; the density is the pair \((\Pi,w)\). Time-decayed and state-conditioned weights are other choices of \(w\) on the same outcomes.</p>
+<p><em>What the weights do to each quantity.</em> The probabilities \(p_{\rm obs}\) and \(p_{\rm KDE}\) are linear in \(w\). By the representation above, \(m_\alpha\) is a maximum of functions affine in \(w\), hence convex in \(w\), so shortfall is concave in \(w\). For a blend \(w=\lambda w^a+(1-\lambda)w^b\) of two scenario weightings,</p>
+<div class="eq">\[
+\mathrm{ES}_\alpha(w)\;\ge\;\lambda\,\mathrm{ES}_\alpha(w^a)+(1-\lambda)\,\mathrm{ES}_\alpha(w^b):
+\]</div>
+<p>blending a stress weighting into a calm one never yields less shortfall than the blend of their shortfalls.</p>
+<p><em>Minimum-relative-entropy weights.</em> Take a prior \(w^0\) (equal weights for history) and views \(\sum_jw_j\,g(s_j)=c\), such as a probability for an index move or a level for realized volatility. The weights closest to the prior in relative entropy \(\mathrm{KL}(w\|w^0)=\sum_jw_j\log(w_j/w^0_j)\) are the exponential tilt</p>
+<div class="eq">\[
+w^*_j=\frac{w^0_j\,e^{\lambda^\top g(s_j)}}{Z(\lambda)},\qquad Z(\lambda)=\sum_kw^0_k\,e^{\lambda^\top g(s_k)},
+\]</div>
+<p>with \(\lambda\) chosen so that \(w^*\) meets the views; it maximizes the concave dual \(\lambda^\top c-\log Z(\lambda)\). Proof: for any feasible \(w\),</p>
+<div class="eq">\[
+\mathrm{KL}(w\|w^0)=\sum_jw_j\log\frac{w_j}{w^*_j}+\sum_jw_j\big(\lambda^\top g(s_j)-\log Z\big)=\mathrm{KL}(w\|w^*)+\mathrm{KL}(w^*\|w^0),
+\]</div>
+<p>because the second sum equals \(\lambda^\top c-\log Z\) for every feasible \(w\), \(w^*\) included. Relative entropy is nonnegative, so \(w^*\) is the unique minimizer. This is Meucci's entropy pooling applied to a PnL sample.</p>
+<p><em>How far a tail probability can move.</em> Let \(A=\{\Pi\le-L\}\) and \(p_0=w^0(A)\). Over all weights with \(\mathrm{KL}(w\|w^0)\le\eta&lt;\log(1/p_0)\),</p>
+<div class="eq">\[
+\max_w\,w(A)=q^*,\qquad d(q^*\|p_0)=\eta,\quad q^*\ge p_0,\qquad d(q\|p)=q\log\frac qp+(1-q)\log\frac{1-q}{1-p}.
+\]</div>
+<p>For \(\eta\ge\log(1/p_0)\) the maximum is 1. Proof: the chain rule splits \(\mathrm{KL}(w\|w^0)\) into \(d\big(w(A)\|p_0\big)\) plus nonnegative within-cell terms, so \(d\big(w(A)\|p_0\big)\le\eta\), and \(d(\cdot\|p_0)\) is increasing on \([p_0,1]\). The two-level tilt, which scales every scenario in \(A\) by \(q/p_0\) and every other scenario by \((1-q)/(1-p_0)\), has zero within-cell terms and attains the bound. It is the entropy-pooling solution for the single view \(w(A)=q\). Pinsker's inequality gives the cruder \(q^*\le p_0+\sqrt{\eta/2}\). For the five-day straddle, \(p_0=4/155\), and an entropy budget of 0.1 nats lets the probability of a $10,000 loss rise to at most 12.3%.</p>
+<p><em>What a reweighting costs.</em> The effective sample size \(n_{\rm eff}=1/\sum_jw_j^2\) sets the bandwidth SciPy assigns. It also sets the variance \(p(1-p)/n_{\rm eff}\) of a weighted frequency of independent indicators with common probability \(p\) and fixed weights. Against an equal-weight prior on \(N\) scenarios,</p>
+<div class="eq">\[
+n_{\rm eff}\;\le\;N\,e^{-\mathrm{KL}(w\|u)},
+\]</div>
+<p>because, by Jensen's inequality, \(\log n_{\rm eff}=-\log\sum_jw_j\,w_j\le-\sum_jw_j\log w_j=\log N-\mathrm{KL}(w\|u)\). A reweighting \(\eta\) nats from the sample's own frequencies leaves at most \(Ne^{-\eta}\) effective scenarios. The 12.3% tilt above leaves \(n_{\rm eff}=1/\big(q^{*2}/4+(1-q^*)^2/151\big)\approx113\) of 155, inside the bound of 140.</p>
+</section>
+
+<section id="dependence-between-entries">
+<h2><span class="n">06</span>Dependence between entries</h2>
+<p>Equal weights count 155 entries as 155 outcomes. With daily entries and \(H\)-day holds, entries fewer than \(H\) days apart share market days. Suppose outcomes \(H\) or more entries apart are independent and every entry has the same loss probability \(p\). Then \(|\mathrm{Cov}(\mathbf 1_i,\mathbf 1_j)|\le p(1-p)\), and each entry has at most \(2H-1\) partners within distance \(H-1\), itself included, so</p>
+<div class="eq">\[
+\operatorname{Var}p_{\rm obs}\;\le\;\frac{(2H-1)\,p(1-p)}{n}.
+\]</div>
+<p>At \(H=5\), \(n=155\) and \(p\) near \(4/155\), the standard error is at most 3.8 percentage points, against 1.3 under independence. Scott's rule assumes independent draws as well. The four tail trades opened March 27, March 28, March 31 and April 1 and overlapped the same April market move: one event, counted four times. The density hides this; the dated outcomes in the first figure's lower-right panel show it.</p>
+</section>
+
+<section id="point-masses-at-settlement">
+<h2><span class="n">07</span>Point masses at settlement</h2>
+<p>Normalize a bull call spread's gross payoff by its strike width:</p>
+<div class="eq">\[
+U=\min\!\left(1,\max\!\left(0,\frac{\mathrm{SET}-K}{W}\right)\right),\qquad \mathrm{PnL}=M(WU-d).
+\]</div>
+<p>Here \(K\) is the lower strike, \(W&gt;0\) the width, \(d\) the entry debit in points, \(M\) the multiplier and SET the official index settlement. For a fixed entry, \(U\) is the pushforward of SET through a map with two flat pieces, so its law is</p>
+<div class="eq">\[
+\mathbb P(\mathrm{SET}\le K)\,\delta_0+\mathbb P(\mathrm{SET}\ge K+W)\,\delta_1+W f_{\rm SET}(K+Wu)\,du\ \text{ on }(0,1).
+\]</div>
+<p>Among 135 entries through July 18, 38 had \(U=0\), 96 had \(U=1\), and one was interior. A Gaussian kernel centred at an endpoint of \([0,1]\) places exactly half its mass outside, since \(\Phi(0)=1/2\). For every bandwidth, therefore, the KDE assigns at least</p>
+<div class="eq">\[
+\frac{38+96}{2\cdot135}=49.6\%
+\]</div>
+<p>of its probability to payoffs below zero or above the full width, which the contract cannot pay. The empirical CDF shows the atoms as jumps and needs no bandwidth. These are common endpoints in normalized payoff; the dollar endpoints depend on each entry's width and premium.</p>
+<p>The 135 entries share seven settlement dates, and within a date every entry's \(U\) is a function of the same SET. The 38 zero payoffs come from the March 21 and April 17 expiries. The sample holds seven draws of the settlement, not 135, and any confidence statement should be sized to that.</p>
+<figure>
+<img src="../assets/img/notes/expiry-atoms.png" alt="Normalized call-spread settlement payoffs: empirical against Gaussian-smoothed CDF, and payoffs grouped by shared expiry." width="1944" height="603" loading="lazy">
+<figcaption>Normalized call-spread settlement payoffs: empirical against Gaussian-smoothed CDF, and payoffs grouped by shared expiry.</figcaption>
+</figure>
+</section>
+
+<section id="on-greeklab-data" class="on-data">
+<h2><span class="n">08</span>On GreekLab's data</h2>
+<p class="muted">This section is GreekLab's, not part of the note: it applies the note's estimator to option P&amp;L computed on the surfaces behind the Trade section.</p>
+<div class="kde-panel" data-mount="on-data"><p class="muted small" data-loading>Loading the SPX surface…</p></div>
+</section>
+
+<section id="additional-resource">
+<h2><span class="n">09</span>Additional resource</h2>
+<ul>
+<li><a href="https://www.cboe.com/tradable-products/sp-500/spx-options/spx-specifications" target="_blank" rel="noopener">Cboe SPX contract specifications</a></li>
+<li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html" target="_blank" rel="noopener">SciPy <code>gaussian_kde</code>: weights, effective sample size and Scott's factor</a></li>
+<li><a href="https://doi.org/10.1201/b14876" target="_blank" rel="noopener">Wand &amp; Jones (1995), <em>Kernel Smoothing</em>, Chapman &amp; Hall</a></li>
+<li><a href="https://doi.org/10.1111/1468-0300.00091" target="_blank" rel="noopener">Acerbi &amp; Tasche (2002), Expected shortfall: a natural coherent alternative to value at risk, <em>Economic Notes</em> 31(2)</a> · <a href="https://arxiv.org/abs/cond-mat/0105191" target="_blank" rel="noopener">arXiv copy</a></li>
+<li><a href="https://sites.math.washington.edu/~rtr/papers/rtr179-CVaR1.pdf" target="_blank" rel="noopener">Rockafellar &amp; Uryasev (2000), Optimization of conditional value-at-risk, <em>Journal of Risk</em></a></li>
+<li><a href="https://arxiv.org/abs/1012.2848" target="_blank" rel="noopener">Meucci (2008), Fully flexible views: theory and practice, <em>Risk</em> 21(10)</a></li>
+<li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html" target="_blank" rel="noopener">SciPy <code>ecdf</code></a></li>
+</ul>
+</section>
+  </main>
+</div>
+<script type="module">
+  import { pnlPage } from '../assets/js/notes.js';
+  pnlPage();
+</script>
+</body>
+</html>

@@ -876,6 +876,75 @@ export function backtest(s, strategy, opts = {}) {
   return { main, plain, hedged, sheet: factsheet(s, main), sheets: { plain: factsheet(s, plain), hedged: factsheet(s, hedged) }, ms: t1 - t0 };
 }
 
+// Isabella Lai's x_i(H) (trade/pnl-distribution.html): for every trading day i of the
+// period, the strategy's legs opened at that day's strikes with fixed quantities (one unit
+// of index notional; 'pays' sized at entry), marked at mid H trading days later, or settled
+// at its expiry if that comes first (the settlement kept as cash until then); no costs, no
+// funding, no dividends. Entries whose mark day is beyond the data are left out. Returns
+// {entries: [{i, date, exit, x, settled}], refused: [{date, error}]}, x in % of the entry
+// day's spot.
+export function entryPnl(s, strategy, H, { step = 5 } = {}) {
+  const [i0, i1] = periodOf(s, strategy);
+  const isT = calendar(s);
+  const entries = [], refused = [];
+  for (let i = i0; i <= i1 && i + H < s.n; i++) {
+    const e = s.day[i];
+    const legs = [];
+    let bad = null, pays = 1;
+    for (const L of strategy.legs) {
+      if (L.type === 'index') {
+        legs.push({ L, index: true });
+        continue;
+      }
+      const expiry = L.expiry.days != null ? e + L.expiry.days : listedExpiry(isT, e, L.expiry.listed === 'weekly' ? 'weekly' : 'monthly', L.expiry.minDays ?? 0);
+      const tau = (expiry - e) / DAYS_PER_YEAR;
+      const k = strikeOf(s, i, L, tau, step);
+      if (k.error) { bad = k.error; break; }
+      const o = option(s, i, L.type, k.K, tau);
+      if (!Number.isFinite(o.value)) { bad = `The ${legName(L)} at ${strikeText(L)} cannot be priced on ${fmtDate(s.dates[i])}.`; break; }
+      legs.push({ L, K: k.K, expiry, o });
+    }
+    if (!bad) {
+      const fixed = legs.filter((l) => !l.index && l.L.qty !== 'pays').reduce((v, l) => v + l.L.side * l.L.qty * l.o.value, 0);
+      const pay = legs.filter((l) => !l.index && l.L.qty === 'pays').reduce((v, l) => v + l.L.side * l.o.value, 0);
+      if (legs.some((l) => l.L.qty === 'pays')) pays = -fixed / pay;
+      if (!(pays > 0) || !Number.isFinite(pays)) bad = `On ${fmtDate(s.dates[i])} the line that pays for the others cannot.`;
+    }
+    if (bad) {
+      refused.push({ date: s.dates[i], error: bad });
+      continue;
+    }
+    const j = i + H;
+    let pnl = 0, exit = j, settled = 0;
+    for (const l of legs) {
+      if (l.index) {
+        pnl += l.L.side * l.L.qty * (s.S[j] - s.S[i]);
+        continue;
+      }
+      const units = l.L.side * (l.L.qty === 'pays' ? pays : l.L.qty);
+      let d = i + 1;
+      while (d <= j && s.day[d] < l.expiry) d++;
+      let v;
+      if (d <= j) {
+        v = l.L.type === 'call' ? Math.max(s.S[d] - l.K, 0) : Math.max(l.K - s.S[d], 0);
+        settled++;
+      } else {
+        const tau = (l.expiry - s.day[j]) / DAYS_PER_YEAR;
+        let sigma = markVol(s, j, tau, l.K / forward(s, j, tau));
+        if (!Number.isFinite(sigma)) sigma = l.o.sigma;
+        v = option(s, j, l.L.type, l.K, tau, sigma).value;
+      }
+      pnl += units * (v - l.o.value);
+    }
+    if (settled && settled === legs.filter((l) => !l.index).length && !legs.some((l) => l.index)) {
+      exit = i + 1;
+      while (exit < j && s.day[exit] < Math.max(...legs.map((l) => l.expiry))) exit++;
+    }
+    entries.push({ i, date: s.dates[i], exit: s.dates[exit], x: (100 * pnl) / s.S[i], settled: settled > 0 });
+  }
+  return { entries, refused };
+}
+
 // Month-end returns of one run, for the search: [{month, strategy, index, cash, refused}].
 export function monthly(res) {
   const refused = new Set(res.refused.map((r) => r.date.slice(0, 7)));
