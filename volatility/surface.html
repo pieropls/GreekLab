@@ -13,6 +13,7 @@
 <script defer src="../vendor/katex/katex.min.js"></script>
 <script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../vendor/d3/d3.min.js"></script>
+<script defer src="../assets/js/stall.js"></script>
 </head>
 <body>
 <!-- Rendered by assets/js/vol-page.js: the pipeline (assets/js/vol.js) runs in a worker
@@ -27,7 +28,7 @@
       <h1>Build a volatility surface from scratch</h1>
       <p class="lede">Take one day of real S&amp;P 500 option quotes and turn them, step by step, into the implied-volatility surface every options desk quotes from. Each step runs live on the quotes in your browser: change a choice and every step after it is rebuilt.</p>
     </header>
-    <div class="vol-bar" data-mount="bar"></div>
+    <div class="vol-bar" data-mount="bar"><p class="muted small" data-loading>Loading the quotes…</p></div>
 
 <section id="raw">
 <h2><span class="n">01</span>The raw quotes</h2>

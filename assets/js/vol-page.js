@@ -505,6 +505,7 @@ async function loadDay(key) {
 // A day that cannot be loaded: every figure says so, plainly.
 function failed(err) {
   const name = S.days ? fmtDate(S.days[S.dayKey].date) : 'the day';
+  bar.querySelector('[data-loading]')?.remove(); // the figures say what failed
   $$('.vol .fig').forEach((f) => { f.classList.remove('stale'); const n = f.querySelector('.loading-note'); if (n) n.textContent = `Could not load ${name}'s quotes (${err.message}). Reload the page to try again.`; });
 }
 
