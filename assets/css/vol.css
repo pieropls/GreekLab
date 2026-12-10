@@ -88,7 +88,7 @@
 .vol table th { color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line); }
 .vol table td { border-bottom: 1px solid var(--line); }
 .vol table tr.atm td { color: var(--accent); }
-.vol table.svi-table tr.sel td { color: var(--accent); }
+.vol table.svi-table tr.current td { color: var(--accent); }
 .vol table.svi-table tbody tr { cursor: pointer; }
 .vol table.svi-table tbody tr:hover td { color: var(--ink); background: rgba(47, 91, 234, 0.04); }
 
@@ -127,7 +127,7 @@
 .vol-chapters { margin-bottom: 24px; }
 .vol-chapters > li > div { color: var(--ink); }
 .vol-chapters .steps { list-style: none; margin: 10px 0 2px; padding: 0; columns: 2; column-gap: 40px; font-size: 13px; counter-reset: step; }
-.vol-chapters .steps li { margin: 0 0 4px; counter-increment: step; break-inside: avoid; }
+.vol-chapters .steps li { display: block; margin: 0 0 4px; padding: 0; border: 0; counter-increment: step; break-inside: avoid; }
 .vol-chapters .steps li::before { content: counter(step, decimal-leading-zero); color: #B3B3AE; margin-right: 10px; }
 .vol-chapters .steps a { color: var(--muted); }
 .vol-chapters .steps a:hover { color: var(--accent); }

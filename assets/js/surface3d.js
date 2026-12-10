@@ -237,8 +237,8 @@ export class Surface3D {
     yt.forEach(([v, txt]) => { const Y = -1 + 2 * (d.yPos ? d.yPos(v) : v); line([Xy, Y, 0], [Xy + 0.04 * Math.sign(Xy), Y, 0]); if (Math.abs(Y - Yx) > 0.05) label(txt, Xy, Y, 0, oy[0] * 24, oy[1] * 24 + 4); });
     ctx.fillStyle = '#6B6B6B';
     ctx.font = '12px "JetBrains Mono", monospace';
-    label(o.x.title, 0, Yx, 0, ox[0] * 60, ox[1] * 60 + 4);
-    label(o.y.title, Xy, 0, 0, oy[0] * 64, oy[1] * 64 + 4);
+    label(o.x.title, 0, Yx, 0, ox[0] * 64, ox[1] * 64 + 10);
+    label(o.y.title, Xy, 0, 0, oy[0] * 68, oy[1] * 68 + 10);
   }
 
   // The vertical axis, at the corner furthest from the reader, behind the surface.
@@ -274,7 +274,7 @@ export class Surface3D {
     ctx.font = '12px "JetBrains Mono", monospace';
     const [tx, ty] = this.project(back.X, back.Y, 1.1);
     ctx.textAlign = 'center';
-    ctx.fillText(o.z.title, tx, Math.max(14, ty - 14));
+    ctx.fillText(o.z.title, tx, Math.max(14, ty - 26));
   }
 
   hover(e) {

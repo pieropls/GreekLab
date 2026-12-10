@@ -22,10 +22,12 @@ const DAY_MS = 600, CHANGE_MS = 300;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
-const int = (n) => Math.round(n).toLocaleString('en-US');
-const num = (x, dp = 2) => (Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp }) : 'n/a');
-const pct = (x, dp = 1) => (Number.isFinite(x) ? `${(100 * x).toFixed(dp)}%` : 'n/a');
-const volPts = (x, dp = 2) => (Number.isFinite(x) ? (100 * x).toFixed(dp) : 'n/a');
+const minus = (s) => s.replace(/^-/, '−');
+const int = (n) => minus(Math.round(n).toLocaleString('en-US'));
+const num = (x, dp = 2) => (Number.isFinite(x) ? minus(x.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })) : 'n/a');
+const pct = (x, dp = 1) => (Number.isFinite(x) ? minus(`${(100 * x).toFixed(dp)}%`) : 'n/a');
+const volPts = (x, dp = 2) => (Number.isFinite(x) ? minus((100 * x).toFixed(dp)) : 'n/a');
+const param = (v) => (Math.abs(v) < 5e-5 ? '0.0000' : minus(v.toFixed(4)));
 const daysOf = (tau) => tau * 365;
 const plural = (n, one, many) => `${int(n)} ${n === 1 ? one : many}`;
 const fmtDays = (tau) => {
@@ -700,7 +702,7 @@ STEPS[2] = (dur) => {
   }, dur);
   if (p && p.D !== undefined) {
     const gap = Math.abs(p.r - S.day.tbill_3m) * 1e4;
-    notice('parity', `The points sit on the line to within ${pts(p.maxres)} points. The rate the options imply for ${fmtDate(x.date)}, ${(100 * p.r).toFixed(2)}%, is within ${Math.ceil(gap)} bp of Treasury bills.`);
+    notice('parity', `The points sit on the line to within ${pts(p.maxres)} points. The rate the options imply for ${fmtDate(x.date)}, ${(100 * p.r).toFixed(2)}%, is within ${Math.ceil(gap)} bp of Treasury bills.<span class="muted"> (At this maturity, 0.0001 in D is ${(1 / x.tau).toFixed(1)} bp of rate: the slope of the line has to be read very finely.)</span>`);
   } else notice('parity', `${expiryLabel(x)} has no forward: ${p ? p.reason : 'no quote survived the filters'}. Pick another expiry above.`);
 };
 SELECTED.add(2);
@@ -765,8 +767,9 @@ function paintSolve(dur = 0) {
   const i = cands[Math.round(st.strike)];
   const Q = S.Q, e = S.sel, p = S.R.parity.get(e), x = sel();
   const K = Q.K[i], call = !!Q.call[i], tau = x.tau;
-  const strikeBox = row.row.querySelector('.ctl input');
-  if (strikeBox && document.activeElement !== strikeBox) strikeBox.value = kFmt(K);
+  // The option control reads the option, not its index: its box is display only.
+  const strikeBox = row.row.querySelector('.ctl input[type=text]');
+  if (strikeBox) { strikeBox.readOnly = true; strikeBox.tabIndex = -1; strikeBox.style.width = '11ch'; strikeBox.value = `${call ? 'call' : 'put'} ${kFmt(K)}`; }
   const sol = V.impliedVol(midOf(i), p.F, K, tau, p.D, call, true);
   let sigma = st.sigma / 100;
   const locked = Number.isFinite(sol.vol) && Math.abs(sigma - sol.vol) < 0.003;
@@ -974,8 +977,8 @@ function sviTable() {
   f.innerHTML = `<div class="table-wrap"><table class="svi-table"><colgroup><col style="width:24%"><col span="5" style="width:10%"><col style="width:13%"><col style="width:13%"></colgroup>
   <thead><tr><th>expiry</th><th>a</th><th>b</th><th>ρ</th><th>m</th><th>σ</th><th>RMSE, vol pts</th><th>inside bid–ask</th></tr></thead><tbody>
   ${rows.map((r) => { const x = S.Q.expiries[r.e]; if (!r.p) return `<tr data-e="${r.e}"><td>${expiryLabel(x)}</td><td colspan="7" class="muted" style="text-align:left">not fitted: ${r.reason}</td></tr>`;
-    return `<tr data-e="${r.e}"${r.e === S.sel ? ' class="sel"' : ''}><td>${expiryLabel(x)}</td>${r.p.map((v) => `<td>${v.toFixed(4)}</td>`).join('')}<td>${volPts(r.rmse)}</td><td>${Math.round(100 * r.inside)}%</td></tr>`; }).join('')}
-  </tbody></table></div><p class="fig-caption">Every expiry shown, fitted the same way; click a row to show it above.</p>`;
+    return `<tr data-e="${r.e}"${r.e === S.sel ? ' class="current"' : ''}><td>${expiryLabel(x)}</td>${r.p.map((v) => `<td>${param(v)}</td>`).join('')}<td>${volPts(r.rmse)}</td><td>${Math.round(100 * r.inside)}%</td></tr>`; }).join('')}
+  </tbody></table></div><p class="fig-caption">Every expiry shown, fitted the same way; click a row to show it above.${rows.some((r) => r.p && Math.abs(r.p[2]) > 0.9999) ? ' ρ = ±1: the fit presses against SVI\'s bound |ρ| ≤ 1 (one wing as steep as SVI allows, the other flat); a = 0 then keeps the variance at or above zero.' : ''}</p>`;
   $$('tbody tr', f).forEach((tr) => tr.addEventListener('click', () => { S.sel = +tr.dataset.e; $('select', bar).value = S.sel; renderSelected(); }));
 }
 STEPS[5] = (dur) => {
@@ -1301,11 +1304,11 @@ STEPS[9] = (dur) => {
   $('.vix-steps', f).innerHTML = `Near: ${t(res.near)}.<br>Next: ${t(res.next)}.<br>30 days: ${(100 * w1).toFixed(1)}% of the near term's variance and ${(100 * (1 - w1)).toFixed(1)}% of the next term's, by time; √ of the 30-day variance × 100 = <b>${res.vix.toFixed(2)}</b>.`;
   [res.near, res.next].forEach((x, n) => {
     const items = x.strip.map((q) => ({ key: q[0], x: q[0], y0: 0, y1: 1e6 * q[4], color: q[1] === 'P' ? COL.put : q[1] === 'C' ? COL.call : COL.ink,
-      tip: tipHTML(`${q[1] === 'PC' ? 'K₀' : q[1] === 'P' ? 'put' : 'call'} ${kFmt(q[0])}`, [[null, 'mid Q', pts(q[2], 3)], [null, 'ΔK', String(q[3])], [null, 'ΔK/K² e^{rT} Q', `${(1e6 * q[4]).toFixed(3)} × 10⁻⁶`]]) }));
+      tip: tipHTML(`${q[1] === 'PC' ? 'K₀' : q[1] === 'P' ? 'put' : 'call'} ${kFmt(q[0])}`, [[null, 'mid Q', pts(q[2], 3)], [null, 'ΔK', String(q[3])], [null, 'ΔK/K² · eʳᵀ · Q', `${(1e6 * q[4]).toFixed(3)} × 10⁻⁶`]]) }));
     const lo = d3.min(items, (d) => d.x), hi = d3.max(items, (d) => d.x);
     stripCharts[n].render({
       x: { domain: [lo, hi], title: `strike, ${n ? 'next' : 'near'} term: ${fmtDate(S.Q.expiries[x.e].date)}`, format: kFmt },
-      y: { domain: [0, d3.max(items, (d) => d.y1) * 1.1], title: 'ΔK/K² e^{rT} Q(K), × 10⁻⁶' },
+      y: { domain: [0, d3.max(items, (d) => d.y1) * 1.1], title: 'contribution ΔK/K² · eʳᵀ · Q(K), × 10⁻⁶' },
       layers: [{ kind: 'bars', id: 'c', items, width: Math.max(1.5, Math.min(4, 900 / items.length)) }],
       markers: [{ id: 'F', axis: 'x', value: x.F, label: 'F', cls: 'strike' }],
     }, dur);
