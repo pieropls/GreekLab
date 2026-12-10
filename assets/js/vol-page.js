@@ -5,7 +5,7 @@
 // axis titles, hover readout) with the marks this page needs (bid-ask bars, dots, rings,
 // areas, lines), keyed so that a change of day morphs them over 600 ms.
 
-import { injectHeader, renderMath, toc } from './ui.js';
+import { injectHeader, renderMath, toc, controlRow } from './ui.js';
 import * as V from './vol.js';
 import { Surface3D } from './surface3d.js';
 
@@ -269,22 +269,35 @@ const S = {
 const STEP_NAMES = ['The raw quotes', 'Clean the quotes', 'Forward and discount', 'Implied volatility', 'Smile, skew and term structure', 'A smooth smile: SVI', 'No free lunch: arbitrage checks', 'The surface', 'Local volatility', 'Your VIX'];
 const SECTION_IDS = ['raw', 'clean', 'parity', 'iv', 'smile', 'svi', 'arbitrage', 'surface', 'local', 'vix'];
 
-const worker = new Worker(new URL('./vol-worker.js', import.meta.url), { type: 'module' });
-let pending = null;
+// The pipeline runs in a worker; if the browser cannot start it, on the main thread instead.
+let worker = null, mainR = null, pending = null;
+try {
+  worker = new Worker(new URL('./vol-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => (data.stage !== undefined ? data.id === S.req && markDot(data.stage) : deliver(data));
+  worker.onerror = (e) => { e.preventDefault(); worker = null; if (S.day) compute(0, true); };
+} catch (err) { worker = null; }
 
 function compute(from, sendDay = false) {
   const id = ++S.req;
-  const msg = { id, settings: S.st, from };
-  if (sendDay) msg.day = S.day;
-  pending = { id, from, t0: performance.now() };
+  const dayChange = Boolean(pending && pending.dayChange && sendDay);
+  pending = { id, from, t0: performance.now(), dayChange };
   setDots(from, true);
   $$('.vol .fig').forEach((f) => { const i = +(f.closest('section')?.dataset.stage ?? -1); if (i >= from) f.classList.add('stale'); });
-  worker.postMessage(msg);
+  if (worker) {
+    const msg = { id, settings: S.st, from };
+    if (sendDay) msg.day = S.day;
+    worker.postMessage(msg);
+    return;
+  }
+  setTimeout(() => {
+    const start = sendDay ? 0 : from, t0 = performance.now();
+    mainR = V.run(S.day, S.st, start ? mainR : null, start, (stage) => markDot(stage));
+    deliver({ id, from: start, result: mainR, ms: performance.now() - t0 });
+  }, 0);
 }
 
-worker.onmessage = ({ data }) => {
+function deliver(data) {
   if (data.id !== S.req) return;
-  if (data.stage !== undefined) { markDot(data.stage); return; }
   const fresh = !S.R || pending.dayChange;
   S.R = { ...data.result, quotes: S.Q };
   S.lastMs = data.ms;
@@ -293,7 +306,7 @@ worker.onmessage = ({ data }) => {
   const dur = pending.dayChange ? DAY_MS : CHANGE_MS;
   render(data.from, fresh && !pending.dayChange ? 0 : dur);
   pending = null;
-};
+}
 
 // ---------------------------------------------------------------------------
 // The control bar: day, expiries shown, the selected expiry, the pipeline dots.
@@ -443,22 +456,29 @@ function renderSelected() {
 
 async function loadDay(key) {
   const date = S.days[key].date;
-  if (!S.cache[date]) S.cache[date] = await (await fetch(new URL(`spx-${date}.json`, GEN))).json();
+  if (!S.cache[date]) {
+    const r = await fetch(new URL(`spx-${date}.json`, GEN));
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    S.cache[date] = await r.json();
+  }
   return S.cache[date];
+}
+
+// A day that cannot be loaded: every figure says so, plainly.
+function failed(err) {
+  const name = S.days ? fmtDate(S.days[S.dayKey].date) : 'the day';
+  $$('.vol .fig').forEach((f) => { f.classList.remove('stale'); const n = f.querySelector('.loading-note'); if (n) n.textContent = `Could not load ${name}'s quotes (${err.message}). Reload the page to try again.`; });
 }
 
 async function switchDay(key) {
   if (key === S.dayKey && S.day) return;
   S.dayKey = key;
   syncBar();
-  const prevSel = S.sel !== null && S.Q ? S.Q.expiries[S.sel] : null;
-  S.day = await loadDay(key);
+  try { S.day = await loadDay(key); } catch (err) { failed(err); return; }
   S.Q = V.quotes(S.day);
-  // Keep the same kind of expiry: the default (about 30 days) unless one was picked.
-  S.sel = null;
-  void prevSel;
+  S.sel = null; // the new day's default: its monthly closest to 30 days
+  pending = { dayChange: true };
   compute(0, true);
-  pending.dayChange = true;
 }
 
 async function init() {
@@ -466,11 +486,14 @@ async function init() {
   toc($('.toc'), SECTION_IDS.map((id, i) => ({ id, n: String(i + 1).padStart(2, '0'), label: STEP_NAMES[i] })));
   SECTION_IDS.forEach((id, i) => { document.getElementById(id).dataset.stage = i; });
   loading();
-  const days = (await (await fetch(new URL('days.json', GEN))).json()).days;
-  S.days = Object.fromEntries(days.map((d) => [d.label, d]));
-  buildBar();
-  loading();
-  S.day = await loadDay(S.dayKey);
+  try {
+    const r = await fetch(new URL('days.json', GEN));
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    S.days = Object.fromEntries((await r.json()).days.map((d) => [d.label, d]));
+    buildBar();
+    loading();
+    S.day = await loadDay(S.dayKey);
+  } catch (err) { failed(err); return; }
   S.Q = V.quotes(S.day);
   compute(0, true);
   if (window.renderMathInElement) renderMath();
@@ -479,8 +502,6 @@ async function init() {
 
 // ---------------------------------------------------------------------------
 // Shared helpers of the steps
-
-import { controlRow } from './ui.js';
 
 const sel = () => S.Q.expiries[S.sel];
 const quotesOf = (e) => { const out = []; for (let i = S.Q.start[e]; i < S.Q.start[e + 1]; i++) out.push(i); return out; };
