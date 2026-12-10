@@ -1050,7 +1050,7 @@ function paintSvi(dur) {
   const fitted = ks.map((k) => [k, Math.sqrt(Math.max(V.sviW(r.p, k), 0) / tau)]);
   const st = V.fitStats(p, F);
   const minvar = p[0] + p[1] * p[4] * Math.sqrt(Math.max(0, 1 - p[2] * p[2]));
-  const bars = F.idx.map((i, j) => (F.k[j] < kl || F.k[j] > kh ? null : { key: i, x: F.k[j], y0: F.bid[j], y1: F.ask[j], color: colorOf(i), opacity: 0.55,
+  const bars = F.idx.map((i, j) => (F.k[j] < kl || F.k[j] > kh ? null : { key: i, j, x: F.k[j], y0: F.bid[j], y1: F.ask[j], color: colorOf(i), opacity: 0.55,
     tip: tipHTML(`${typeName(i)} ${kFmt(S.Q.K[i])} · k ${sg(F.k[j])}`, [[colorOf(i), 'ask vol', pct(F.ask[j], 2)], [colorOf(i), 'mid vol', pct(F.mid[j], 2)], [colorOf(i), 'bid vol', pct(F.bid[j], 2)], [COL.accent, 'SVI', pct(Math.sqrt(Math.max(V.sviW(p, F.k[j]), 0) / tau), 2)]]) })).filter(Boolean);
   const same = p.every((v, j) => Math.abs(v - r.p[j]) < 1e-9);
   sviChart.render({
@@ -1058,12 +1058,13 @@ function paintSvi(dur) {
     y: { domain: [0, Math.min(3, d3.max(bars, (d) => d.y1) * 1.08)], title: 'implied vol, %', format: pctAxis },
     layers: [
       { kind: 'bars', id: 'ba', items: bars, width: 2 },
-      { kind: 'line', id: 'fit', points: same ? [] : fitted, color: COL.accent, width: 1, dash: '3 3', opacity: 0.6 },
+      { kind: 'dots', id: 'mid', items: bars.map((d) => ({ key: d.key, x: d.x, y: F.mid[d.j], r: 1.6, color: d.color })) },
+      { kind: 'line', id: 'fit', points: same ? [] : fitted, color: COL.ink, width: 1.25, dash: '4 3', opacity: 0.75 },
       { kind: 'line', id: 'svi', points: curve, color: COL.accent, width: 2.5 },
     ],
     markers: [{ id: 'atm', axis: 'x', value: 0, label: 'at the money', cls: 'strike' }],
   }, dur);
-  $('.svi-read', sviChart.box.parentNode).innerHTML = `${sviCtl.note ? `<span>${sviCtl.note}</span>` : ''}<span>RMSE <b>${volPts(st.rmse)}</b> vol pts</span><span>inside the bid–ask <b>${Math.round(100 * st.inside)}%</b> of ${int(F.k.length)} quotes</span>${minvar < 0 ? '<span style="color:var(--neg)">negative variance somewhere: not a valid smile</span>' : ''}${same ? '<span>= the fit</span>' : `<span class="muted">dashed: the fit (RMSE ${volPts(r.rmse)})</span>`}`;
+  $('.svi-read', sviChart.box.parentNode).innerHTML = `${sviCtl.note ? `<span>${sviCtl.note}</span>` : ''}<span>RMSE <b>${volPts(st.rmse)}</b> vol pts</span><span>inside the bid–ask <b>${Math.round(100 * st.inside)}%</b> of ${int(F.k.length)} quotes</span>${minvar < 0 ? '<span style="color:var(--neg)">negative variance somewhere: not a valid smile</span>' : ''}${same ? '<span>= the fit</span>' : `<span class="muted">dashed black: the fit (RMSE ${volPts(r.rmse)})</span>`}`;
 }
 function sviTable() {
   const f = figure('svi-table');
