@@ -8,7 +8,7 @@ import { toDesk } from './bs.js';
 import { sectionCards, strategyPrice, strategyGreeks, valueAtFirstExpiry, payoffAtExpiry, directPayoff, severalExpiries, breakevens, maxLoss, maxGain, spotGrid, withParams, strikesOf, centreOf, isZeroGreek, barrierLeg, barrierDir, hasAsianLeg, chipsOf, TAUS, REF_SPOT } from './legs.js';
 import { evaluate, instruments, replicaValue, replicaSetup, productPayoff } from './replica.js';
 import { maturityValue } from './mc.js';
-import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR } from './ui.js';
+import { controlRow, renderMath, fmt, fmtSigned, DAYS_PER_YEAR, groupId } from './ui.js';
 
 const d3 = window.d3;
 const DUR = 250;
@@ -1044,7 +1044,7 @@ export function catalogueCards(mount, section) {
   };
   const card = (c) => `<div class="vcard"><span class="name">${c.name}${c.rare ? ' <span class="tag kind">rarely traded</span>' : ''}</span>` +
     `<div class="btns">${c.buttons.map(button).join('')}</div></div>`;
-  const group = (g) => `<section class="cat-group" data-group="${g.group}"><h2>${g.group}</h2>${g.note ? `<p class="cat-note">${g.note}</p>` : ''}` +
+  const group = (g) => `<section class="cat-group" id="${groupId(g.group)}" data-group="${g.group}"><h2>${g.group}</h2>${g.note ? `<p class="cat-note">${g.note}</p>` : ''}` +
     `<div class="cat-grid">${g.cards.map(card).join('')}</div></section>`;
   const groups = sectionCards(section);
   let html = '';
@@ -1056,6 +1056,8 @@ export function catalogueCards(mount, section) {
     } else html += group(groups[i]);
   }
   mount.innerHTML = html;
+  // The families are built here, after the browser looked for the URL's anchor: scroll to it now.
+  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 }
 
 // ---------------------------------------------------------------------------

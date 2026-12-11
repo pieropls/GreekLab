@@ -150,11 +150,18 @@ code {
 .site-nav a { color: var(--muted); }
 .site-nav a:hover { color: var(--ink); text-decoration: none; }
 .site-nav a.current { color: var(--accent); }
-/* A section with several pages (ui.js SUBPAGES): its pages open under its link. */
+/* Every section's menu (ui.js MENUS): its parts under its link, "01 Name". Opens on hover and
+   on keyboard focus; .closed (Escape) hides it until the pointer or the focus leaves. */
 .site-nav .has-sub { position: relative; }
-.site-nav .sub { display: none; position: absolute; top: 100%; left: -14px; padding: 10px 14px; flex-direction: column; gap: 8px; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); z-index: 60; }
+.site-nav .sub { display: none; position: absolute; top: 100%; left: -14px; padding: 10px 14px; flex-direction: column; gap: 6px; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; z-index: 60; }
 .site-nav .sub::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+.site-nav .has-sub:last-child .sub { left: auto; right: -14px; }
+.site-nav .sub a { display: flex; gap: 10px; line-height: 1.5; }
+.site-nav .sub .n { color: #B3B3AE; }
+.site-nav .sub a:hover .n, .site-nav .sub a:focus-visible .n, .site-nav .sub a.current .n { color: inherit; }
 .site-nav .has-sub:hover .sub, .site-nav .has-sub:focus-within .sub { display: flex; }
+.site-nav .has-sub.closed .sub { display: none; }
+.site-nav a:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
 /* Tags: direction filled, volatility outlined, status muted. */
 

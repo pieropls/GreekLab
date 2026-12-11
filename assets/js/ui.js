@@ -11,12 +11,22 @@ const SECTIONS = [
   ['volatility', 'Volatility'],
 ];
 
-// Sections with several pages: hovering (or focusing) the section's link in the header
-// opens a small menu of its pages. Written as objects so that the header test of
-// tests/bs.test.mjs, which reads the [slug, Name] pairs above, sees the six sections only.
-const SUBPAGES = {
-  price: [{ href: 'price/vanillas.html', label: 'Price 01: Theory and Vanillas' }, { href: 'price/exotics.html', label: 'Price 02: Exotics' }],
+// Every section's link opens a menu of its parts (hover or keyboard focus; Escape closes it,
+// the arrow keys move inside it): Basics its sections, Vanillas and Exotics their families
+// (anchors on the catalogue, charts.js catalogueCards), Price, Trade and Volatility their
+// chapters. Shown as "01 Theory and vanillas". Written as objects so that the header test of
+// tests/bs.test.mjs, which reads the [slug, Name] pairs above, sees the six sections only;
+// tests/bs.test.mjs checks every entry against its page.
+export const MENUS = {
+  basics: [{ href: 'basics/#how', label: 'How to use GreekLab' }, { href: 'basics/#conventions', label: 'Conventions' }, { href: 'basics/#moneyness', label: 'Moneyness' }, { href: 'basics/#black-scholes', label: 'Black-Scholes in one place' }, { href: 'basics/#greeks', label: 'The Greeks' }],
+  vanillas: [{ href: 'vanillas/#single-options', label: 'Single options' }, { href: 'vanillas/#options-with-stock', label: 'Options with stock' }, { href: 'vanillas/#vertical-spreads', label: 'Vertical spreads' }, { href: 'vanillas/#ratio-spreads-and-backspreads', label: 'Ratio spreads and backspreads' }, { href: 'vanillas/#straddles-and-strangles', label: 'Straddles and strangles' }, { href: 'vanillas/#butterflies-and-condors', label: 'Butterflies and condors' }, { href: 'vanillas/#calendars-and-diagonals', label: 'Calendars and diagonals' }, { href: 'vanillas/#synthetics-and-skew', label: 'Synthetics and skew' }],
+  exotics: [{ href: 'exotics/#digitals', label: 'Digitals' }, { href: 'exotics/#averages', label: 'Averages' }, { href: 'exotics/#barriers', label: 'Barriers' }, { href: 'exotics/#other-barriers', label: 'Other barriers' }, { href: 'exotics/#structured-notes', label: 'Structured notes' }],
+  price: [{ href: 'price/vanillas.html', label: 'Theory and vanillas' }, { href: 'price/exotics.html', label: 'Exotics' }],
+  trade: [{ href: 'trade/guide.html', label: 'The guide' }, { href: 'trade/pnl-distribution.html', label: 'Kernel density estimation of option PnL' }],
+  volatility: [{ href: 'volatility/box-spreads.html', label: 'Recovering many objects from box spreads' }, { href: 'volatility/surface.html', label: 'Build a volatility surface from scratch' }],
 };
+// The id of a catalogue family's anchor: 'Ratio spreads and backspreads' → 'ratio-spreads-and-backspreads'.
+export const groupId = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const DAYS_PER_YEAR = 365;
 
@@ -27,17 +37,37 @@ export function injectHeader() {
   const links = SECTIONS.map(([slug, name]) => {
     const cur = slug === current ? ' class="current" aria-current="page"' : '';
     const link = `<a href="${new URL(slug + '/', ROOT).pathname}"${cur}>${name}</a>`;
-    const pages = SUBPAGES[slug];
-    if (!pages) return link;
-    const items = pages.map(({ href, label }) => {
-      const path = new URL(href, ROOT).pathname;
-      return `<a href="${path}"${path === here ? ' class="current" aria-current="page"' : ''}>${label}</a>`;
+    const items = MENUS[slug].map(({ href, label }, i) => {
+      const url = new URL(href, ROOT);
+      const on = !url.hash && url.pathname === here;
+      return `<a href="${url.pathname}${url.hash}"${on ? ' class="current" aria-current="page"' : ''}><span class="n">${String(i + 1).padStart(2, '0')}</span>${label}</a>`;
     }).join('');
-    return `<span class="nav-item has-sub">${link}<span class="sub" role="menu" aria-label="${name} pages">${items}</span></span>`;
+    return `<span class="nav-item has-sub">${link}<span class="sub" aria-label="${name}: parts">${items}</span></span>`;
   }).join('');
   const header = document.createElement('header');
   header.className = 'site-header';
-  header.innerHTML = `<div class="inner"><a class="logo" href="${ROOT.pathname}">GreekLab</a><nav class="site-nav">${links}</nav></div>`;
+  header.innerHTML = `<div class="inner"><a class="logo" href="${ROOT.pathname}">GreekLab</a><nav class="site-nav" aria-label="Sections">${links}</nav></div>`;
+  // Keyboard: Escape closes the open menu (focus back on its section link); the arrow keys
+  // move between the section link and its items. The menu opens again when the pointer or
+  // the focus leaves and comes back.
+  const nav = header.querySelector('.site-nav');
+  nav.addEventListener('keydown', (e) => {
+    const item = e.target.closest('.has-sub');
+    if (!item) return;
+    const all = [...item.querySelectorAll('a')];
+    const i = all.indexOf(e.target);
+    if (e.key === 'Escape') {
+      item.classList.add('closed');
+      all[0].focus();
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !item.classList.contains('closed')) {
+      e.preventDefault();
+      all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+    }
+  });
+  for (const item of nav.querySelectorAll('.has-sub')) {
+    item.addEventListener('pointerleave', () => item.classList.remove('closed'));
+    item.addEventListener('focusout', (e) => { if (!item.contains(e.relatedTarget)) item.classList.remove('closed'); });
+  }
   document.body.prepend(header);
 }
 

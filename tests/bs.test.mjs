@@ -1791,6 +1791,31 @@ section('links: internal href and src resolve, relative to the page', () => {
   for (const slug of slugs) check(`header link ${slug}/ resolves`, existsSync(new URL(`${slug}/index.html`, root)));
 });
 
+// Batch 14: every section's header menu (ui.js MENUS) against its pages: Basics' sections in
+// order, the catalogue families in order (their anchors are groupId(group)), and the chapters
+// in the order of each chapter landing.
+const { MENUS, groupId } = await import('../assets/js/ui.js');
+section('header menus: ui.js MENUS', () => {
+  const root = new URL('../', import.meta.url);
+  const read = (p) => readFileSync(new URL(p, root), 'utf8');
+  check('six menus', Object.keys(MENUS).join() === 'basics,vanillas,exotics,price,trade,volatility', Object.keys(MENUS).join());
+  const basics = [...read('basics/index.html').matchAll(/<section id="([^"]+)">\s*<h2><span class="n">\d+<\/span>([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]]);
+  check('Basics menu = its sections', JSON.stringify(MENUS.basics.map((e) => [e.href.split('#')[1], e.label])) === JSON.stringify(basics), JSON.stringify(basics));
+  for (const sec of ['vanillas', 'exotics']) {
+    const groups = [...new Set(CATALOGUE.filter((e) => e.section === sec).map((e) => e.group))];
+    check(`${sec} menu = its families`, JSON.stringify(MENUS[sec].map((e) => [e.href, e.label])) === JSON.stringify(groups.map((g) => [`${sec}/#${groupId(g)}`, g])), groups.join());
+  }
+  for (const sec of ['price', 'trade', 'volatility']) {
+    const ch = [...read(`${sec}/index.html`).matchAll(/<li><span class="n">\d+<\/span><div><a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [`${sec}/${m[1]}`, m[2]]);
+    check(`${sec} menu = its landing's chapters`, ch.length === 2 && JSON.stringify(MENUS[sec].map((e) => [e.href, e.label])) === JSON.stringify(ch), JSON.stringify(ch));
+    for (const e of MENUS[sec]) {
+      check(`${e.href} exists`, existsSync(new URL(e.href, root)));
+      const h1 = (read(e.href).match(/<h1>([^<]+)<\/h1>/) || [])[1];
+      check(`${e.href}: its h1 is the menu's label`, h1 === e.label, h1);
+    }
+  }
+});
+
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);
 if (failures.length) {
   console.log('\nFailures:');
