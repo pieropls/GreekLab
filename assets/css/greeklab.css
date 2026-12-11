@@ -203,7 +203,7 @@ body:has(> .site-header)::before { display: none; }
 .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 table.r1 :is(td, th):nth-child(1) { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Tags: direction filled, volatility outlined, status muted. */
+/* Tags: direction filled, volatility outlined, further kinds (a barrier regime, capital at risk) outlined in grey. */
 
 .tag {
   display: inline-block;
@@ -216,7 +216,6 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; font-variant-numeric: tab
   white-space: nowrap;
   vertical-align: middle;
 }
-.tag.live { color: var(--accent); border-color: var(--accent); }
 .tag.dir { color: #fff; border-color: transparent; }
 .tag.bullish { background: var(--pos); }
 .tag.bearish { background: var(--neg); }
@@ -255,7 +254,7 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; font-variant-numeric: tab
 .card .num { color: var(--muted); font-size: 13px; }
 .card h2 { font-size: 24px; }
 .card p { color: var(--muted); font-size: 14px; margin: 0; flex: 1; }
-.card .foot { display: flex; justify-content: space-between; align-items: center; }
+.card .foot { display: flex; justify-content: flex-end; align-items: center; }
 .card .arrow { font-size: 18px; transition: transform 150ms; }
 .card:hover .arrow { color: var(--accent); transform: translateX(3px); }
 .landing .built { margin-bottom: 24px; }
