@@ -132,7 +132,7 @@ function render() {
     main.classList.add('ready');
     return;
   }
-  document.title = `${entry.name} · GreekLab`;
+  document.title = `${entry.name} · ${SECTION_NAMES[entry.section]} · GreekLab`;
 
   // Take the content out of the slots.
   const take = (name) => {

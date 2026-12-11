@@ -43,6 +43,10 @@
       </ol></div></li>
   </ol>
 </main>
+<script>
+  // Links made before the guide moved to guide.html (trade/?u=spx&t=…) still open the guide.
+  if (location.search) location.replace(`guide.html${location.search}${location.hash}`);
+</script>
 <script type="module">
   import { injectHeader } from '../assets/js/ui.js';
   injectHeader();

@@ -278,6 +278,8 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; font-variant-numeric: tab
 .chapters .steps li::before { content: counter(step, decimal-leading-zero); color: var(--num); margin-right: 10px; }
 .chapters .steps a { color: var(--muted); }
 .chapters .steps a:hover { color: var(--accent); }
+/* The 404 page: the six sections, each with its sentence. */
+.not-found p { margin: 2px 0 0; }
 
 /* Explore catalogue: groups of card grids. */
 

@@ -39,6 +39,10 @@
       </ol></div></li>
   </ol>
 </main>
+<script>
+  // Links made before chapter 01 moved to vanillas.html (price/#trees) still open its section.
+  if (["overview", "pde", "finite-differences", "risk-neutral", "trees", "monte-carlo", "mc-greeks", "fourier"].includes(location.hash.slice(1))) location.replace(`vanillas.html${location.hash}`);
+</script>
 <script type="module">
   import { injectHeader } from '../assets/js/ui.js';
   injectHeader();
