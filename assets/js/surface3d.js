@@ -367,7 +367,7 @@ export function surface3d(mount, opts) {
     state.width = w;
     draw();
   };
-  new ResizeObserver(resize).observe(box);
+  new ResizeObserver(() => requestAnimationFrame(resize)).observe(box); // next frame: no loop error in Safari
   resize();
 
   return {

@@ -522,13 +522,15 @@ export function lineChart(host, { height = 300, xLabel = '', yLabel = '', xLog =
       tip.classed('show', false);
     });
   }
-  new ResizeObserver(() => {
+  // Redrawn on the next frame: drawing inside the observer's callback resizes the box again in
+  // the same frame, which Safari reports as a ResizeObserver loop error.
+  new ResizeObserver(() => requestAnimationFrame(() => {
     const w = Math.round(box.clientWidth);
     if (w && w !== width) {
       width = w;
       draw();
     }
-  }).observe(box);
+  })).observe(box);
   return {
     render(d) {
       const ids = data ? data.series.map((s) => s.id).join() : '';
