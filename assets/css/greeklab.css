@@ -48,6 +48,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* hidden always hides, whatever display a class sets (a hidden chip, a hidden fold). */
+[hidden] { display: none !important; }
 
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h) + 24px); }
 
@@ -680,7 +682,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 /* Trade guide (trade-guide.js): key numbers above the equity curve; numeric table columns
    right-aligned on the decimal point (rN); a missing value is a muted n/a with its reason on hover. */
 
-.trade [hidden] { display: none !important; }
 .trade-loading { margin: 24px 0 0; }
 .chip.off, .chip:disabled { opacity: 0.45; cursor: default; }
 .chip.off:hover, .chip:disabled:hover { border-color: var(--line); color: var(--muted); }
