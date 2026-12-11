@@ -1568,7 +1568,7 @@ STEPS[9] = (dur) => {
 
 STEPS.closing = () => {
   setV('sources', `Data: every SPX and SPXW quote of the 15:45 New York snapshot (OPRA consolidated best bid and offer, through Databento), ${fmtDate(S.days.calm.date)} and ${fmtDate(S.days.stress.date)}; VIX closes from FRED (VIXCLS); the 3-month Treasury bill from FRED (DTB3), as a bond-equivalent yield. Step 10 follows Cboe's VIX methodology (version 6.0, February 2026), whose worked example GreekLab's tests reproduce to the printed digit.`);
-  setV('closing', `You started from ${int(S.Q.n)} raw quotes and ended with a smooth, arbitrage-free surface, its local volatility, and the VIX. Desks do the same every few seconds. In GreekLab, the <a href="../trade/">Trade section</a> prices every backtest from such a surface, built for every trading day since 2013.`);
+  setV('closing', `You started from ${int(S.Q.n)} raw quotes and ended with a smooth, arbitrage-free surface, its local volatility, and the VIX. Desks do the same every few seconds. Next, the <a href="../trade/">Trade section</a> prices every backtest from such a surface, built for every trading day since 2013.`);
 };
 
 init();

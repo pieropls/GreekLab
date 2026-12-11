@@ -1787,7 +1787,7 @@ section('links: internal href and src resolve, relative to the page', () => {
   // Header links: ui.js builds <ROOT><slug>/ for each section.
   const ui = readFileSync(new URL('assets/js/ui.js', root), 'utf8');
   const slugs = [...ui.matchAll(/\['([a-z]+)', '[A-Z][a-z]+'\]/g)].map((m) => m[1]);
-  check('ui.js sections found', slugs.join() === 'basics,vanillas,exotics,price,trade,volatility', slugs.join());
+  check('ui.js sections found', slugs.join() === 'basics,vanillas,exotics,price,volatility,trade', slugs.join());
   for (const slug of slugs) check(`header link ${slug}/ resolves`, existsSync(new URL(`${slug}/index.html`, root)));
 });
 
@@ -1798,7 +1798,7 @@ const { MENUS, groupId } = await import('../assets/js/ui.js');
 section('header menus: ui.js MENUS', () => {
   const root = new URL('../', import.meta.url);
   const read = (p) => readFileSync(new URL(p, root), 'utf8');
-  check('six menus', Object.keys(MENUS).join() === 'basics,vanillas,exotics,price,trade,volatility', Object.keys(MENUS).join());
+  check('six menus', Object.keys(MENUS).join() === 'basics,vanillas,exotics,price,volatility,trade', Object.keys(MENUS).join());
   const basics = [...read('basics/index.html').matchAll(/<section id="([^"]+)">\s*<h2><span class="n">\d+<\/span>([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]]);
   check('Basics menu = its sections', JSON.stringify(MENUS.basics.map((e) => [e.href.split('#')[1], e.label])) === JSON.stringify(basics), JSON.stringify(basics));
   for (const sec of ['vanillas', 'exotics']) {

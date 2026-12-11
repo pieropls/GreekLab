@@ -7,13 +7,13 @@ const SECTIONS = [
   ['vanillas', 'Vanillas'],
   ['exotics', 'Exotics'],
   ['price', 'Price'],
-  ['trade', 'Trade'],
   ['volatility', 'Volatility'],
+  ['trade', 'Trade'],
 ];
 
 // Every section's link opens a menu of its parts (hover or keyboard focus; Escape closes it,
 // the arrow keys move inside it; its items are out of the Tab order, so Tab goes section to section): Basics its sections, Vanillas and Exotics their families
-// (anchors on the catalogue, charts.js catalogueCards), Price, Trade and Volatility their
+// (anchors on the catalogue, charts.js catalogueCards), Price, Volatility and Trade their
 // chapters. Shown as "01 Theory and vanillas". Written as objects so that the header test of
 // tests/bs.test.mjs, which reads the [slug, Name] pairs above, sees the six sections only;
 // tests/bs.test.mjs checks every entry against its page.
@@ -22,8 +22,8 @@ export const MENUS = {
   vanillas: [{ href: 'vanillas/#single-options', label: 'Single options' }, { href: 'vanillas/#options-with-stock', label: 'Options with stock' }, { href: 'vanillas/#vertical-spreads', label: 'Vertical spreads' }, { href: 'vanillas/#ratio-spreads-and-backspreads', label: 'Ratio spreads and backspreads' }, { href: 'vanillas/#straddles-and-strangles', label: 'Straddles and strangles' }, { href: 'vanillas/#butterflies-and-condors', label: 'Butterflies and condors' }, { href: 'vanillas/#calendars-and-diagonals', label: 'Calendars and diagonals' }, { href: 'vanillas/#synthetics-and-skew', label: 'Synthetics and skew' }],
   exotics: [{ href: 'exotics/#digitals', label: 'Digitals' }, { href: 'exotics/#averages', label: 'Averages' }, { href: 'exotics/#barriers', label: 'Barriers' }, { href: 'exotics/#other-barriers', label: 'Other barriers' }, { href: 'exotics/#structured-notes', label: 'Structured notes' }],
   price: [{ href: 'price/vanillas.html', label: 'Theory and vanillas' }, { href: 'price/exotics.html', label: 'Exotics' }],
-  trade: [{ href: 'trade/guide.html', label: 'The guide' }, { href: 'trade/pnl-distribution.html', label: 'Kernel density estimation of option PnL' }],
   volatility: [{ href: 'volatility/box-spreads.html', label: 'Recovering many objects from box spreads' }, { href: 'volatility/surface.html', label: 'Build a volatility surface from scratch' }],
+  trade: [{ href: 'trade/guide.html', label: 'The guide' }, { href: 'trade/pnl-distribution.html', label: 'Kernel density estimation of option PnL' }],
 };
 // The id of a catalogue family's anchor: 'Ratio spreads and backspreads' → 'ratio-spreads-and-backspreads'.
 export const groupId = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -76,6 +76,27 @@ export function injectHeader() {
     item.addEventListener('focusout', (e) => { if (!item.contains(e.relatedTarget)) item.classList.remove('closed'); });
   }
   document.body.prepend(header);
+  nextSection(rel);
+}
+
+// The path through the site: the last page of each section ends, under its bottom navigation,
+// with one link to the next section (Trade's last chapter: back to the landing page).
+const NEXT = {
+  'basics/': 'vanillas', 'vanillas/': 'exotics', 'exotics/': 'price', 'price/exotics.html': 'volatility',
+  'volatility/surface.html': 'trade', 'trade/pnl-distribution.html': '',
+};
+function nextSection(rel) {
+  const key = rel.replace(/index\.html$/, '');
+  if (!(key in NEXT)) return;
+  const main = document.querySelector('main');
+  if (!main) return;
+  const slug = NEXT[key];
+  const name = SECTIONS.find(([s]) => s === slug)?.[1];
+  const p = document.createElement('p');
+  const nav = main.querySelector(':scope > .greek-nav');
+  p.className = `next-section${nav ? ' after-nav' : ''}`;
+  p.innerHTML = slug ? `<a href="${new URL(slug + '/', ROOT).pathname}">Next section: ${name} →</a>` : `<a href="${ROOT.pathname}">Back to the start: all six sections →</a>`;
+  main.appendChild(p);
 }
 
 export function renderMath(el = document.body) {

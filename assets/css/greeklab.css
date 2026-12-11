@@ -168,8 +168,9 @@ code {
    on keyboard focus; .closed (Escape) hides it until the pointer or the focus leaves. */
 .site-nav .has-sub { position: relative; }
 .site-nav .sub { display: none; position: absolute; top: 100%; left: -14px; padding: 10px 14px; flex-direction: column; gap: 6px; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; z-index: 60; }
-.site-nav .sub::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
-.site-nav .has-sub:last-child .sub { left: auto; right: -14px; }
+/* The pointer's bridge from the link to its menu: under the link only, never over a neighbour. */
+.site-nav .has-sub::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 14px; }
+.site-nav .has-sub:nth-last-child(-n+2) .sub { left: auto; right: -14px; }
 .site-nav .sub a { display: flex; gap: 10px; line-height: 1.5; }
 .site-nav .sub .n { color: var(--num); }
 .site-nav .sub a:hover .n, .site-nav .sub a:focus-visible .n, .site-nav .sub a.current .n { color: inherit; }
@@ -268,13 +269,17 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; font-variant-numeric: tab
 .chapters { list-style: none; padding: 0; margin: 0 0 96px; border-top: 1px solid var(--line); max-width: var(--main-w); }
 .chapters li { display: flex; gap: 18px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
 .chapters .n { color: var(--num); min-width: 2ch; }
-/* Chapter sections (Price, Trade, Volatility): each chapter with its sub-sections, in two columns. */
+/* Chapter sections (Price, Volatility, Trade): each chapter with its sub-sections, in two columns. */
 .chapters > li > div { color: var(--ink); }
 .chapters .steps { list-style: none; margin: 10px 0 2px; padding: 0; columns: 2; column-gap: 40px; font-size: 13px; counter-reset: step; }
 .chapters .steps li { display: block; margin: 0 0 4px; padding: 0; border: 0; counter-increment: step; break-inside: avoid; }
 .chapters .steps li::before { content: counter(step, decimal-leading-zero); color: var(--num); margin-right: 10px; }
 .chapters .steps a { color: var(--muted); }
 .chapters .steps a:hover { color: var(--accent); }
+/* The path through the site (ui.js nextSection): under the last page of a section, the next one. */
+.next-section { max-width: var(--main-w); margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; }
+.next-section.after-nav { margin-top: 20px; padding-top: 0; border-top: 0; }
+.container > main > .next-section:not(.after-nav) { margin-bottom: 72px; }
 /* The 404 page: the six sections, each with its sentence. */
 .not-found p { margin: 2px 0 0; }
 

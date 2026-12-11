@@ -12,10 +12,10 @@ GreekLab is an interactive manual of options: what each product is, how it is pr
 | 01 | Vanillas | Calls and puts, and the strategies built from them. Forty pages, ten Greeks each. |
 | 02 | Exotics | Digitals, barriers, averages and structured notes: how each is priced, and how a desk replicates it. |
 | 03 | Price | One option, every method: closed form, trees, PDEs, Monte Carlo and Fourier, then barriers and Asians. |
-| 04 | Trade | Set up a systematic option strategy one step at a time, the way a desk does, test it on real option prices, and read its P&L as a distribution. |
-| 05 | Volatility | Recover rates from box spreads, then build the implied volatility surface from raw option quotes, step by step. |
+| 04 | Volatility | Recover rates from box spreads, then build the implied volatility surface from raw option quotes, step by step. |
+| 05 | Trade | Set up a systematic option strategy one step at a time, the way a desk does, test it on real option prices, and read its P&L as a distribution. |
 
-Vanillas and Exotics are catalogues: one page per product, each with its Greek pages. Price, Trade and Volatility are made of chapters, listed on each section's landing page.
+Vanillas and Exotics are catalogues: one page per product, each with its Greek pages. Price, Volatility and Trade are made of chapters, listed on each section's landing page.
 
 ## Run it locally
 
@@ -67,8 +67,8 @@ basics/                 conventions, notation, moneyness, Black-Scholes and the 
 vanillas/, exotics/     the catalogues, one HTML file per product, greek.html for its Greek pages,
                         _template.html for a new one; exotics/barriers.html explains the barriers
 price/                  the Price landing and its two chapters (vanillas.html, exotics.html)
-trade/                  the Trade landing, the guide (guide.html) and the note on P&L distributions
 volatility/             the Volatility landing, the note on box spreads and the surface tutorial
+trade/                  the Trade landing, the guide (guide.html) and the note on P&L distributions
 assets/css/             greeklab.css (the design system), and one sheet per larger page
 assets/js/              the engines, the charts and the page scripts
 assets/fonts/, vendor/  JetBrains Mono, D3 and KaTeX

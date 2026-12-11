@@ -24,17 +24,19 @@
 
 ## Sections
 - Two kinds of section landing. Catalogue sections (Vanillas, Exotics): cards. Chapter sections (Price,
-  Trade, Volatility): page head (number, title, one sentence, tag), "Chapters", then each chapter linked
+  Volatility, Trade): page head (number, title, one sentence, tag), "Chapters", then each chapter linked
   with its sub-sections linked to their anchors in two columns (ol.chapters, .steps in greeklab.css).
-- Chapters: Price 01 Theory and vanillas (price/vanillas.html), 02 Exotics (price/exotics.html); Trade 01
-  The guide (trade/guide.html), 02 Kernel density estimation of option PnL (trade/pnl-distribution.html);
-  Volatility 01 box spreads, 02 the surface. Every chapter page: breadcrumb Section / Chapter, and the
+- Chapters: Price 01 Theory and vanillas (price/vanillas.html), 02 Exotics (price/exotics.html); Volatility
+  01 box spreads, 02 the surface; Trade 01 The guide (trade/guide.html), 02 Kernel density estimation of
+  option PnL (trade/pnl-distribution.html). Every chapter page: breadcrumb Section / Chapter, and the
   chapter navigation at the bottom (prev · 01 02 · next, Back to Section).
+- Order: 00 Basics, 01 Vanillas, 02 Exotics, 03 Price, 04 Volatility, 05 Trade (folders unchanged). The last
+  page of each section ends with "Next section: … →" (ui.js nextSection); Trade's leads back to the landing.
 
 ## Strategy pages
 - Sections: 00 Basics, 01 Vanillas (40 pages: calls, puts and the strategies built from
   them), 02 Exotics (24 pages: four digitals, four Asians, twelve barriers, four structured
-  notes, plus the explainer exotics/barriers.html), then Price, Trade, Volatility. Each
+  notes, plus the explainer exotics/barriers.html), then 03 Price, 04 Volatility, 05 Trade. Each
   page is <section>/<slug>.html; CATALOGUE entries carry their section.
 - assets/js/strategy.js renders every page from the content slots of <section>/<slug>.html
   (contract: docs/strategy-template.md). No per-strategy layout or chart code.
