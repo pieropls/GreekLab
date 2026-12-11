@@ -46,7 +46,13 @@ export function injectHeader() {
   }).join('');
   const header = document.createElement('header');
   header.className = 'site-header';
-  header.innerHTML = `<div class="inner"><a class="logo" href="${ROOT.pathname}">GreekLab</a><nav class="site-nav" aria-label="Sections">${links}</nav></div>`;
+  // The wordmark and a small house: one link home, relative to the page (so it works under
+  // any root, /GreekLab/ on GitHub Pages included); aria-current on the landing page itself.
+  const depth = rel.split('/').length - 1;
+  const home = depth ? '../'.repeat(depth) : './';
+  const onHome = rel === '' || rel === 'index.html';
+  const house = '<svg class="home-icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M1.5 6.6 7 2l5.5 4.6M3 5.4V12h3V8.6h2V12h3V5.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  header.innerHTML = `<div class="inner"><a class="logo" href="${home}" aria-label="GreekLab home" title="Home"${onHome ? ' aria-current="page"' : ''}>${house}<span>GreekLab</span></a><nav class="site-nav" aria-label="Sections">${links}</nav></div>`;
   // Keyboard: Escape closes the open menu (focus back on its section link); the arrow keys
   // move between the section link and its items. The menu opens again when the pointer or
   // the focus leaves and comes back.
