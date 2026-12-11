@@ -80,6 +80,8 @@ code {
 }
 
 ::selection { background: rgba(47, 91, 234, 0.15); }
+/* One keyboard focus ring everywhere: links, cards, chips, buttons, toggles. */
+:where(a, button, summary, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
@@ -154,11 +156,10 @@ code {
 .logo { font-weight: 700; color: var(--ink); letter-spacing: -0.02em; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
 .logo:hover { text-decoration: none; }
 /* The house left of the wordmark takes the section links' states: muted, ink on hover, accent
-   on the landing page; the link's focus ring is theirs too. */
+   on the landing page. */
 .logo .home-icon { flex: none; display: block; color: var(--muted); }
 .logo:hover .home-icon { color: var(--ink); }
 .logo[aria-current='page'] .home-icon { color: var(--accent); }
-.logo:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 .site-nav { display: flex; gap: 22px; font-size: 13px; }
 .site-nav a { color: var(--muted); }
 .site-nav a:hover { color: var(--ink); text-decoration: none; }
@@ -174,7 +175,6 @@ code {
 .site-nav .sub a:hover .n, .site-nav .sub a:focus-visible .n, .site-nav .sub a.current .n { color: inherit; }
 .site-nav .has-sub:hover .sub, .site-nav .has-sub:focus-within .sub { display: flex; }
 .site-nav .has-sub.closed .sub { display: none; }
-.site-nav a:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
 /* One scale for figures, every page: a title above (15px bold, sentence case), the caption
    below (13px muted, 8px under the figure); big readouts 32px bold, small ones 22px bold. */
@@ -199,8 +199,6 @@ body:has(> .site-header)::before { display: none; }
 /* Gains and losses in text. */
 .up { color: var(--pos); }
 .down { color: var(--neg); }
-/* Keyboard focus on chips, as on links. */
-.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 table.r1 :is(td, th):nth-child(1) { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Tags: direction filled, volatility outlined, further kinds (a barrier regime, capital at risk) outlined in grey. */

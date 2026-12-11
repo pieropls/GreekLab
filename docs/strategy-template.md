@@ -27,7 +27,7 @@ const LIVE = {
 
 ## 2. Page
 
-Copy `vanillas/_template.html` to `vanillas/<slug>.html` (an exotic: `exotics/_template.html` to `exotics/<slug>.html`), then set `data-slug="<slug>"`, the `<title>` (`<Name> · GreekLab`) and the meta description. The catalogue links to `<slug>.html` as soon as the strategy is in `LIVE`.
+Copy `vanillas/_template.html` to `vanillas/<slug>.html` (an exotic: `exotics/_template.html` to `exotics/<slug>.html`), then set `data-slug="<slug>"`, the `<title>` (`<Name> · Vanillas · GreekLab`, or `· Exotics ·`) and the meta description. The catalogue links to `<slug>.html` as soon as the strategy is in `LIVE`.
 
 ## 3. Slots (markup contract)
 

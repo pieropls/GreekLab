@@ -12,7 +12,7 @@ const SECTIONS = [
 ];
 
 // Every section's link opens a menu of its parts (hover or keyboard focus; Escape closes it,
-// the arrow keys move inside it): Basics its sections, Vanillas and Exotics their families
+// the arrow keys move inside it; its items are out of the Tab order, so Tab goes section to section): Basics its sections, Vanillas and Exotics their families
 // (anchors on the catalogue, charts.js catalogueCards), Price, Trade and Volatility their
 // chapters. Shown as "01 Theory and vanillas". Written as objects so that the header test of
 // tests/bs.test.mjs, which reads the [slug, Name] pairs above, sees the six sections only;
@@ -40,7 +40,7 @@ export function injectHeader() {
     const items = MENUS[slug].map(({ href, label }, i) => {
       const url = new URL(href, ROOT);
       const on = !url.hash && url.pathname === here;
-      return `<a href="${url.pathname}${url.hash}"${on ? ' class="current" aria-current="page"' : ''}><span class="n">${String(i + 1).padStart(2, '0')}</span>${label}</a>`;
+      return `<a href="${url.pathname}${url.hash}" tabindex="-1"${on ? ' class="current" aria-current="page"' : ''}><span class="n">${String(i + 1).padStart(2, '0')}</span>${label}</a>`;
     }).join('');
     return `<span class="nav-item has-sub">${link}<span class="sub" aria-label="${name}: parts">${items}</span></span>`;
   }).join('');

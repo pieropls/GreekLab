@@ -16,7 +16,6 @@
 .vol-bar .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .vol-bar .blabel { font-size: 12px; color: var(--muted); margin: 0 6px 0 0; }
 .vol-bar .sel-label { margin-left: 18px; }
-.pipe button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Pipeline indicator: ten dots, filled when a step's result is ready. */
 .pipe { display: flex; align-items: center; gap: 0; position: relative; }
