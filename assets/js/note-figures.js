@@ -166,7 +166,7 @@ function widthAndKde(fig, d) {
     series: [{ id: 'kde', label: 'density', color: C.ink, width: 2, points: curve(sp, b, dom, 100) }],
     markers: [{ id: 'med', axis: 'x', value: d.stats.median_bp, label: `median ${nf(d.stats.median_bp)} bp`, pos: 'top', anchor: 'start' }],
   }, false);
-  line(fig, `Ours: ${nf(d.counts.pairs)} pairs; spread = 10⁴ log(ask / bid) / τ; median ${nf(d.stats.median_bp)} bp. Gaussian KDE, Scott's bandwidth ${nf(b, 1)} bp. Both panels stop at the 99.5th percentile, ${nf(m.out)} pairs beyond (up to ${nf(d.stats.max_bp)} bp).`);
+  line(fig, `Ours: ${nf(d.counts.pairs)} pairs; spread = 10⁴ ln(ask / bid) / τ; median ${nf(d.stats.median_bp)} bp. Gaussian KDE, Scott's bandwidth ${nf(b, 1)} bp. Both panels stop at the 99.5th percentile, ${nf(m.out)} pairs beyond (up to ${nf(d.stats.max_bp)} bp).`);
 }
 
 // 4. Midpoint parity residuals by strike, and their density.
@@ -275,7 +275,7 @@ function tenorAndIndex(fig, d) {
     ranges: E.map((e, k) => ({ id: e.fixing, x: x[k], lo: e.carry_lo, hi: e.carry_hi, color: LIGHT })),
     series: [],
   }, false);
-  line(fig, `Carry = log(F / S) / τ. Blue: against our 15:45 index level; grey: against the 16:00 close (${nf(d.index_close, 2)}), as her text does. Bars: the range every strike's bid and ask allows.`);
+  line(fig, `Carry = ln(F / S) / τ. Blue: against our 15:45 index level; grey: against the 16:00 close (${nf(d.index_close, 2)}), as her text does. Bars: the range every strike's bid and ask allows.`);
 }
 
 // ---------------------------------------------------------------------------
