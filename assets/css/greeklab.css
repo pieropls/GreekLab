@@ -50,6 +50,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 /* hidden always hides, whatever display a class sets (a hidden chip, a hidden fold). */
 [hidden] { display: none !important; }
+/* b marks a value in a sentence or a card (written by the pages' scripts): ink, regular, tabular. */
+b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h) + 24px); }
 
@@ -378,7 +380,7 @@ table.termsheet td:first-child { color: var(--muted); }
 .outcome { margin: 0 0 24px; }
 .outcome-bar { display: flex; height: 28px; border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
 .outcome-bar span { display: flex; align-items: center; justify-content: center; min-width: 0; font-size: 11px; }
-.outcome-bar b { font-weight: 400; white-space: nowrap; }
+.outcome-bar b { white-space: nowrap; }
 .outcome-list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; }
 .outcome-list i { display: inline-block; width: 10px; height: 10px; border-radius: 1px; }
 
@@ -480,7 +482,7 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
 .plot svg { display: block; width: 100%; height: auto; overflow: visible; }
 /* Hover readout: header with symbol and unit, then one 3-column row per series.
    Explicit classes only (no positional selectors), plain text only (no KaTeX). */
-.plot .tip {
+:is(.plot, .s3d) .tip {
   position: absolute;
   z-index: 2;
   pointer-events: none;
@@ -494,18 +496,18 @@ table.map td.o3, .map-legend .o3 { background: #F3F6FE; }
   opacity: 0;
   transition: opacity 100ms;
 }
-.plot .tip.show { opacity: 1; }
-.plot .tip .head { color: var(--muted); margin-bottom: 2px; white-space: nowrap; }
-.plot .tip .row { display: grid; grid-template-columns: 24px auto auto; column-gap: 10px; align-items: center; }
-/* Rows share one set of columns, so swatches, labels and values line up exactly. */
+:is(.plot, .s3d) .tip.show { opacity: 1; }
+:is(.plot, .s3d) .tip .head { color: var(--muted); margin-bottom: 2px; white-space: nowrap; }
+:is(.plot, .s3d) .tip .row { display: grid; grid-template-columns: 24px auto auto; column-gap: 10px; align-items: center; }
+/* The plot readout and the tutorial's 3D readout share one tooltip style. Rows share one set of columns, so swatches, labels and values line up exactly. */
 @supports (grid-template-columns: subgrid) {
   .plot .tip { display: grid; grid-template-columns: 24px auto auto; column-gap: 10px; }
   .plot .tip .head { grid-column: 1 / -1; }
   .plot .tip .row { grid-column: 1 / -1; grid-template-columns: subgrid; }
 }
-.plot .tip .sw { display: flex; align-items: center; }
-.plot .tip .lab { color: var(--muted); white-space: nowrap; }
-.plot .tip .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.plot, .s3d) .tip .sw { display: flex; align-items: center; }
+:is(.plot, .s3d) .tip .lab { color: var(--muted); white-space: nowrap; }
+:is(.plot, .s3d) .tip .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .plot .tip .row.hi .lab, .plot .tip .row.hi .val { color: var(--ink); font-weight: 700; }
 
 .axis text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
@@ -749,7 +751,7 @@ table td .muted { margin-right: 10px; }
 .bar-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bar-row + .bar-row { margin-top: 8px; }
 .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.bar-group .blabel, .ctl-chips .blabel { font-size: 12px; color: var(--muted); margin: 0 6px 0 0; }
+.blabel { font-size: 12px; color: var(--muted); margin: 0 6px 0 0; }
 .chip.go { color: var(--accent); border-color: var(--accent); }
 .chip.go:hover { color: var(--bg); background: var(--accent); }
 .trade section:first-of-type h2 { margin-top: 48px; }

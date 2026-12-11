@@ -43,7 +43,6 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-card .name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; line-height: 1.35; }
 .g-card .text { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .g-card .facts { font-size: 11px; color: var(--muted); line-height: 1.5; }
-.g-card .facts b { font-weight: 400; color: var(--ink); }
 .g-card .facts .wait { display: block; min-height: 82px; }
 .g-card .spark { width: 100%; height: 40px; display: block; }
 .g-card .spark path { fill: none; stroke: var(--ink); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
