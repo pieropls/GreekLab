@@ -41,7 +41,7 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .fig .chart-note { display: flex; align-items: center; justify-content: center; text-align: center; border: 1px dashed var(--line); border-radius: 2px; padding: 24px; box-sizing: border-box; }
 .vol .fig .chart-note:empty { display: none; }
 .vol .fig .controls { margin: 0 0 20px; }
-.vol .fig-caption { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.vol .fig-caption { margin: 8px 0 0; }
 .vol .fig-expiry { font-size: 13px; margin: 0 0 8px; }
 .vol .solve-how { margin: 0 0 14px; }
 .vol .readouts { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 13px; margin: 0 0 14px; }
@@ -122,7 +122,7 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 /* The VIX (step 10) */
 .vol .vix-result { display: flex; gap: 56px; align-items: baseline; margin: 8px 0 18px; }
 .vol .vix-result .k { font-size: 13px; color: var(--muted); display: block; margin-bottom: 2px; }
-.vol .vix-result .v { font-size: 40px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.vol .vix-result .v { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .vol .vix-result .ours .v { color: var(--accent); }
 .vol .vix-steps { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
 .vol .vix-steps b { font-weight: 400; color: var(--ink); }

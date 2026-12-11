@@ -169,6 +169,13 @@ code {
 .site-nav .has-sub.closed .sub { display: none; }
 .site-nav a:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
+/* One scale for figures, every page: a title above (15px bold, sentence case), the caption
+   below (13px muted, 8px under the figure); big readouts 32px bold, small ones 22px bold. */
+.fig-title, .chart-title, .sketch figcaption { font-size: 15px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+figcaption, .fig-caption, .plot-caption { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.sketch figcaption { line-height: 1.4; }
+button, input, select, textarea { font-family: inherit; }
+
 /* Tags: direction filled, volatility outlined, status muted. */
 
 .tag {
@@ -312,7 +319,7 @@ p.def-same { color: var(--muted); font-size: 14px; }
    (caption above the controls, readout under them; the difference in its sign colour). */
 table.termsheet td:first-child { color: var(--muted); }
 .replica-caption { margin: 0 0 12px; }
-.plot-caption { margin: 4px 0 0; }
+.plot-caption { margin: 8px 0 0; }
 .replica-readout { margin: -14px 0 8px; }
 .replica-readout .up { color: var(--pos); }
 .replica-readout .down { color: var(--neg); }
@@ -321,7 +328,7 @@ table.termsheet td:first-child { color: var(--muted); }
 /* How barriers work: 2 x 2 payoff sketches (the four that trade under their sentence). */
 .sketches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 8px 0 24px; }
 .sketch { margin: 0; }
-.sketch figcaption { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+.sketch figcaption { margin-bottom: 2px; }
 .sketches.four .sketch { display: flex; flex-direction: column; }
 .sketches.four .sketch p { flex: 1; }
 
@@ -609,7 +616,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .crumbs { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
 .crumbs a { color: var(--muted); }
 .crumbs a:hover { color: var(--accent); }
-.greek-head h1 { font-size: 40px; letter-spacing: -0.03em; margin-bottom: 14px; }
+.greek-head h1 { font-size: 44px; letter-spacing: -0.03em; margin-bottom: 14px; }
 .greek-head h1 .katex { font-size: 0.9em; }
 .greek-head .tags { align-items: center; }
 /* Definition chip: outlined pill, transparent, linking to the Basics definition. */
@@ -686,7 +693,7 @@ input.num.date { width: 12ch; text-align: left; }
 .builder-error:empty { display: none; }
 
 .kpi { display: flex; flex-direction: column; gap: 6px; }
-.kpi .v { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .v { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .kpi .l { font-size: 12px; color: var(--muted); }
 .trade .up { color: var(--pos); }
 .trade .down { color: var(--neg); }
@@ -736,7 +743,6 @@ ol.rules li { margin: 0 0 6px; }
 
 .kpis.five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; margin: 8px 0 28px; }
 .kpis.five .kpi { gap: 4px; }
-.kpis.five .kpi .v { font-size: 32px; }
 .kpi .vs { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .kpi .l { color: var(--ink); font-weight: 700; margin-top: 6px; }
 .kpi .d { font-size: 11px; color: var(--muted); line-height: 1.5; }
@@ -794,7 +800,7 @@ details.derivation .todo { margin: 0; }
 .price .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .price .panel { min-width: 0; }
 .price .panel-title { color: var(--muted); margin: 0 0 4px; }
-.chart-title { font-size: 14px; font-weight: 700; margin: 28px 0 4px; }
+.chart-title { margin: 28px 0 4px; }
 .chart-sub { margin: 0 0 8px; }
 .pchart { margin: 0 0 12px; }
 .pchart .plot { position: relative; }
@@ -831,7 +837,7 @@ details.derivation .todo { margin: 0; }
 
 /* Page 2, 01 What works where: error levels in the accent (darker = more accurate), grey for
    n.a., hatched grey for a method that breaks. */
-.ww { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0 8px; }
+.ww { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 8px; }
 .ww th, .ww td { border: 1px solid var(--line); padding: 8px 6px; text-align: center; vertical-align: middle; }
 .ww thead th { font-weight: 700; }
 .ww th:first-child { width: 25%; text-align: left; font-weight: 400; }
