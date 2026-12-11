@@ -237,7 +237,8 @@ section('her ten figures: the files of _gen/notes/', () => {
   // 8 and 9. the short straddle: 155 entries, 2 Jan to 15 Aug 2025, three horizons.
   const ss = J('kde-short-straddle');
   check('short-straddle: 155 entries, 2 Jan to 15 Aug 2025, as her text', ss.dates.length === 155 && ss.counts.entries === 155 && ss.dates[0] === '2025-01-02' && ss.dates.at(-1) === '2025-08-15');
-  for (const h of [1, 5, 10]) check(`short-straddle: H = ${h}, one finite outcome per entry`, ss[`H${h}`].length === 155 && finite(ss[`H${h}`]));
+  for (const h of [1, 2, 3, 4, 5, 10]) check(`short-straddle: H = ${h}, one finite outcome per entry`, ss[`H${h}`].length === 155 && finite(ss[`H${h}`]));
+  check('short-straddle: the calendar runs from the first entry to the last mark, 29 Aug 2025 (her final exit)', ss.days[0] === ss.dates[0] && ss.days.length >= ss.dates.length + 5 && ss.days.includes('2025-08-29') && ss.dates.every((x, k) => ss.days[k] === x));
   check('short-straddle: the first entry expires 21 Feb 2025, as hers', ss.first.date === '2025-01-02' && ss.first.expiry === '2025-02-21' && Math.abs(ss.first.premium - (ss.first.call + ss.first.put)) < 0.011);
   const sorted = [...ss.H5].sort((a, c) => a - c);
   check('short-straddle: the five-day median positive and the mean negative, as hers', sorted[77] > 0 && ss.H5.reduce((a, c) => a + c, 0) < 0);

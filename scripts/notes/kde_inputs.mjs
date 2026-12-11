@@ -25,9 +25,10 @@ mkdirSync(OUT, { recursive: true });
 // in % of the entry day's spot, so dollars = x / 100 x S x 100.
 {
   const st = strat('short-straddle', '2025-01-02', '2025-08-15');
-  const runs = Object.fromEntries([1, 5, 10].map((H) => [H, entryPnl(s, st, H, { step: STEP })]));
+  // 1 to 5 days: the daily marks of the wealth path over five-day rolls; 1, 5 and 10: the densities.
+  const runs = Object.fromEntries([1, 2, 3, 4, 5, 10].map((H) => [H, entryPnl(s, st, H, { step: STEP })]));
   const dates = runs[1].entries.map((e) => e.date);
-  for (const H of [5, 10]) if (runs[H].entries.map((e) => e.date).join() !== dates.join()) throw new Error(`H = ${H}: other entry dates`);
+  for (const H of [2, 3, 4, 5, 10]) if (runs[H].entries.map((e) => e.date).join() !== dates.join()) throw new Error(`H = ${H}: other entry dates`);
   const usd = (H) => runs[H].entries.map((e) => r2(e.x * s.S[e.i]));
   // The first entry, drawn as the payoff map: its strike, expiry and premium (points).
   const i = runs[1].entries[0].i;
@@ -40,10 +41,12 @@ mkdirSync(OUT, { recursive: true });
   writeFileSync(new URL('kde-short-straddle.json', OUT), JSON.stringify({
     figure: 'short-straddle',
     source: 'GreekLab SPX surface (_gen/trade/spx-surface.bin, 15:45 New York), the Trade engine (assets/js/backtest.js entryPnl)',
-    note: 'Sell one at-the-money call and put on the monthly expiry (the third Friday at least 20 days away) every trading day from 2 Jan to 15 Aug 2025; mark both at mid H trading days later (settled at expiry if earlier). Dollars per straddle, multiplier 100, no costs, no funding.',
+    note: 'Sell one at-the-money call and put on the monthly expiry (the third Friday at least 20 days away) every trading day from 2 Jan to 15 Aug 2025; mark both at mid H trading days later (settled at expiry if earlier); H = 1 to 5 and 10. Dollars per straddle, multiplier 100, no costs, no funding.',
     counts: { entries: dates.length, refused: runs[1].refused.length },
     first: { date: s.dates[i], S: r2(s.S[i]), K, expiry: isoOf(expiry), call: r2(call), put: r2(put), premium: r2(call + put) },
-    dates, H1: usd(1), H5: usd(5), H10: usd(10),
+    // The trading days from the first entry to ten after the last: entry k is marked H days later on days[k + H].
+    days: s.dates.slice(runs[1].entries[0].i, runs[1].entries.at(-1).i + 11),
+    dates, H1: usd(1), H2: usd(2), H3: usd(3), H4: usd(4), H5: usd(5), H10: usd(10),
   }));
   console.log(`short straddle: ${dates.length} entries ${dates[0]} to ${dates.at(-1)}, first K ${K} expiry ${isoOf(expiry)} premium ${r2(call + put)}`);
 }

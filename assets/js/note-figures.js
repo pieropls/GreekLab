@@ -304,23 +304,26 @@ function shortStraddle(fig, d) {
     fill: 'pay',
     markers: [{ id: 'K', axis: 'x', value: K, label: `strike ${nf(K)}`, pos: 'top', anchor: 'start', cls: 'strike' }],
   }, false);
-  // Rolls: the entries 0, 5, 10, … each held five trading days; one package against an
-  // account of $1,000,000, kept at one package (adds) or scaled with equity (compounds).
+  // Rolls: the entries 0, 5, 10, … each held five trading days and marked every day; one
+  // package against an account of $1,000,000, kept at one package (adds) or scaled with
+  // equity (compounds), as hers.
   const W0 = 1e6;
-  const idx = d.dates.map((_, k) => k).filter((k) => k % 5 === 0);
   const day = d.dates.map(dayNumber);
-  const at = idx.map((k, j) => (idx[j + 1] != null ? day[idx[j + 1]] : day[k] + 7));
+  const cal = d.days.map(dayNumber);
   let a = W0, b = W0;
-  const one = [[day[0], W0 / 1e6]], scaled = [[day[0], W0 / 1e6]];
-  idx.forEach((k, j) => {
+  const one = [[cal[0], 1]], scaled = [[cal[0], 1]];
+  for (let k = 0; k < d.dates.length; k += 5) {
+    for (let h = 1; h <= 5; h++) {
+      const x = d[`H${h}`][k];
+      one.push([cal[k + h], (a + x) / 1e6]);
+      scaled.push([cal[k + h], (b * (1 + x / W0)) / 1e6]);
+    }
     a += d.H5[k];
     b *= 1 + d.H5[k] / W0;
-    one.push([at[j], a / 1e6]);
-    scaled.push([at[j], b / 1e6]);
-  });
+  }
   const xs = one.map((p) => p[0]);
   pb.render({
-    x: { ...dateAxis(xs, 'roll date'), snap: snapper(xs) },
+    x: { ...dateAxis(xs, 'trading day, five-day rolls'), snap: snapper(xs) },
     y: { label: 'equity ($ millions)', free: true, domain: d3.extent([...one, ...scaled].map((p) => p[1])), format: d3.format('.3f') },
     tip: { head: (v) => fmtDate(isoOf(v)), val: (v) => `$${nf(v * 1e6)}` },
     series: [{ id: 'one', label: 'one package', color: C.ink, width: 2, points: one }, { id: 'scaled', label: 'equity-scaled', color: C.accent, width: 1.5, dash: '6 4', points: scaled }],
