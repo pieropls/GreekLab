@@ -20,7 +20,7 @@
   <details class="derivation">, shown collapsed.
 
 ## Data
-- No raw market data in the repo or on the site: no file of quotes (bid, ask, sizes) from Databento. Derived results are fine (implied vols, fits, grids, statistics). At most 10 rows of real quotes may appear as an example.
+- No raw market data in the repo or on the site: no file of quotes (bid, ask, sizes) from Databento. Derived results are fine (implied vols, fits, grids, statistics). At most 10 rows of real quotes may appear as an example; one exception, set by the batch-14 spec: _gen/notes/box-daily-paths.json, one call and put's daily bid and ask at one strike over one month (20 rows), the first figure of the box-spread note.
 
 ## Sections
 - Two kinds of section landing. Catalogue sections (Vanillas, Exotics): cards. Chapter sections (Price,
@@ -133,9 +133,11 @@
 
 ## Notes
 - Isabella Lai's notes: volatility/box-spreads.html and trade/pnl-distribution.html, her LaTeX converted
-  verbatim (math between \( \) and \[ \] only, rendered by notes.js), her data figures as images in
-  assets/img/notes/; no bylines. Each ends with GreekLab's own section "On GreekLab's data". Methods in
-  kde.js and box.js (pure).
+  verbatim (math between \( \) and \[ \] only, rendered by notes.js); no bylines. Each ends with GreekLab's
+  own section "On GreekLab's data". Methods in kde.js and box.js (pure).
+- Her ten data figures are native (note-figures.js, charts.js Plot): a title above, her caption below,
+  then our numbers next to hers. Data: scripts/notes/build_figures.py (SPX 15:45 snapshot of 29 Aug 2025,
+  then kde_inputs.mjs, the Trade engine) writes _gen/notes/; every density is kde.js's.
 
 ## Volatility page
 - volatility/surface.html builds the SPX surface live (vol-page.js; pipeline vol.js in vol-worker.js, bit for bit with scripts/vol/surface.py on _gen/vol/; 3D vol-surface3d.js; vol.css: the only page with colour: viridis, --call, --put).

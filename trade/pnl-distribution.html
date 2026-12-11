@@ -53,8 +53,7 @@ x_i(H)=V_{t_i+H}-V_{t_i}+C_{i,H},
 
 <section id="three-displays-of-one-trade">
 <h2><span class="n">02</span>Three displays of one trade</h2>
-<figure>
-<img src="../assets/img/notes/short-straddle.png" alt="Short straddle: expiry payoff map, one funded-account wealth path over five-trading days rolls, 1-, 5- and 10-trading days KDEs, and five-trading days outcomes by entry date." width="1944" height="1197" loading="lazy">
+<figure data-fig="short-straddle" aria-label="Short straddle: expiry payoff map, one funded-account wealth path over five-trading days rolls, 1-, 5- and 10-trading days KDEs, and five-trading days outcomes by entry date.">
 <figcaption>Short straddle: expiry payoff map, one funded-account wealth path over five-trading days rolls, 1-, 5- and 10-trading days KDEs, and five-trading days outcomes by entry date.</figcaption>
 </figure>
 <div class="table-wrap">
@@ -133,8 +132,7 @@ p_{\rm KDE}(L)=\mathbb P(\widetilde X\le-L)=\sum_iw_i\,\Phi\!\left(\frac{-L-x_i}
 w_{(1)}\,\Phi\!\left(\frac{-L-x_{(1)}}{b}\right)\;\le\;p_{\rm KDE}(L)\;\le\;\Phi\!\left(\frac{-L-x_{(1)}}{b}\right).
 \]</div>
 <p>Beyond the worst observed loss, the KDE tail decays like a single Gaussian of scale \(b\) centred on that one outcome. The tail's shape past the sample comes from the kernel, not the data. Changing it requires scenarios, which the next section supplies.</p>
-<figure>
-<img src="../assets/img/notes/bandwidth-and-left-tail.png" alt="Bandwidth sensitivity of the five-trading days short-straddle KDE, and its left-tail probability against the empirical CDF." width="1944" height="603" loading="lazy">
+<figure data-fig="bandwidth-and-left-tail" aria-label="Bandwidth sensitivity of the five-trading days short-straddle KDE, and its left-tail probability against the empirical CDF.">
 <figcaption>Bandwidth sensitivity of the five-trading days short-straddle KDE, and its left-tail probability against the empirical CDF.</figcaption>
 </figure>
 <p><em>Expected shortfall.</em> Let \(m_\alpha(X)=\alpha^{-1}\int_0^\alpha F_X^{-1}(u)\,du\) be the mean of the worst fraction \(\alpha\) of signed PnL; the loss expected shortfall is \(\mathrm{ES}_\alpha=-m_\alpha\). For 155 equal-weight outcomes at \(\alpha=5\%\), \(n\alpha=7.75\): sum the seven worst and 75% of the eighth, then divide by 7.75. Rockafellar and Uryasev's representation</p>
@@ -213,8 +211,7 @@ U=\min\!\left(1,\max\!\left(0,\frac{\mathrm{SET}-K}{W}\right)\right),\qquad \mat
 \]</div>
 <p>of its probability to payoffs below zero or above the full width, which the contract cannot pay. The empirical CDF shows the atoms as jumps and needs no bandwidth. These are common endpoints in normalized payoff; the dollar endpoints depend on each entry's width and premium.</p>
 <p>The 135 entries share seven settlement dates, and within a date every entry's \(U\) is a function of the same SET. The 38 zero payoffs come from the March 21 and April 17 expiries. The sample holds seven draws of the settlement, not 135, and any confidence statement should be sized to that.</p>
-<figure>
-<img src="../assets/img/notes/expiry-atoms.png" alt="Normalized call-spread settlement payoffs: empirical against Gaussian-smoothed CDF, and payoffs grouped by shared expiry." width="1944" height="603" loading="lazy">
+<figure data-fig="expiry-atoms" aria-label="Normalized call-spread settlement payoffs: empirical against Gaussian-smoothed CDF, and payoffs grouped by shared expiry.">
 <figcaption>Normalized call-spread settlement payoffs: empirical against Gaussian-smoothed CDF, and payoffs grouped by shared expiry.</figcaption>
 </figure>
 </section>

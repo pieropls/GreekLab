@@ -7,6 +7,7 @@ import { kde, kdeCdf, scott, moments, ecdf, pObs, pKde, esEmp, esKde, weightsOf 
 import { normPdf } from '../assets/js/bs.js';
 import { mulberry32, polar } from '../assets/js/mc.js';
 import { example, EXAMPLE, syntheticQuotes, midpointFit, parityBounds } from '../assets/js/box.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 let passed = 0;
 const failures = [];
@@ -186,6 +187,73 @@ section('box note: the worked 3-strike example reproduces every printed value', 
   let nf = '';
   try { midpointFit([1, 2], [{ lo: 1, hi: 1 }, { lo: 2, hi: 2 }]); } catch (err) { nf = err.message; }
   check('a rising line has no positive discount', /nonpositive/.test(nf), nf);
+});
+
+// Batch 14: the data of her ten figures, rebuilt natively (assets/js/note-figures.js) from
+// _gen/notes/ (scripts/notes/build_figures.py, kde_inputs.mjs): each file's shape, finite values
+// and the counts its caption states; no quote outside the one example; no image left.
+section('her ten figures: the files of _gen/notes/', () => {
+  const dir = new URL('../_gen/notes/', import.meta.url);
+  const J = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, dir), 'utf8'));
+  const finite = (a) => a.length > 0 && a.every(Number.isFinite);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+  check('eight files', files.join() === 'box-daily-paths.json,box-discount-and-rate.json,box-funding-curve.json,box-parity-residuals.json,box-tenor-and-index.json,box-width-and-kde.json,kde-expiry-atoms.json,kde-short-straddle.json', files.join());
+  for (const f of files) {
+    const text = readFileSync(new URL(f, dir), 'utf8');
+    const quotes = /"(bid|ask|call_bid|call_ask|put_bid|put_ask|bid_size|ask_size)"/.test(text);
+    check(`${f}: no quote outside the daily-paths example`, f === 'box-daily-paths.json' || !quotes);
+  }
+  // 1. daily-paths: 20 days of one call and put, the index.
+  const dp = J('box-daily-paths');
+  check('daily-paths: 20 trading days, 4 to 29 Aug 2025', dp.dates.length === 20 && dp.counts.days === 20 && dp.dates[0] === '2025-08-04' && dp.dates.at(-1) === '2025-08-29');
+  for (const k of ['call_bid', 'call_ask', 'put_bid', 'put_ask', 'index_close', 'index_1545']) check(`daily-paths: ${k} finite, one per day`, dp[k].length === 20 && finite(dp[k]));
+  check('daily-paths: bid <= ask', dp.call_bid.every((b, i) => b <= dp.call_ask[i]) && dp.put_bid.every((b, i) => b <= dp.put_ask[i]));
+  check('daily-paths: strike 6,500, expiry 21 Nov 2025', dp.strike === 6500 && dp.expiry === '2025-11-21');
+  // 2 and 5. discount-and-rate (pair-density draws the same pairs): 15,390 pairs over 192 strikes,
+  // the rate of each pair -ln D / tau_c.
+  const dr = J('box-discount-and-rate');
+  check('discount-and-rate: 15,390 pairs over 192 strikes, as her caption', dr.counts.pairs === 15390 && dr.counts.strikes === 192 && dr.width.length === 15390 && dr.D.length === 15390 && dr.rate.length === 15390);
+  check('discount-and-rate: finite, widths >= 100', finite(dr.width) && finite(dr.D) && finite(dr.rate) && dr.width.every((w) => w >= 100));
+  let worst = 0;
+  dr.D.forEach((D, i) => { worst = Math.max(worst, Math.abs(100 * (-Math.log(D) / dr.tau_c) - dr.rate[i])); });
+  check('discount-and-rate: rate = -ln D / tau_c (% continuous)', worst < 0.01, String(worst));
+  near('discount-and-rate: the midpoint fit near hers (D)', dr.stats.fit_D, dr.stats.her_fit_D, 2e-4);
+  // 3. width-and-kde: one spread per pair.
+  const wk = J('box-width-and-kde');
+  check('width-and-kde: one spread per pair', wk.spread_bp.length === 15390 && wk.width.length === 15390 && finite(wk.spread_bp));
+  check('width-and-kde: median inside the data', wk.stats.median_bp > wk.stats.min_bp && wk.stats.median_bp < wk.stats.max_bp);
+  // 4. parity-residuals: all 192 strikes, the residuals of a least-squares fit average about zero.
+  const pr = J('box-parity-residuals');
+  check('parity-residuals: 192 strikes, as her caption', pr.strike.length === 192 && pr.residual.length === 192 && pr.counts.strikes === 192 && finite(pr.residual));
+  check('parity-residuals: strikes rising, within 10% of the index', pr.strike.every((k, i) => !i || k > pr.strike[i - 1]) && pr.strike.every((k) => Math.abs(k / pr.S - 1) <= 0.1 + 1e-9));
+  // 6. funding-curve: four expiries, their strikes as hers, rates inside their ranges, three forwards.
+  const fc = J('box-funding-curve');
+  check('funding-curve: four expiries, strikes 231, 220, 192, 170 as hers', fc.expiries.length === 4 && fc.counts.strikes.join() === '231,220,192,170' && fc.counts.her_strikes.join() === '231,220,192,170');
+  check('funding-curve: each rate inside its feasible range', fc.expiries.every((e) => e.lo <= e.rate && e.rate <= e.hi));
+  check('funding-curve: three forwards, four Treasury points', fc.forwards.length === 3 && fc.zero.length === 4 && finite(fc.forwards.map((f) => f.rate)) && finite(fc.zero.map((z) => z.z)));
+  // 7. tenor-and-index: forwards rising with the fixing, inside their ranges.
+  const ti = J('box-tenor-and-index');
+  check('tenor-and-index: four fixings, F rising, inside its range', ti.expiries.length === 4 && ti.expiries.every((e, i) => e.F_lo <= e.F && e.F <= e.F_hi && (!i || e.F > ti.expiries[i - 1].F)));
+  // 8 and 9. the short straddle: 155 entries, 2 Jan to 15 Aug 2025, three horizons.
+  const ss = J('kde-short-straddle');
+  check('short-straddle: 155 entries, 2 Jan to 15 Aug 2025, as her text', ss.dates.length === 155 && ss.counts.entries === 155 && ss.dates[0] === '2025-01-02' && ss.dates.at(-1) === '2025-08-15');
+  for (const h of [1, 5, 10]) check(`short-straddle: H = ${h}, one finite outcome per entry`, ss[`H${h}`].length === 155 && finite(ss[`H${h}`]));
+  check('short-straddle: the first entry expires 21 Feb 2025, as hers', ss.first.date === '2025-01-02' && ss.first.expiry === '2025-02-21' && Math.abs(ss.first.premium - (ss.first.call + ss.first.put)) < 0.011);
+  const sorted = [...ss.H5].sort((a, c) => a - c);
+  check('short-straddle: the five-day median positive and the mean negative, as hers', sorted[77] > 0 && ss.H5.reduce((a, c) => a + c, 0) < 0);
+  // 10. expiry-atoms: 135 entries through 18 Jul 2025, seven expiries, U in [0, 1].
+  const ea = J('kde-expiry-atoms');
+  check('expiry-atoms: 135 entries over 7 expiries, as her text', ea.rows.length === 135 && ea.counts.entries === 135 && ea.counts.expiries === 7 && new Set(ea.rows.map((r) => r.expiry)).size === 7);
+  check('expiry-atoms: U in [0, 1], counts add up', ea.rows.every((r) => r.U >= 0 && r.U <= 1) && ea.counts.zero + ea.counts.one + ea.counts.interior === 135 && ea.rows.filter((r) => r.U === 0).length === ea.counts.zero);
+  check('expiry-atoms: U from the settlement', ea.rows.every((r) => Math.abs(Math.min(1, Math.max(0, (r.settle - r.K) / r.W)) - r.U) < 1e-3));
+  // The pages: a native figure for each of the ten, no image left.
+  const root = new URL('../', import.meta.url);
+  const box = readFileSync(new URL('volatility/box-spreads.html', root), 'utf8');
+  const pnl = readFileSync(new URL('trade/pnl-distribution.html', root), 'utf8');
+  const js = readFileSync(new URL('assets/js/note-figures.js', root), 'utf8');
+  const want = ['daily-paths', 'discount-and-rate', 'width-and-kde', 'parity-residuals', 'pair-density', 'funding-curve', 'tenor-and-index', 'short-straddle', 'bandwidth-and-left-tail', 'expiry-atoms'];
+  for (const w of want) check(`figure ${w}: in its page and drawn by note-figures.js`, (box + pnl).includes(`data-fig="${w}"`) && js.includes(`'${w}': [`));
+  check('no image in the notes', !/<img /.test(box + pnl));
 });
 
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);

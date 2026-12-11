@@ -222,19 +222,16 @@ def box_rows(K, lo, hi, nlo, nhi):
 </code></pre>
 <p>Each iteration prices one lower strike against all higher strikes. Bid size limits short-box quantity; ask size limits long-box quantity. For a two-sided rate estimate, rank eligible positive, uncrossed prices by \(10^4\log(B^{ask}/B^{bid})/\tau_c\) in basis points.</p>
 <p>The 2025 options file provides daily quotes, with no intraday event order or receipt times. The 2025 figures use <code>options_2025.parquet</code>, the SPX close from <code>security_prices.parquet</code>, and the dated rates from <code>zero_curve.parquet</code>. The rate and carry estimates use only the options and the cash index. The three panels follow the same November contract and the cash index over 20 trading days.</p>
-<figure>
-<img src="../assets/img/notes/daily-paths.png" alt="Daily call and put bids and asks at the November 6,500 strike, alongside daily SPX closes, from August 4 to 29, 2025." width="1640" height="684" loading="lazy">
+<figure data-fig="daily-paths" aria-label="Daily call and put bids and asks at the November 6,500 strike, alongside daily SPX closes, from August 4 to 29, 2025.">
 <figcaption>Daily call and put bids and asks at the November 6,500 strike, alongside daily SPX closes, from August 4 to 29, 2025.</figcaption>
 </figure>
 <p>For a historical series, fixed strikes follow the same contracts as spot moves. Choosing strikes at fixed percentages of spot instead preserves relative moneyness but changes contracts.</p>
 <p><em>SPX quotes on August 29, 2025.</em> The last date in the options file has four AM expiries. Premium settles September 2 after Labor Day. Exercise cash settles the Monday following each Friday fixing. Use ACT/365F between those cash dates for financing and calendar days from quote date to fixing for carry. The carry estimates pair daily option quotes with the same-date cash close. The November 21 fixing is closest to 90 calendar days. Use standard 100-multiplier contracts, positive bids, uncrossed quotes and strikes within 10% of the 6,460.26 cash close. This leaves 192 matched November strikes. For the pairwise plots, require at least 100 points between strikes and \(0&lt;B^{bid}\le B^{ask}\). Prices have no accompanying sizes; the plotted rates have unspecified quoted depth.</p>
-<figure>
-<img src="../assets/img/notes/discount-and-rate.png" alt="Pairwise discount factors and annualized box rates for 15,390 November SPX strike pairs." width="1640" height="684" loading="lazy">
+<figure data-fig="discount-and-rate" aria-label="Pairwise discount factors and annualized box rates for 15,390 November SPX strike pairs.">
 <figcaption>Pairwise discount factors and annualized box rates for 15,390 November SPX strike pairs.</figcaption>
 </figure>
 <p>A wider pair reduces the effect of a given premium error since \(\partial r/\partial B=-1/(B\tau_c)\). At deep strikes, wider spreads or smaller size can offset the gain from strike width. Once \(D\) is known, a liquid call–put pair close to the forward limits discount error in \(F\) because \(\partial F/\partial D=-Y_K/D^2\). Strike symmetry plays no part in either calculation.</p>
-<figure>
-<img src="../assets/img/notes/width-and-kde.png" alt="November SPX box bid–ask rate spreads by strike width and their kernel density across qualifying pairs." width="1640" height="684" loading="lazy">
+<figure data-fig="width-and-kde" aria-label="November SPX box bid–ask rate spreads by strike width and their kernel density across qualifying pairs.">
 <figcaption>November SPX box bid–ask rate spreads by strike width and their kernel density across qualifying pairs.</figcaption>
 </figure>
 </section>
@@ -258,13 +255,11 @@ def box_rows(K, lo, hi, nlo, nhi):
 </code></pre>
 <p>OLS implicitly gives us pairwise discounts \((y_i-y_j)/(K_j-K_i)\) weights proportional to \((K_j-K_i)^2\). This follows by expanding the pairwise covariance and variance sums. To reduce sensitivity to an isolated bad strike, use the median of the pairwise discounts and set \(A=\operatorname{median}_i(y_i+DK_i)\), \(F=A/D\). A single strike enters \(n-1\) pairs, so ordinary independent-observation standard errors on the boxes are inappropriate. Imputing a vanilla from parity embeds the assumed discount in the box estimate. Parity tests therefore use original quotes.</p>
 <p>For the August 29 November chain, fit the midpoint line with equal weight per strike. The residuals range from −0.324 to +0.246 index points.</p>
-<figure>
-<img src="../assets/img/notes/parity-residuals.png" alt="November midpoint parity residuals against strike and their kernel density. All 192 strikes enter the fit." width="1640" height="684" loading="lazy">
+<figure data-fig="parity-residuals" aria-label="November midpoint parity residuals against strike and their kernel density. All 192 strikes enter the fit.">
 <figcaption>November midpoint parity residuals against strike and their kernel density. All 192 strikes enter the fit.</figcaption>
 </figure>
 <p>Overlapping boxes share strikes, so the pairwise densities describe this chain's cross-section.</p>
-<figure>
-<img src="../assets/img/notes/pair-density.png" alt="Kernel densities of pairwise November discounts and financing rates with one observation per eligible pair." width="1640" height="684" loading="lazy">
+<figure data-fig="pair-density" aria-label="Kernel densities of pairwise November discounts and financing rates with one observation per eligible pair.">
 <figcaption>Kernel densities of pairwise November discounts and financing rates with one observation per eligible pair.</figcaption>
 </figure>
 <p><em>Bid–ask fit.</em> Each usable side puts a bound on the same intercept \(A=DF\). At a proposed \(D&gt;0\), a common parity line exists exactly when the intervals \([\ell_i+DK_i,u_i+DK_i]\) share a positive value. This follows by rearranging \(\ell_i\le A-DK_i\le u_i\) at every strike. With two-sided quotes, each pair \(K_i&lt;K_j\) requires \((\ell_i-u_j)/(K_j-K_i)\le D\le(u_i-\ell_j)/(K_j-K_i)\), the pair's box bid and ask per point of width. Intersecting all pair bounds enforces that every lower endpoint for \(A\) lies below or at every upper endpoint. Also require that the intersection contains \(A&gt;0\). A missing quote side removes its inequality.</p>
@@ -341,13 +336,11 @@ for L, H, W, bid, ask, nshort, nlong in box_rows(K, lo, hi, nlo, nhi):
 </tbody>
 </table>
 </div>
-<figure>
-<img src="../assets/img/notes/funding-curve.png" alt="Four fitted SPX box rates, the supplied zero curve, feasible rate ranges and forward financing over the three intervening cash-date intervals." width="1640" height="684" loading="lazy">
+<figure data-fig="funding-curve" aria-label="Four fitted SPX box rates, the supplied zero curve, feasible rate ranges and forward financing over the three intervening cash-date intervals.">
 <figcaption>Four fitted SPX box rates, the supplied zero curve, feasible rate ranges and forward financing over the three intervening cash-date intervals.</figcaption>
 </figure>
 <p>The vertical rate ranges use every strike's synthetic bid and ask. The dashed benchmark uses the supplied zero curve. Interpolate its continuously compounded zero rates linearly in days, hold its first rate flat to the premium date, and discount between the same cash dates as the box. The September midquote fit gives us 2.24%, while its quotes admit −1.56% to 11.14%. The November fit gives us 4.55%, inside a narrower 3.47%–5.53% range.</p>
-<figure>
-<img src="../assets/img/notes/tenor-and-index.png" alt="SPX forward levels and annual carry by fixing. The November cross-section has a quote only for SPX." width="1640" height="684" loading="lazy">
+<figure data-fig="tenor-and-index" aria-label="SPX forward levels and annual carry by fixing. The November cross-section has a quote only for SPX.">
 <figcaption>SPX forward levels and annual carry by fixing. The November cross-section has a quote only for SPX.</figcaption>
 </figure>
 <p>For an observed benchmark, the New York Fed fitted SPX midquotes on March 15, 2022 and obtained <em>1.59% continuously compounded</em> for March 17, 2023 expiry, using 367 calendar days to maturity. This benchmark uses the authors' maturity clock and midquotes.</p>

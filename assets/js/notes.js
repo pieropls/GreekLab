@@ -10,6 +10,7 @@ import { loadSurface, withCash, curveAt, fmtDate, isoOf, dayNumber, entryPnl } f
 import { TEMPLATES, GOALS, templateOf, guideStrategy } from './trade-strategies.js';
 import { kde, kdeCdf, ecdf, scott, pObs, pKde, esEmp, esKde } from './kde.js';
 import { UNDERLYINGS } from './trade-underlyings.js';
+import { drawNoteFigures } from './note-figures.js';
 import { GEN, GREY, pct, pctS, num, dateTicks, xsOf, snapper, yRange, legend, q1, parseDate, plural } from './trade-ui.js';
 
 const d3 = window.d3;
@@ -327,6 +328,7 @@ export function boxPage() {
   figBoxQuotes(figs['box-quotes'], e);
   figExecutionLimits(figs['execution-limits'], e, EXAMPLE);
   figPrepaidSpotForward(figs['prepaid-spot-forward'], e, EXAMPLE);
+  drawNoteFigures();
   renderNoteMath(q1('main'));
   onBoxData(q1('[data-mount="on-data"]')).catch((err) => {
     q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}). Reload the page to try again.</p>`;
@@ -591,6 +593,7 @@ async function onPnlData(mount) {
 export function pnlPage() {
   injectHeader();
   noteToc();
+  drawNoteFigures();
   renderNoteMath(q1('main'));
   onPnlData(q1('[data-mount="on-data"]')).catch((err) => {
     q1('[data-mount="on-data"]').innerHTML = `<p class="builder-error">The data could not be loaded (${err.message}). Reload the page to try again.</p>`;

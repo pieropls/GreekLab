@@ -37,6 +37,15 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; }
 .nfig .lab.acc { fill: var(--accent); }
 .nfig .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 
+/* Her ten data figures, rebuilt (note-figures.js): Plot panels two by two, chips as the
+   legend above her caption, our numbers in a line below it. */
+.dfig .panels { row-gap: 20px; }
+.dfig .panel { min-width: 0; }
+.dfig .panel-title { margin: 0 0 4px; }
+.dfig .ctl-chips { margin: 8px 0 0; }
+.dfig .ctl-chips .chip { cursor: pointer; }
+.note .fig-note { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 4px 0 0; }
+
 /* On GreekLab's data. */
 .on-data .ctl-chips { margin: 0 0 8px; }
 .on-data .chart { margin: 0 0 8px; }

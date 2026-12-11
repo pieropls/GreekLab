@@ -138,6 +138,11 @@ const barrierCurves = (strat, L, xs, shift) => {
 // vertical bands over the whole height (the far side of a barrier), or with axis: 'y'
 // horizontal bands over the whole width (to may be infinite). A marker with fixed:
 // true keeps its anchor (a region's label, at the edge of the plot).
+// Data figures (Isabella Lai's notes): data.y.free leaves 0 out of the y-domain (and hides the
+// zero line); data.scatter = [{id, color, r?, opacity?, points: [[x, y, ...]]}] draws points
+// (one path per set, fast for thousands), and with data.tip.point(p, set) the readout
+// shows the point nearest the pointer instead of the values at x; data.ranges = [{id, x, lo,
+// hi, color?}] draws vertical range bars with end caps.
 // Dates and zoom (the Trade page): data.x.ticks and data.x.format set the x tick values
 // and labels; data.ticks = [{id, x, y}] draws a short vertical mark on a curve;
 // data.tip.extra(x) adds rows to the readout; data.x.snap(x) snaps the readout to a data
@@ -178,6 +183,8 @@ export class Plot {
     // Marker labels in their own layer, above every marker line: a line never crosses a label.
     this.gMarkerLabels = g.append('g');
     this.gSeries = g.append('g').attr('clip-path', `url(#${id}c)`);
+    this.gRanges = g.append('g');
+    this.gScatter = g.append('g').attr('clip-path', `url(#${id}c)`);
     this.gLabels = g.append('g');
     this.gDots = g.append('g');
     this.gTicks = g.append('g');
@@ -185,6 +192,7 @@ export class Plot {
 
     this.gHover = g.append('g').style('display', 'none').attr('pointer-events', 'none');
     this.cross = this.gHover.append('line').attr('class', 'crosshair');
+    this.near = this.gHover.append('circle').attr('r', 4.5).attr('fill', 'none').attr('stroke-width', 1.5);
     this.overlay = g.append('rect').attr('fill', 'transparent');
     this.tip = d3.select(this.box).append('div').attr('class', 'tip');
     this.yTitle = d3.select(this.box).append('div').attr('class', 'axis-title');
@@ -253,9 +261,11 @@ export class Plot {
     const x = (this.x = d3.scaleLinear().domain(d.x.domain).range([0, iw]));
     const placed = placeLabels(d.markers || [], x);
     const B = d.base || 0;
-    let [lo, hi] = d.y.domain || d3.extent(d.series.flatMap((s) => s.points.map((p) => p[1])).filter(Number.isFinite));
-    lo = Math.min(lo ?? B, B);
-    hi = Math.max(hi ?? B, B);
+    let [lo, hi] = d.y.domain || d3.extent([...d.series, ...(d.scatter || [])].flatMap((s) => s.points.map((p) => p[1])).filter(Number.isFinite));
+    if (!d.y.free) {
+      lo = Math.min(lo ?? B, B);
+      hi = Math.max(hi ?? B, B);
+    }
     if (hi - lo < 1e-15) hi = lo + 1;
     const y = (this.y = d.y.log ? d3.scaleLog().domain([lo, hi]).range([ih, 0]) : d3.scaleLinear().domain([lo, hi]).nice(ih < 200 ? 4 : 5).range([ih, 0]));
     if (this.o.clearLabels) clearLabelBands(y, ih, x, { ...d, markers: placed });
@@ -278,6 +288,7 @@ export class Plot {
     this.gX.attr('transform', `translate(0,${ih})`);
     tr(this.gX).call(xAxis);
     tr(this.zero).attr('x1', 0).attr('x2', iw).attr('y1', y(B)).attr('y2', y(B));
+    this.zero.style('display', d.y.free ? 'none' : null);
     // Axis titles: symbol on y, S on x. Units live in the hover readout only.
     // y: left-aligned with the tick labels, bottom 10px above the top tick label.
     // x: right-aligned with the plot area, top 10px below the tick labels.
@@ -340,6 +351,29 @@ export class Plot {
       .attr('stroke-width', (s) => s.width || 2)
       .attr('stroke-dasharray', (s) => s.dash || null);
     tr(all).attr('d', (s) => line(s.points)).attr('opacity', (s) => this.opacityOf(s));
+
+    // Points: each set one path of zero-length segments with round caps (a dot per point).
+    const sets = d.scatter || [];
+    const sp = this.gScatter.selectAll('path').data(sets, (q) => q.id);
+    sp.exit().remove();
+    sp.enter().append('path').merge(sp)
+      .attr('fill', 'none').attr('stroke', (q) => q.color).attr('stroke-opacity', (q) => q.opacity ?? 0.7)
+      .attr('stroke-width', (q) => 2 * (q.r ?? 2)).attr('stroke-linecap', 'round')
+      .attr('d', (q) => q.points.filter((p) => Number.isFinite(p[1])).map((p) => `M${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}h0`).join(''));
+    const flat = sets.flatMap((q) => q.points.filter((p) => Number.isFinite(p[1])).map((p) => ({ q, p, px: x(p[0]), py: y(p[1]) })));
+    this.flat = flat;
+    this.delaunay = flat.length && d.tip.point ? d3.Delaunay.from(flat, (f) => f.px, (f) => f.py) : null;
+    // Range bars: a vertical line from lo to hi with 8px caps.
+    const rg = this.gRanges.selectAll('g').data(d.ranges || [], (q) => q.id);
+    rg.exit().remove();
+    const rgIn = rg.enter().append('g');
+    rgIn.append('line').attr('class', 'r-bar');
+    rgIn.append('line').attr('class', 'r-lo');
+    rgIn.append('line').attr('class', 'r-hi');
+    const rgAll = rgIn.merge(rg).attr('stroke', (q) => q.color || C.muted).attr('stroke-width', (q) => q.width || 1.25);
+    rgAll.select('.r-bar').attr('x1', (q) => x(q.x)).attr('x2', (q) => x(q.x)).attr('y1', (q) => y(q.lo)).attr('y2', (q) => y(q.hi));
+    rgAll.select('.r-lo').attr('x1', (q) => x(q.x) - 4).attr('x2', (q) => x(q.x) + 4).attr('y1', (q) => y(q.lo)).attr('y2', (q) => y(q.lo));
+    rgAll.select('.r-hi').attr('x1', (q) => x(q.x) - 4).attr('x2', (q) => x(q.x) + 4).attr('y1', (q) => y(q.hi)).attr('y2', (q) => y(q.hi));
 
     // Optional direct labels at the right end of each curve, nudged apart.
     const ends = !this.o.endLabels ? [] : d.series
@@ -429,6 +463,26 @@ export class Plot {
     this.px = px;
     this.py = py;
     const d = this.data;
+    // Points: the readout of the point nearest the pointer (within 24px), or none.
+    if (this.delaunay) {
+      const f = this.flat[this.delaunay.find(px, py)];
+      if (!f || Math.hypot(f.px - px, f.py - py) > 24) {
+        this.gHover.style('display', 'none');
+        this.tip.classed('show', false);
+        return;
+      }
+      this.gHover.style('display', null);
+      this.cross.attr('x1', -9999).attr('x2', -9999);
+      this.gHover.selectAll('circle.hv').style('display', 'none');
+      this.near.attr('cx', f.px).attr('cy', f.py).attr('stroke', f.q.color);
+      this.tip.html(d.tip.point(f.p, f.q));
+      this.tip.style('max-width', `${Math.round(0.45 * this.width)}px`).style('top', `${this.m.top + 8}px`);
+      const w = this.tip.node().offsetWidth;
+      const left = f.px < this.iw / 2 ? this.m.left + f.px + 14 : this.m.left + f.px - 14 - w;
+      this.tip.style('left', `${Math.max(0, Math.min(left, this.width - w))}px`).classed('show', true);
+      return;
+    }
+    this.near.attr('cx', -9999);
     let xv = this.x.invert(px);
     // Daily data: the readout snaps to the nearest day.
     if (d.x.snap) {
@@ -444,9 +498,9 @@ export class Plot {
     }
     this.gHover.style('display', null);
     this.cross.attr('x1', px).attr('x2', px);
-    const hd = this.gHover.selectAll('circle').data(drawn, (r) => r.s.id);
+    const hd = this.gHover.selectAll('circle.hv').data(drawn, (r) => r.s.id);
     hd.exit().remove();
-    hd.enter().append('circle').attr('r', 3.5).merge(hd)
+    hd.enter().append('circle').attr('class', 'hv').attr('r', 3.5).merge(hd)
       .attr('cx', px).attr('cy', (r) => this.y(r.v)).attr('fill', (r) => r.s.color)
       .style('display', (r) => (Number.isFinite(r.v) ? null : 'none'));
 
