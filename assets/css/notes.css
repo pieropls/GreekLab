@@ -39,6 +39,7 @@ pre.code code { font-size: inherit; border: 0; border-radius: 0; padding: 0; }
 /* Her ten data figures, rebuilt (note-figures.js): Plot panels two by two, chips as the
    legend above her caption, our numbers in a line below it. */
 .dfig .panels { row-gap: 20px; }
+.dfig .panels.three { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
 .dfig .panel { min-width: 0; }
 .dfig .panel-title { margin: 0 0 4px; }
 .dfig .ctl-chips { margin: 8px 0 0; }

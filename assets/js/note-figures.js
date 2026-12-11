@@ -60,7 +60,7 @@ function frame(fig, title, n = 2) {
   fig.querySelector('img')?.remove();
   fig.classList.add('nfig', 'dfig');
   const cap = fig.querySelector('figcaption');
-  const panels = el('div', `panels${n === 1 ? ' one' : ''}`);
+  const panels = el('div', `panels${n === 1 ? ' one' : n === 3 ? ' three' : ''}`);
   fig.insertBefore(el('p', 'fig-title', title), cap);
   fig.insertBefore(panels, cap);
   return panels;
@@ -88,34 +88,26 @@ const REBUILT = 'The figures in this note are rebuilt with GreekLab\'s 15:45 quo
 // ---------------------------------------------------------------------------
 // The box-spread note (volatility/box-spreads.html)
 
-// 1. The November 6,500 call and put through August: bid and ask, and the index.
+// 1. The November 6,500 call and put through August, and the index: three panels, as hers.
 function dailyPaths(fig, d) {
-  const panels = frame(fig, `The November ${nf(d.strike)} call and put, August 2025`);
-  const p1 = panel(panels, 'Bid and ask, index points');
-  const p2 = panel(panels, 'The index');
+  const panels = frame(fig, `The November ${nf(d.strike)} call and put, August 2025`, 3);
   const days = d.dates.map(dayNumber);
-  const items = [
-    { id: 'cb', label: 'call bid', color: C.accent, width: 2, key: 'call_bid' },
-    { id: 'ca', label: 'call ask', color: LIGHT, width: 2, dash: '6 4', key: 'call_ask' },
-    { id: 'pb', label: 'put bid', color: C.ink, width: 2, key: 'put_bid' },
-    { id: 'pa', label: 'put ask', color: DOT, width: 2, dash: '6 4', key: 'put_ask' },
-  ];
-  const shown = Object.fromEntries(items.map((i) => [i.id, true]));
   const X = { ...dateAxis(days), snap: snapper(days) };
   const tipHead = (v) => fmtDate(isoOf(v));
-  const draw = () => {
-    const series = items.filter((i) => shown[i.id]).map((i) => ({ ...i, points: days.map((x, k) => [x, d[i.key][k]]) }));
-    p1.render({ x: X, y: { label: 'points', free: true, domain: d3.extent(items.flatMap((i) => d[i.key])) }, tip: { head: tipHead, val: (v) => nf(v, 2) }, series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[days[0], NaN], [days.at(-1), NaN]], noTip: true }] }, false);
-  };
-  chips(fig, items, shown, draw);
-  draw();
-  p2.render({
+  const ser = (id, label, key, color, dash = null) => ({ id, label, color, width: 2, dash, points: days.map((x, k) => [x, d[key][k]]) });
+  const quotes = (title, side) => panel(panels, title, 260).render({
+    x: X, y: { label: 'index points', free: true, domain: d3.extent([...d[`${side}_bid`], ...d[`${side}_ask`]]) },
+    tip: { head: tipHead, val: (v) => nf(v, 2), order: ['bid', 'ask'] },
+    series: [ser('ask', 'ask', `${side}_ask`, LIGHT, '6 4'), ser('bid', 'bid', `${side}_bid`, C.accent)],
+  }, false);
+  quotes('Call bid and ask', 'call');
+  quotes('Put bid and ask', 'put');
+  panel(panels, 'The index', 260).render({
     x: X, y: { label: 'index level', free: true, domain: d3.extent([...d.index_close, ...d.index_1545]) },
     tip: { head: tipHead, val: (v) => nf(v, 2) },
-    series: [{ id: 'close', label: 'close, 16:00', color: C.ink, width: 2, points: days.map((x, k) => [x, d.index_close[k]]) },
-      { id: 'snap', label: 'our 15:45 level', color: C.accent, width: 1.5, dash: '2 3', points: days.map((x, k) => [x, d.index_1545[k]]) }],
+    series: [ser('close', 'close, 16:00', 'index_close', C.ink), { ...ser('snap', 'our 15:45 level', 'index_1545', C.accent, '2 3'), width: 1.5 }],
   }, false);
-  line(fig, `Our quotes at 15:45 on ${d.dates.length} trading days, ${fmtDate(d.dates[0])} to ${fmtDate(d.dates.at(-1))}; the index closes from FRED.`);
+  line(fig, `Bid solid, ask dashed. Our quotes at 15:45 on ${d.dates.length} trading days, ${fmtDate(d.dates[0])} to ${fmtDate(d.dates.at(-1))}; the index closes from FRED.`);
   line(fig, REBUILT);
 }
 
@@ -218,64 +210,71 @@ function pairDensity(fig, d) {
 // 6. Four fitted box rates against the Treasury curve, their ranges, forward financing.
 function fundingCurve(fig, d) {
   const panels = frame(fig, 'Box rates against the Treasury curve');
-  const p1 = panel(panels, 'Box rate by expiry, and the Treasury zero curve');
-  const p2 = panel(panels, 'Forward financing between expiries');
-  const days = (t) => t * 365;
-  const E = d.expiries;
-  const xMax = Math.max(400, days(d3.max(d.zero, (z) => z.tau)) + 15);
+  const p1 = panel(panels, 'Box rate by cash date, and the Treasury zero curve');
+  const p2 = panel(panels, 'Forward financing between cash dates');
+  const E = d.expiries, F = d.forwards;
+  const cash = E.map((e) => dayNumber(e.cash));
+  const X = (label) => ({ domain: [cash[0] - 10, cash.at(-1) + 10], label, ticks: cash, format: (v) => short(isoOf(v)) });
+  const prem = dayNumber(d.premium_date), quote = dayNumber(d.date);
   const lo = d3.min(E, (e) => e.lo ?? e.rate), hi = d3.max(E, (e) => e.hi ?? e.rate);
   p1.render({
-    x: { domain: [0, xMax], label: 'days to the cash date' },
+    x: X('exercise cash date'),
     y: { label: '% a year, continuous', free: true, domain: [Math.min(lo, 3) - 0.5, Math.max(hi, 5) + 0.5] },
     tip: {
       head: () => '',
       point: (p, q) => (q.id === 'box'
-        ? head(`${short(E[p[2]].fixing)} expiry, ${E[p[2]].strikes} strikes`) + row('box rate', pc(E[p[2]].rate)) + row('feasible range', `${pc(E[p[2]].lo)} to ${pc(E[p[2]].hi)}`) + row('Treasury, same dates', pc(E[p[2]].benchmark)) + row('hers', pc(E[p[2]].her.rate))
+        ? head(`${short(E[p[2]].fixing)} expiry, cash ${short(E[p[2]].cash)}, ${E[p[2]].strikes} strikes`) + row('box rate', pc(E[p[2]].rate)) + row('feasible range', `${pc(E[p[2]].lo)} to ${pc(E[p[2]].hi)}`) + row('Treasury, same dates', pc(E[p[2]].benchmark)) + row('hers', pc(E[p[2]].her.rate))
         : head(`${d.zero[p[2]].series}, ${d.zero[p[2]].days} days`) + row('zero rate', pc(d.zero[p[2]].z))),
     },
-    series: [{ id: 'curve', label: 'Treasury zero curve', color: DOT, width: 1.5, points: d.benchmark.tau_c.map((t, k) => [days(t), d.benchmark.rate[k]]) }],
-    scatter: [{ id: 'tsy', color: DOT, r: 3, opacity: 1, points: d.zero.map((z, k) => [z.days, z.z, k]) }, { id: 'box', color: C.accent, r: 3.5, opacity: 1, points: E.map((e, k) => [days(e.tau_c), e.rate, k]) }],
-    ranges: E.filter((e) => e.lo != null && e.hi != null).map((e) => ({ id: e.fixing, x: days(e.tau_c), lo: e.lo, hi: e.hi, color: LIGHT })),
+    series: [
+      { id: 'curve', label: 'Treasury zero curve', color: DOT, width: 1.5, dash: '6 4', noTip: true, points: d.benchmark.tau_c.map((t, k) => [prem + 365 * t, d.benchmark.rate[k]]) },
+      { id: 'boxline', label: 'box rate', color: C.accent, width: 1.5, noTip: true, points: E.map((e, k) => [cash[k], e.rate]) },
+    ],
+    scatter: [{ id: 'tsy', color: DOT, r: 3, opacity: 1, points: d.zero.map((z, k) => [quote + z.days, z.z, k]) }, { id: 'box', color: C.accent, r: 3.5, opacity: 1, points: E.map((e, k) => [cash[k], e.rate, k]) }],
+    ranges: E.filter((e) => e.lo != null && e.hi != null).map((e) => ({ id: e.fixing, x: dayNumber(e.cash), lo: e.lo, hi: e.hi, color: LIGHT })),
   }, false);
-  const F = d.forwards;
-  const t0 = (iso) => dayNumber(iso) - dayNumber(d.date);
-  const stepOf = (key) => F.flatMap((f) => [[t0(f.start), f[key]], [t0(f.end), f[key]]]);
+  // Each forward applies only between its two cash dates: one segment each, as hers.
+  const seg = (f, k, key, color, dash) => ({ id: `${key}${k}`, label: '', color, width: 2, dash, noTip: true, endLabel: false, points: [[dayNumber(f.start), f[key]], [dayNumber(f.end), f[key]]] });
+  const ends = (key) => F.flatMap((f, k) => [[dayNumber(f.start), f[key], k], [dayNumber(f.end), f[key], k]]);
+  const fTip = (p) => { const f = F[p[2]]; return head(`${short(f.start)} to ${short(f.end)}`) + row('box forward', pc(f.rate), C.accent) + row('Treasury forward', pc(f.benchmark), DOT); };
   p2.render({
-    x: { domain: [t0(F[0].start) - 5, t0(F.at(-1).end) + 5], label: 'days from the quote date' },
+    x: X('interval between cash dates'),
     y: { label: '% a year, continuous', free: true, domain: d3.extent([...F.map((f) => f.rate), ...F.map((f) => f.benchmark)]).map((v, i) => v + (i ? 0.4 : -0.4)) },
-    tip: { head: (v) => { const f = F.find((g) => v >= t0(g.start) && v <= t0(g.end)); return f ? `${short(f.start)} to ${short(f.end)}` : ''; }, val: (v) => pc(v) },
-    series: [{ id: 'box', label: 'box forward', color: C.accent, width: 2, points: stepOf('rate') }, { id: 'tsy', label: 'Treasury forward', color: DOT, width: 1.5, dash: '6 4', points: stepOf('benchmark') }],
+    tip: { head: () => '', point: fTip },
+    series: [...F.map((f, k) => seg(f, k, 'benchmark', DOT, '6 4')), ...F.map((f, k) => seg(f, k, 'rate', C.accent, null))],
+    scatter: [{ id: 'tsyf', color: DOT, r: 2.5, opacity: 1, points: ends('benchmark') }, { id: 'boxf', color: C.accent, r: 3, opacity: 1, points: ends('rate') }],
   }, false);
-  line(fig, `Ours, by expiry: ${E.map((e) => `${short(e.fixing)} ${pc(e.rate)}`).join(', ')} (hers ${E.map((e) => pc(e.her.rate)).join(', ')}). Feasible ranges from every strike's bid and ask; the Treasury zero curve from FRED's 1-, 3-, 6- and 12-month yields of ${fmtDate(d.date)}, continuously compounded.`);
+  line(fig, `Blue: fitted box rates (bars: the range every strike's bid and ask allows); grey dashed: the Treasury zero curve from FRED's 1-, 3-, 6- and 12-month yields of ${fmtDate(d.date)}, continuously compounded. Ours by expiry: ${E.map((e) => `${short(e.fixing)} ${pc(e.rate)}`).join(', ')} (hers ${E.map((e) => pc(e.her.rate)).join(', ')}); forwards ${F.map((f) => pc(f.rate)).join(', ')}.`);
 }
 
-// 7. The forward and the annual carry by expiry.
+// 7. The forward and the annual carry by fixing.
 function tenorAndIndex(fig, d) {
-  const panels = frame(fig, 'SPX forward and carry by expiry');
-  const p1 = panel(panels, 'Forward by expiry');
-  const p2 = panel(panels, 'Annual carry by expiry');
+  const panels = frame(fig, 'SPX forward and carry by fixing');
+  const p1 = panel(panels, 'Forward, index points');
+  const p2 = panel(panels, 'Net carry, % a year');
   const E = d.expiries;
-  const x = E.map((e) => e.tau_s * 365);
-  const dom = [0, d3.max(x) + 15];
-  const tipE = (key, f) => (p, q) => head(`${short(E[p[2]].fixing)} expiry`) + row(q.id === 'close' ? 'against the close' : 'ours', f(p[1])) + row('range', `${f(E[p[2]][`${key}_lo`])} to ${f(E[p[2]][`${key}_hi`])}`) + row('hers', f(E[p[2]].her[key]));
+  const x = E.map((e) => dayNumber(e.fixing));
+  const X = { domain: [x[0] - 10, x.at(-1) + 10], label: '2025 fixing', ticks: x, format: (v) => short(isoOf(v)) };
+  const tipE = (key, f) => (p, q) => head(`${short(E[p[2]].fixing)} fixing`) + row(q.id === 'close' ? 'against the close' : 'against our 15:45 level', f(p[1])) + row('range', `${f(E[p[2]][`${key}_lo`])} to ${f(E[p[2]][`${key}_hi`])}`) + row('hers', f(E[p[2]].her[key]));
+  const joined = (id, key, color, width = 1.5) => ({ id, label: '', color, width, noTip: true, endLabel: false, points: E.map((e, k) => [x[k], e[key]]) });
   p1.render({
-    x: { domain: dom, label: 'days to the fixing' },
+    x: X,
     y: { label: 'index points', free: true, domain: [Math.min(d.index_close, d.S) - 10, d3.max(E, (e) => e.F_hi) + 10] },
     tip: { head: () => '', point: tipE('F', (v) => nf(v, 2)) },
+    series: [joined('Fl', 'F', C.accent)],
     scatter: [{ id: 'F', color: C.accent, r: 3.5, opacity: 1, points: E.map((e, k) => [x[k], e.F, k]) }],
     ranges: E.map((e, k) => ({ id: e.fixing, x: x[k], lo: e.F_lo, hi: e.F_hi, color: LIGHT })),
-    series: [{ id: 'S', label: 'index', color: 'transparent', points: [[0, d.S], [dom[1], d.S]], noTip: true }],
     markers: [{ id: 'S', axis: 'y', value: d.S, label: `index at 15:45 ${nf(d.S, 2)}` }],
   }, false);
   p2.render({
-    x: { domain: dom, label: 'days to the fixing' },
+    x: X,
     y: { label: '% a year, continuous', free: true, domain: [d3.min(E, (e) => Math.min(e.carry_lo, e.carry_close)) - 0.1, d3.max(E, (e) => Math.max(e.carry_hi, e.carry_close)) + 0.1] },
     tip: { head: () => '', point: tipE('carry', (v) => pc(v)) },
+    series: [joined('cl', 'carry_close', DOT), joined('cr', 'carry', C.accent)],
     scatter: [{ id: 'close', color: DOT, r: 3, opacity: 1, points: E.map((e, k) => [x[k], e.carry_close, k]) }, { id: 'carry', color: C.accent, r: 3.5, opacity: 1, points: E.map((e, k) => [x[k], e.carry, k]) }],
     ranges: E.map((e, k) => ({ id: e.fixing, x: x[k], lo: e.carry_lo, hi: e.carry_hi, color: LIGHT })),
-    series: [],
   }, false);
-  line(fig, `Carry = ln(F / S) / τ. Blue: against our 15:45 index level; grey: against the 16:00 close (${nf(d.index_close, 2)}), as her text does. Bars: the range every strike's bid and ask allows.`);
+  line(fig, `Carry = ln(F / S) / τ, τ in calendar days to the fixing. Blue: against our 15:45 index level; grey: against the 16:00 close (${nf(d.index_close, 2)}), as her text does. Bars: the range every strike's bid and ask allows.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -354,45 +353,32 @@ function shortStraddle(fig, d) {
 function bandwidthAndTail(fig, d) {
   const panels = frame(fig, 'Bandwidth and the left tail');
   const p1 = panel(panels, 'The five-day density at three bandwidths');
-  const p2 = panel(panels, 'Probability of losing at least L');
+  const p2 = panel(panels, 'The left tail: P&L at most a threshold');
   const x = d.H5;
   const b = scott(x);
   const kdom = [d3.min(x) - 3000, d3.max(x) + 3000];
+  const tdom = [Math.floor(d3.min(x) / 5000) * 5000, 0];
   const items = [0.5, 1, 2].map((m, i) => ({ id: String(m), label: `${m} × Scott`, ...RAMP[i], width: 2, m }));
   const shown = Object.fromEntries(items.map((i) => [i.id, true]));
+  const F = ecdf(x);
   const draw = () => {
-    const series = items.filter((it) => shown[it.id]).map((it) => ({ ...it, points: curve(x, it.m * b, kdom, 1000) }));
-    p1.render({ x: { domain: kdom, label: 'P&L per straddle ($)', format: (v) => usd(v) }, y: { label: 'density per $1,000' }, tip: { head: (v) => usd(v), val: (v) => fmt(v, 3) }, series: series.length ? series : [{ id: 'none', label: '', color: 'transparent', points: [[kdom[0], 0], [kdom[1], 0]], noTip: true }] }, false);
+    const on = items.filter((it) => shown[it.id]);
+    const dens = on.map((it) => ({ ...it, points: curve(x, it.m * b, kdom, 1000) }));
+    p1.render({ x: { domain: kdom, label: 'P&L per straddle ($)', format: (v) => usd(v) }, y: { label: 'density per $1,000' }, tip: { head: (v) => usd(v), val: (v) => fmt(v, 3) }, series: dens.length ? dens : [{ id: 'none', label: '', color: 'transparent', points: [[kdom[0], 0], [kdom[1], 0]], noTip: true }] }, false);
+    // Her right panel: the empirical CDF against the smoothed ones, at signed thresholds up to 0.
+    const cdfs = on.map((it) => { const G = kdeCdf(x, null, it.m * b); return { ...it, points: d3.range(0, 301).map((k) => { const t = tdom[0] + ((tdom[1] - tdom[0]) * k) / 300; return [t, 100 * G(t)]; }) }; });
+    p2.render({
+      x: { domain: tdom, label: 'threshold, signed P&L ($)', format: (v) => usd(v) },
+      y: { label: 'cumulative probability (%)' },
+      tip: { head: (v) => `P&L at most ${usd(v)}`, val: (v) => pc(v, 1), order: ['emp', ...on.map((it) => it.id)] },
+      series: [{ id: 'emp', label: 'empirical CDF', color: C.ink, width: 2, points: steps({ steps: F.steps.filter((q) => q.x <= tdom[1]) }, tdom, 100) }, ...cdfs],
+      markers: [{ id: 'L10', axis: 'x', value: -10000, label: '−$10,000', pos: 'top', anchor: 'start', cls: 'strike' }],
+    }, false);
   };
   chips(fig, items, shown, draw);
   draw();
-  const Lmax = Math.ceil(-d3.min(x) / 5000) * 5000;
-  const Ls = d3.range(0, 401).map((k) => (Lmax * k) / 400);
-  p2.render({
-    x: { domain: [0, Lmax], label: 'loss threshold L ($)', format: (v) => usd(v) },
-    y: { label: 'probability (%)' },
-    tip: { head: (v) => `L = ${usd(v)}`, val: (v) => pc(v) },
-    series: [
-      { id: 'obs', label: 'observed', color: C.ink, width: 2, points: obsCurve(x, Ls) },
-      { id: 'kde', label: 'KDE, Scott', color: C.accent, width: 2, points: Ls.map((L) => [L, 100 * pKde(x, null, b, L)]) },
-    ],
-    markers: [{ id: 'L10', axis: 'x', value: 10000, label: '$10,000', pos: 'top', anchor: 'start', cls: 'strike' }],
-  }, false);
   const n10 = x.filter((v) => v <= -10000).length;
   line(fig, `Ours: ${n10} of ${x.length} straddles lost at least $10,000 over five trading days, <em>p</em><sub>obs</sub> = ${pc(100 * pObs(x, null, 10000))}; Scott's bandwidth ${usd(b)}, <em>p</em><sub>KDE</sub> = ${pc(100 * pKde(x, null, b, 10000))}; halved ${pc(100 * pKde(x, null, b / 2, 10000))}, doubled ${pc(100 * pKde(x, null, 2 * b, 10000))} (hers 4 of 155, 2.58%; $1,962, 2.91%; 2.56%, 4.58%).`);
-}
-// The observed tail P(X <= -L) as a step function of L.
-function obsCurve(x, Ls) {
-  const s = [...x].sort((a, b) => a - b);
-  const pts = [];
-  let k = s.filter((v) => v <= -Ls[0]).length;
-  for (const L of Ls) {
-    const n = s.filter((v) => v <= -L).length;
-    if (n !== k) pts.push([L, (100 * k) / s.length]);
-    pts.push([L, (100 * n) / s.length]);
-    k = n;
-  }
-  return pts;
 }
 
 // 10. Call-spread payoffs at settlement: the CDF with its atoms; the entries by expiry.
