@@ -2,13 +2,13 @@
 // formats, date axes, small tables and controls, the five metrics, the search outputs.
 // Needs D3 (vendor/d3, loaded before the modules).
 
-import { chip, el, setOn } from './charts.js';
+import { chip, el, setOn, C } from './charts.js';
 import { fmt, fmtSigned } from './ui.js';
 import { isoOf, dayNumber, fmtDate } from './backtest.js';
 
 const d3 = window.d3;
 export const GEN = new URL('../../_gen/trade/', import.meta.url).href;
-export const GREY = '#C9C9C4';
+export const GREY = C.grey;
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const q1 = (sel, root = document) => root.querySelector(sel);
 

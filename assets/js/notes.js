@@ -583,7 +583,7 @@ async function onPnlData(mount) {
       y: { domain: d3.extent(ys), label: `P&L after ${st.H} trading day${st.H > 1 ? 's' : ''} (% of notional)` },
       tip: { head: (v) => `entered ${fmtDate(isoOf(v))}`, val: (v) => `${fmtSigned2(v)}%` },
       series: [{ id: 'x', label: 'P&L', color: 'transparent', points: days.map((d, k) => [d, ys[k]]), tipOnly: true }],
-      dots: res.entries.map((e, k) => ({ id: e.date, x: days[k], y: ys[k], color: ys[k] <= q05 ? C.neg : '#9A9A95' })),
+      dots: res.entries.map((e, k) => ({ id: e.date, x: days[k], y: ys[k], color: ys[k] <= q05 ? C.neg : C.dot })),
     }, false);
     line.innerHTML = 'Entries fewer than H days apart share market days, so they are not independent draws (section <a href="#dependence-between-entries">Dependence between entries</a>).';
   }

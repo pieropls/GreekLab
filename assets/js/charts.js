@@ -19,6 +19,8 @@ export const C = {
   pos: token('--pos') || '#1F8A4C',
   neg: token('--neg') || '#C2362F',
   muted: token('--muted') || '#6B6B6B',
+  grey: token('--grey') || '#C9C9C4',
+  dot: token('--dot') || '#9A9A95',
 };
 
 // Maturities: blue ramp, every line at least 3:1 contrast on white, with a dash
@@ -114,7 +116,7 @@ function barrierLayer(L, [x0, x1]) {
 // The two expiry curves of a barrier strategy (directPayoff): solid, the spot reaches S_T by
 // the most direct path; dashed grey, on the live side only, H was touched before.
 const BARRIER_CAPTION = 'Solid: the spot ends at S_T without touching H before, unless S_T is beyond H. Dashed: it touched H on the way and came back.';
-const TOUCHED_STYLE = { color: '#C9C9C4', width: 2, dash: '6 4' };
+const TOUCHED_STYLE = { color: C.grey, width: 2, dash: '6 4' };
 const barrierCurves = (strat, L, xs, shift) => {
   const live = (S) => (barrierDir(L) === 'down' ? S >= L.H : S <= L.H);
   return {
@@ -172,7 +174,7 @@ export class Plot {
     this.gX = g.append('g').attr('class', 'axis');
     // Zero line, always drawn (the y-domain always includes 0), above the x axis so it
     // stays visible when it sits on the edge of the plot.
-    this.zero = g.append('line').attr('stroke', '#C9C9C4').attr('shape-rendering', 'crispEdges');
+    this.zero = g.append('line').attr('stroke', C.grey).attr('shape-rendering', 'crispEdges');
     const fill = g.append('g').attr('clip-path', `url(#${id}c)`);
     this.gRegions = fill.append('g');
     this.fillPos = fill.append('path').attr('clip-path', `url(#${id}p)`).attr('fill', C.pos).attr('fill-opacity', 0.08);
@@ -800,7 +802,7 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
 // sliders, those belong to the Plot of section 01. Schema in docs/strategy-template.md.
 // A caption line above the chart gives the market and the product's terms. The product is
 // drawn in --ink, the replica in --accent, the replica's labelled instruments (components)
-// in #C9C9C4; the gap between replica and product is green where the replica pays or is
+// in --grey; the gap between replica and product is green where the replica pays or is
 // worth more, red where less. Payoff view: at expiry against S_T; value view: today against
 // S. On a barrier product both are drawn on the live side of the barrier. Optional: a
 // Payoff | Value switch (when both views are listed), the replica's own sliders (kept in
@@ -809,7 +811,7 @@ export function payoffChart(mount, { strategy, state: shared, onChange }) {
 const REPLICA_STYLE = {
   product: { color: C.ink, width: 2 },
   replica: { color: C.accent, width: 2 },
-  component: { color: '#C9C9C4', width: 1.5 },
+  component: { color: C.grey, width: 1.5 },
 };
 const pctOf = (v) => `${+(100 * v).toFixed(2)}%`;
 const numOf = (v) => (v < 0 ? '−' : '') + String(+Math.abs(v).toFixed(2));

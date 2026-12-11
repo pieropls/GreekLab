@@ -17,7 +17,7 @@ const load = (name) => (files[name] ??= fetch(`${BASE}${name}.json`).then((r) =>
   if (!r.ok) throw new Error(`${name}.json: ${r.status}`);
   return r.json();
 }));
-const DOT = '#9A9A95';
+const DOT = C.dot;
 const LIGHT = '#7490E8';
 // The maturity ramp of the site's charts, shortest horizon darkest.
 const RAMP = [{ color: '#1E3FA8', dash: null }, { color: '#2F5BEA', dash: '2 3' }, { color: '#7490E8', dash: '6 4' }];

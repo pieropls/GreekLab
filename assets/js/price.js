@@ -29,7 +29,7 @@ export const q1 = (sel, root = document) => root.querySelector(sel);
 export const mountOf = (key) => q1(`[data-mount="${key}"]`);
 export const DAY = 1 / DAYS_PER_YEAR;
 export const lin = (a, b, n) => Array.from({ length: n }, (_, i) => (n === 1 ? b : a + ((b - a) * i) / (n - 1)));
-export const GREY = '#C9C9C4';
+export const GREY = C.grey;
 const desk = (key) => GREEKS.find((g) => g.key === key).deskScale;
 
 // ---------------------------------------------------------------------------

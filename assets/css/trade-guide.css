@@ -14,7 +14,7 @@ html:has(main.guide) { scroll-padding-top: calc(var(--header-h) + 80px); }
 .g-strip { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .g-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .g-chip { font: inherit; font-size: 11.5px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 2px; padding: 4px 7px; cursor: pointer; display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
-.g-chip .n { color: #B3B3AE; font-size: 10px; }
+.g-chip .n { color: var(--num); font-size: 10px; }
 .g-chip:hover { border-color: var(--accent); }
 .g-chip.on { border-color: var(--ink); }
 .g-go { flex: none; }
@@ -47,7 +47,7 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-card .facts .wait { display: block; min-height: 82px; }
 .g-card .spark { width: 100%; height: 40px; display: block; }
 .g-card .spark path { fill: none; stroke: var(--ink); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
-.g-card .spark path.bench { stroke: #C9C9C4; }
+.g-card .spark path.bench { stroke: var(--grey); }
 .g-card .spark rect.win { fill: var(--accent); fill-opacity: 0.1; }
 .g-card .spark line { stroke: var(--line); vector-effect: non-scaling-stroke; }
 .g-card .star { font-size: 11px; color: var(--accent); line-height: 1.3; }
@@ -61,8 +61,8 @@ main.guide .g-step h2 { font-size: 24px; margin: 0 0 12px; }
 .g-bar .zero { position: absolute; top: -3px; height: 10px; width: 1px; background: var(--muted); }
 .g-bar .v { font-size: 12px; font-variant-numeric: tabular-nums; }
 .g-bar .sub { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.g-bar.loading .track { background: linear-gradient(90deg, #EEEEEA 0%, #E2E2DD 50%, #EEEEEA 100%); background-size: 200% 100%; animation: g-shimmer 1.2s linear infinite; border: 0; border-radius: 1px; }
-.g-bar.loading .v, .g-bar.loading .sub { color: transparent; background: #EEEEEA; border-radius: 1px; width: 70%; }
+.g-bar.loading .track { background: linear-gradient(90deg, var(--skel) 0%, #E2E2DD 50%, var(--skel) 100%); background-size: 200% 100%; animation: g-shimmer 1.2s linear infinite; border: 0; border-radius: 1px; }
+.g-bar.loading .v, .g-bar.loading .sub { color: transparent; background: var(--skel); border-radius: 1px; width: 70%; }
 .g-bar.loading .sub { width: 90%; }
 .g-bar.na .v { color: var(--muted); }
 @keyframes g-shimmer { from { background-position: 200% 0; } to { background-position: 0 0; } }

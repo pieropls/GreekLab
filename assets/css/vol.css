@@ -6,7 +6,7 @@
 .vol {
   --call: var(--accent);
   --put: #C2662B;
-  --removed: #C9C9C4;
+  --removed: var(--grey);
 }
 
 /* Sticky control bar under the site header: day, expiries, the pipeline dots. */
