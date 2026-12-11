@@ -34,6 +34,7 @@
 <section id="raw">
 <h2><span class="n">01</span>The raw quotes</h2>
 <p>Every S&amp;P 500 option is quoted on several exchanges at once. OPRA, the US options feed, consolidates them into one best bid and one best ask per contract: the top of the order book. This is the whole market on <span data-v="day">…</span> at 15:45 New York time: <span data-v="contracts">…</span> contracts, <span data-v="expiries">…</span> expiries, from <span data-v="shortest">…</span> to <span data-v="longest">…</span>. Each mark is a price at which someone will buy from you (the bid) or sell to you (the ask), right now.</p>
+<p class="fig-title">Every quote of one expiry</p>
 <div class="fig" data-fig="quotes"></div>
 <div class="fold" data-fig="quote-table"></div>
 <aside class="notice" data-notice="raw"></aside>
@@ -42,6 +43,7 @@
 <section id="clean">
 <h2><span class="n">02</span>Clean the quotes</h2>
 <p>Not every quote tells you something. A zero bid means nobody will buy the option at any price. A crossed quote, bid above ask, is stale. A very wide quote says little about value. Options expiring within a day are driven by the next few minutes, not by volatility. Each filter below removes one kind: switch them off and on, and watch every later step change.</p>
+<p class="fig-title">The quotes the filters keep</p>
 <div class="fig" data-fig="clean"></div>
 <aside class="notice" data-notice="clean"></aside>
 </section>
@@ -50,7 +52,9 @@
 <h2><span class="n">03</span>Forward and discount</h2>
 <p>Before any volatility, every expiry needs two numbers: the forward F, the index level the market prices for that date once rates and dividends are accounted for, and the discount factor D. Put–call parity gives both with no model at all: for every strike, $C - P = D\,(F - K)$. Plot call minus put against the strike and you get a straight line: its slope is −D, and it crosses zero at F.</p>
 <p><a href="box-spreads.html">Recovering many objects from box spreads</a> explains this step in depth.</p>
+<p class="fig-title">Call minus put by strike, and the parity fit</p>
 <div class="fig" data-fig="parity"></div>
+<p class="fig-title">The rate each expiry implies</p>
 <div class="fig" data-fig="rates"></div>
 <aside class="notice" data-notice="parity"></aside>
 </section>
@@ -59,8 +63,10 @@
 <h2><span class="n">04</span>Implied volatility</h2>
 <p>Black's formula turns a volatility into a price: $C = D\,[F\,N(d_1) - K\,N(d_2)]$, with $d_{1,2} = \dfrac{\ln(F/K) \pm \sigma^2\tau/2}{\sigma\sqrt{\tau}}$. Implied volatility runs it backwards: it is the one σ that makes the formula give the market price. There is no closed form, so it is solved numerically, here with Newton's method and bisection as a safety net. Only out-of-the-money options are used, puts below the forward and calls above it: they are the liquid ones, and parity makes the others redundant.</p>
 <h3>Solve one yourself</h3>
+<p class="fig-title">Solve for one implied volatility</p>
 <div class="fig" data-fig="solve"></div>
 <h3>Every strike of the expiry</h3>
+<p class="fig-title">Implied volatility by strike</p>
 <div class="fig" data-fig="ivs"></div>
 <aside class="notice" data-notice="iv"></aside>
 </section>
@@ -68,9 +74,12 @@
 <section id="smile">
 <h2><span class="n">05</span>Smile, skew and term structure</h2>
 <p>Plot each expiry's implied vols against log-moneyness $k = \ln(K/F)$ and the smile appears. On an index it is a smirk: puts below the money trade at higher volatility than calls above it. Investors pay up for crash protection, and indices fall faster than they rise. Across expiries, the short-dated smiles are the steepest, and the at-the-money levels form the term structure.</p>
+<p class="fig-title">The smiles of every expiry</p>
 <div class="fig" data-fig="smiles"></div>
 <div class="pair">
+<p class="fig-title">Term structure</p>
 <div class="fig" data-fig="term"></div>
+<p class="fig-title">Skew</p>
 <div class="fig" data-fig="skew"></div>
 </div>
 <aside class="notice" data-notice="smile"></aside>
@@ -79,6 +88,7 @@
 <section id="svi">
 <h2><span class="n">06</span>A smooth smile: SVI</h2>
 <p>Quotes are discrete and noisy; a surface must be smooth. SVI, Gatheral's "stochastic volatility inspired" parametrisation, describes each expiry's total variance $w(k) = \sigma^2\tau$ with five numbers: $w(k) = a + b\left(\rho\,(k - m) + \sqrt{(k - m)^2 + \sigma^2}\right)$. Here a sets the level, b the steepness of the wings, ρ the tilt (the skew), m slides the smile sideways, and σ rounds its bottom. Move them yourself, then press Fit and let the computer find the best five.</p>
+<p class="fig-title">An SVI fit</p>
 <div class="fig" data-fig="svi"></div>
 <div class="fig" data-fig="svi-table"></div>
 <aside class="notice" data-notice="svi"></aside>
@@ -91,9 +101,12 @@
 <p><em>Calendar.</em> At a fixed moneyness, total variance must not fall as maturity rises; otherwise selling the longer option and buying the shorter one locks in a profit. On the chart, the total-variance curves of successive expiries must never cross.</p>
 <div class="fig" data-fig="arb-switch"></div>
 <h3>Butterfly</h3>
+<p class="fig-title">The density the fit implies</p>
 <div class="fig" data-fig="density"></div>
+<p class="fig-title">The butterfly condition g(k)</p>
 <div class="fig" data-fig="g"></div>
 <h3>Calendar</h3>
+<p class="fig-title">Total variance by expiry</p>
 <div class="fig" data-fig="calendar"></div>
 <aside class="notice" data-notice="arbitrage"></aside>
 </section>
@@ -101,6 +114,7 @@
 <section id="surface">
 <h2><span class="n">08</span>The surface</h2>
 <p>Stack the fitted smiles by maturity and interpolate total variance linearly in time between them, which keeps the calendar check: this is the implied-volatility surface, one volatility for every strike and every expiry. It is the object every options desk prices from, and the one GreekLab's Trade section reads every day to price its backtests.</p>
+<p class="fig-title">The implied volatility surface</p>
 <div class="fig" data-fig="surface"></div>
 <aside class="notice" data-notice="surface"></aside>
 </section>
@@ -109,7 +123,9 @@
 <h2><span class="n">09</span>Local volatility</h2>
 <p>Implied volatility is an average over an option's whole life. Local volatility, Dupire's $\sigma_{\text{loc}}(K, T)$, is the instantaneous volatility the index would need, at each level and date, for one model to reproduce every option price at once. Gatheral writes it from the total-variance surface:</p>
 $$\sigma_{\text{loc}}^2 = \dfrac{\partial w / \partial T}{1 - \dfrac{k}{w}\dfrac{\partial w}{\partial k} + \dfrac{1}{4}\left(-\dfrac{1}{4} - \dfrac{1}{w} + \dfrac{k^2}{w^2}\right)\left(\dfrac{\partial w}{\partial k}\right)^2 + \dfrac{1}{2}\dfrac{\partial^2 w}{\partial k^2}}$$
+<p class="fig-title">The local volatility surface</p>
 <div class="fig" data-fig="local"></div>
+<p class="fig-title">Local against implied volatility at one expiry</p>
 <div class="fig" data-fig="local-slice"></div>
 <aside class="notice" data-notice="local"></aside>
 </section>
@@ -117,8 +133,9 @@ $$\sigma_{\text{loc}}^2 = \dfrac{\partial w / \partial T}{1 - \dfrac{k}{w}\dfrac
 <section id="vix">
 <h2><span class="n">10</span>Your VIX</h2>
 <p>The VIX is not a model. It is the 30-day variance swap rate, computed by Cboe from these same S&amp;P 500 option quotes: for each of the two expiries around 30 days,</p>
-$$\sigma^2 = \frac{2}{T}\sum_i \frac{\Delta K_i}{K_i^2}\,e^{rT}\,Q(K_i) - \frac{1}{T}\left(\frac{F}{K_0} - 1\right)^2,$$
+$$\sigma^2 = \frac{2}{\tau}\sum_i \frac{\Delta K_i}{K_i^2}\,e^{r\tau}\,Q(K_i) - \frac{1}{\tau}\left(\frac{F}{K_0} - 1\right)^2,$$
 <p>where Q(K) is the out-of-the-money option's mid and K₀ the first strike below the forward; the two variances are then interpolated to exactly 30 days. Here it is, computed from the quotes you cleaned.</p>
+<p class="fig-title">What each option adds to the VIX</p>
 <div class="fig" data-fig="vix"></div>
 <aside class="notice" data-notice="vix"></aside>
 </section>

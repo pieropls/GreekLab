@@ -36,6 +36,7 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 
 /* Figures: reserved height while loading (no layout shift), then the chart. */
 .vol .fig { position: relative; margin: 8px 0 28px; }
+.vol .fig-title { margin: 20px 0 0; }
 .vol .fig > .loading-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 2px; }
 .vol .fig .plain { color: var(--muted); font-size: 14px; margin: 0; padding: 24px 0; }
 .vol .fig .chart-note { display: flex; align-items: center; justify-content: center; text-align: center; border: 1px dashed var(--line); border-radius: 2px; padding: 24px; box-sizing: border-box; }
@@ -47,7 +48,7 @@ html:has(main.vol) { scroll-padding-top: calc(var(--header-h) + 120px); }
 .vol .readouts { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 13px; margin: 0 0 14px; }
 .vol .readouts span { color: var(--muted); }
 .vol .readouts b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
-.vol .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.vol .pair { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; grid-auto-flow: column; gap: 0 32px; }
 .vol .pair .fig { margin-top: 0; }
 /* While the worker rebuilds the steps after a change, their figures dim (the skeleton state) */
 .vol .fig .plot, .vol .fig .s3d { transition: opacity 200ms; }

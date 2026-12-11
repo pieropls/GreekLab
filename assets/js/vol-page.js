@@ -1551,11 +1551,11 @@ STEPS[9] = (dur) => {
   $('.vix-steps', f).innerHTML = `Near: ${t(res.near)}.<br>Next: ${t(res.next)}.<br>30 days: ${(100 * w1).toFixed(1)}% of the near term's variance and ${(100 * (1 - w1)).toFixed(1)}% of the next term's, by time${why}; √ of the 30-day variance × 100 = <b>${res.vix.toFixed(2)}</b>.`;
   [res.near, res.next].forEach((x, n) => {
     const items = x.strip.map((q) => ({ key: q[0], x: q[0], y0: 0, y1: 1e6 * q[4], color: q[1] === 'P' ? COL.put : q[1] === 'C' ? COL.call : COL.ink,
-      tip: tipHTML(`${q[1] === 'PC' ? 'K₀' : q[1] === 'P' ? 'put' : 'call'} ${kFmt(q[0])}`, [[null, 'mid Q', pts(q[2], 3)], [null, 'ΔK', String(q[3])], [null, 'ΔK/K² · eʳᵀ · Q', `${(1e6 * q[4]).toFixed(3)} × 10⁻⁶`]]) }));
+      tip: tipHTML(`${q[1] === 'PC' ? 'K₀' : q[1] === 'P' ? 'put' : 'call'} ${kFmt(q[0])}`, [[null, 'mid Q', pts(q[2], 3)], [null, 'ΔK', String(q[3])], [null, 'ΔK/K² · e^(rτ) · Q', `${(1e6 * q[4]).toFixed(3)} × 10⁻⁶`]]) }));
     const lo = d3.min(items, (d) => d.x), hi = d3.max(items, (d) => d.x);
     stripCharts[n].render({
       x: { domain: [lo, hi], title: `strike, ${n ? 'next' : 'near'} term: ${fmtDate(S.Q.expiries[x.e].date)}`, format: kFmt },
-      y: { domain: [0, d3.max(items, (d) => d.y1) * 1.1], title: 'contribution ΔK/K² · eʳᵀ · Q(K), × 10⁻⁶' },
+      y: { domain: [0, d3.max(items, (d) => d.y1) * 1.1], title: 'contribution ΔK/K² · e^(rτ) · Q(K), × 10⁻⁶' },
       layers: [{ kind: 'bars', id: 'c', items, width: Math.max(1.5, Math.min(4, 900 / items.length)) }],
       markers: [{ id: 'F', axis: 'x', value: x.F, label: 'F', cls: 'strike' }],
     }, dur);
