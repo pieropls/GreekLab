@@ -6,7 +6,7 @@
 
 import { toDesk } from './bs.js';
 import { classifyZones, tagsOfZones } from './legs.js';
-import { maturityValue, levelsOf } from './mc.js';
+import { maturityValue, levelsOf, autocallCurves, autocallStats, samplePaths } from './mc.js';
 import { Plot, C, el, chip, setOn, fmtValue } from './charts.js';
 import { controlRow, fmt, renderMath } from './ui.js';
 
@@ -20,19 +20,30 @@ export const PATHS = 50000;
 // Worker client: one worker per page; each caller keeps the latest of its requests.
 let worker = null;
 let seq = 0;
+let inline = false;
 const waiting = new Map();
+// What mc-worker.js computes, on this thread: the fallback when the worker cannot start (a
+// stale cache, a failed request). Slower, same numbers.
+const compute = ({ id, contract, sigma, r, N, paths }) => ({ id, curves: autocallCurves(contract, { sigma, r, N }), stats: autocallStats(contract, { sigma, r, N }), paths: paths ? samplePaths(contract, { sigma, r, N }) : null });
 export function runAutocall(contract, { sigma, r, paths = false }) {
+  const msg = { id: ++seq, contract, sigma, r, N: PATHS, paths };
+  if (inline) return new Promise((resolve) => setTimeout(() => resolve(compute(msg))));
   if (!worker) {
     worker = new Worker(new URL('./mc-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
-      waiting.get(data.id)?.(data);
+      waiting.get(data.id)?.resolve(data);
       waiting.delete(data.id);
     };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      inline = true;
+      for (const w of waiting.values()) setTimeout(() => w.resolve(compute(w.msg)));
+      waiting.clear();
+    };
   }
-  const id = ++seq;
   return new Promise((resolve) => {
-    waiting.set(id, resolve);
-    worker.postMessage({ id, contract, sigma, r, N: PATHS, paths });
+    waiting.set(msg.id, { resolve, msg });
+    worker.postMessage(msg);
   });
 }
 

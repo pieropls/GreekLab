@@ -214,7 +214,9 @@ export function toc(mount, sections) {
   };
   mark(targets[0]?.id);
 
-  const LINE = 96; // px from the top of the viewport
+  // The line, in px from the top of the viewport: 24 px under where a TOC click puts a heading
+  // (the scroll padding: 96 on most pages, lower under a sticky bar such as the tutorial's).
+  const LINE = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 72) + 24;
   let io;
   const observe = () => {
     io?.disconnect();

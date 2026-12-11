@@ -453,6 +453,7 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
     nav: new Float64Array(N), index: new Float64Array(N), cash: new Float64Array(N), pnl: new Float64Array(N),
     parts: Object.fromEntries(PARTS.map((k) => [k, new Float64Array(N)])), cost: new Float64Array(N),
     exposure: new Float64Array(N), trades: [], entries: [], refused: [], slices: 0, L: 1,
+    perTrade: [], interest: 0, hedgePnl: 0,
   };
 
   // Ladder: L slices alive in steady state, from the first slice's holding in trading days.
@@ -497,6 +498,9 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
     });
   };
 
+  // One position or slice, from its entry to its exit (or to the end of the run, still
+  // open), its P&L in NAV points and in % of the notional it was opened on.
+  const record = (sl, exit) => out.perTrade.push({ slice: sl.id, entry: s.dates[sl.entry], exit: exit == null ? null : s.dates[exit], pnl: sl.pnl, base: sl.base, pct: (100 * sl.pnl) / sl.base });
   // Close a slice at day i (its options at mid minus the half-spread; the index at no cost).
   function close(sl, i) {
     let cost = 0;
@@ -511,6 +515,8 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
       trade(i, sl, { n: idxLeg.n, type: 'index', side: idxLeg.side, units: sl.index }, 'close', s.S[i], 0, nav);
       cash += sl.index * s.S[i];
     }
+    sl.pnl -= cost;
+    record(sl, sl.legs.length || sl.index ? i : sl.settled ?? i);
     sl.legs = [];
     sl.index = 0;
     return cost;
@@ -541,7 +547,7 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
     }
     const nav = navNow(i);
     const base = ((notional / 100) * share * nav) / S;
-    const sl = { id: ++opened, entry: i, legs: fresh, index: 0 };
+    const sl = { id: ++opened, entry: i, legs: fresh, index: 0, pnl: 0, base: (notional / 100) * share * nav, settled: null };
     let cost = 0, premium = 0;
     for (const l of fresh) {
       l.qty = l.qty === 'pays' ? x : l.qty;
@@ -552,6 +558,7 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
       cost += c;
       trade(i, sl, l, 'open', l.o.value, c, nav);
     }
+    sl.pnl -= cost;
     if (idxLeg) {
       sl.index = idxLeg.side * idxLeg.qty * base;
       cash -= sl.index * S;
@@ -612,6 +619,7 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
     for (const sl of slices) {
       delta += sl.index;
       units += sl.index;
+      sl.pnl += sl.index * (dS + S1 * (grow - 1));
       for (const leg of sl.legs) {
         const o0 = leg.o, o1 = at(leg, d);
         delta += leg.units * o0.delta;
@@ -619,10 +627,13 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
         theta += leg.units * o0.theta;
         if (Number.isFinite(o0.sigma) && Number.isFinite(o1.sigma)) vega += leg.units * o0.vega * (o1.sigma - o0.sigma);
         mtm += leg.units * (o1.value - o0.value);
+        sl.pnl += leg.units * (o1.value - o0.value);
         leg.o = o1;
       }
     }
     const interest = cash * s.y[j] * days / DAYS_PER_YEAR;
+    out.interest += interest;
+    out.hedgePnl += h * (dS + S1 * (grow - 1));
     const dividends = units * S1 * (grow - 1);
     cash += interest;
     h *= grow;
@@ -639,13 +650,17 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
         else {
           cash += leg.units * leg.o.value;
           trade(d, sl, leg, 'settle', leg.o.value, 0, navD);
+          sl.settled = d;
         }
       }
       sl.expired = keep.length < sl.legs.length;
       sl.legs = keep;
     }
     if (ladder) {
-      for (const sl of slices) if (!sl.legs.length && sl.index) cost += close(sl, d);
+      for (const sl of slices) {
+        if (!sl.legs.length && sl.index) cost += close(sl, d);
+        else if (!sl.legs.length) record(sl, d);
+      }
       slices = slices.filter((sl) => sl.legs.length);
       if ((d - i0) % sched.every === 0 && d < i1) cost += tryOpen(d, 1 / out.L);
     } else {
@@ -679,6 +694,9 @@ export function run(s, strategy, { hedge = !!strategy.hedge, step = 5, log = tru
     P.costs[k] = -cost * f;
     P.residual[k] = (pnl - cost) * f - P.delta[k] - P.gamma[k] - P.vega[k] - P.theta[k] - P.costs[k];
   }
+  // Positions still open at the end: their P&L to the last mark.
+  for (const sl of slices) if (sl.legs.length || sl.index) record(sl, null);
+    else record(sl, sl.settled);
   out.slices = opened;
   out.timeline = timeline(out, Math.min(60, N));
   return out;
@@ -874,6 +892,75 @@ export function backtest(s, strategy, opts = {}) {
   const plain = strategy.hedge ? twin : main, hedged = strategy.hedge ? main : twin;
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   return { main, plain, hedged, sheet: factsheet(s, main), sheets: { plain: factsheet(s, plain), hedged: factsheet(s, hedged) }, ms: t1 - t0 };
+}
+
+// Isabella Lai's x_i(H) (trade/pnl-distribution.html): for every trading day i of the
+// period, the strategy's legs opened at that day's strikes with fixed quantities (one unit
+// of index notional; 'pays' sized at entry), marked at mid H trading days later, or settled
+// at its expiry if that comes first (the settlement kept as cash until then); no costs, no
+// funding, no dividends. Entries whose mark day is beyond the data are left out. Returns
+// {entries: [{i, date, exit, x, settled}], refused: [{date, error}]}, x in % of the entry
+// day's spot.
+export function entryPnl(s, strategy, H, { step = 5 } = {}) {
+  const [i0, i1] = periodOf(s, strategy);
+  const isT = calendar(s);
+  const entries = [], refused = [];
+  for (let i = i0; i <= i1 && i + H < s.n; i++) {
+    const e = s.day[i];
+    const legs = [];
+    let bad = null, pays = 1;
+    for (const L of strategy.legs) {
+      if (L.type === 'index') {
+        legs.push({ L, index: true });
+        continue;
+      }
+      const expiry = L.expiry.days != null ? e + L.expiry.days : listedExpiry(isT, e, L.expiry.listed === 'weekly' ? 'weekly' : 'monthly', L.expiry.minDays ?? 0);
+      const tau = (expiry - e) / DAYS_PER_YEAR;
+      const k = strikeOf(s, i, L, tau, step);
+      if (k.error) { bad = k.error; break; }
+      const o = option(s, i, L.type, k.K, tau);
+      if (!Number.isFinite(o.value)) { bad = `The ${legName(L)} at ${strikeText(L)} cannot be priced on ${fmtDate(s.dates[i])}.`; break; }
+      legs.push({ L, K: k.K, expiry, o });
+    }
+    if (!bad) {
+      const fixed = legs.filter((l) => !l.index && l.L.qty !== 'pays').reduce((v, l) => v + l.L.side * l.L.qty * l.o.value, 0);
+      const pay = legs.filter((l) => !l.index && l.L.qty === 'pays').reduce((v, l) => v + l.L.side * l.o.value, 0);
+      if (legs.some((l) => l.L.qty === 'pays')) pays = -fixed / pay;
+      if (!(pays > 0) || !Number.isFinite(pays)) bad = `On ${fmtDate(s.dates[i])} the line that pays for the others cannot.`;
+    }
+    if (bad) {
+      refused.push({ date: s.dates[i], error: bad });
+      continue;
+    }
+    const j = i + H;
+    let pnl = 0, exit = j, settled = 0;
+    for (const l of legs) {
+      if (l.index) {
+        pnl += l.L.side * l.L.qty * (s.S[j] - s.S[i]);
+        continue;
+      }
+      const units = l.L.side * (l.L.qty === 'pays' ? pays : l.L.qty);
+      let d = i + 1;
+      while (d <= j && s.day[d] < l.expiry) d++;
+      let v;
+      if (d <= j) {
+        v = l.L.type === 'call' ? Math.max(s.S[d] - l.K, 0) : Math.max(l.K - s.S[d], 0);
+        settled++;
+      } else {
+        const tau = (l.expiry - s.day[j]) / DAYS_PER_YEAR;
+        let sigma = markVol(s, j, tau, l.K / forward(s, j, tau));
+        if (!Number.isFinite(sigma)) sigma = l.o.sigma;
+        v = option(s, j, l.L.type, l.K, tau, sigma).value;
+      }
+      pnl += units * (v - l.o.value);
+    }
+    if (settled && settled === legs.filter((l) => !l.index).length && !legs.some((l) => l.index)) {
+      exit = i + 1;
+      while (exit < j && s.day[exit] < Math.max(...legs.map((l) => l.expiry))) exit++;
+    }
+    entries.push({ i, date: s.dates[i], exit: s.dates[exit], x: (100 * pnl) / s.S[i], settled: settled > 0 });
+  }
+  return { entries, refused };
 }
 
 // Month-end returns of one run, for the search: [{month, strategy, index, cash, refused}].

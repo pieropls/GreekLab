@@ -8,6 +8,7 @@ import { evaluate, instruments, replicaValue, priceWithYield, replicaSetup, prod
 import { autocallStats, autocallGreeksAt, autocallCurves, samplePaths, maturityValue, normals } from '../assets/js/mc.js';
 import { LONG_CALL, CATALOGUE, REF_SPOT, strategyPrice, strategyGreeks, payoffAtExpiry, withParams, strikesOf, centreOf, breakevens, maxLoss, maxGain, exposureTags, exposureSign, isZeroGreek, valueAtFirstExpiry, severalExpiries, vanillaCards, sectionCards, directPayoff } from '../assets/js/legs.js';
 import { GREEKS } from '../assets/js/greeks.js';
+import { TEMPLATES } from '../assets/js/trade-strategies.js';
 
 let passed = 0;
 const failures = [];
@@ -329,6 +330,15 @@ section('catalogue: two sections, 8 + 4 groups, unique slugs, valid tags, Long C
   }
   for (const c of named) check(`${c.name}: ratio spread first, backspread second`, /Ratio Spread$/.test(c.buttons[0].entry.name) && /Backspread$/.test(c.buttons[1].entry.name));
   check('Put Spread Collar in Options with stock', CATALOGUE.find((e) => e.slug === 'put-spread-collar').group === 'Options with stock');
+
+  // Batch 12: the vanilla pages' Backtest links (strategy.js BACKTEST) open a Trade guide template.
+  const src = readFileSync(new URL('../assets/js/strategy.js', import.meta.url), 'utf8');
+  const map = [...(src.match(/const BACKTEST = \{([\s\S]*?)\};/) || ['', ''])[1].matchAll(/'([a-z-]+)': '([^']+)'/g)].map((m) => [m[1], new URLSearchParams(m[2])]);
+  check('backtest links: 11 vanilla pages', map.length === 11, String(map.length));
+  for (const [slug, q] of map) {
+    check(`backtest link ${slug}: a vanilla page of the catalogue`, CATALOGUE.some((e) => e.slug === slug && e.section === 'vanillas'));
+    check(`backtest link ${slug}: t=${q.get('t')} is a guide template`, TEMPLATES.some((T) => T.id === q.get('t')));
+  }
 });
 
 // 9a2. Batch 06: the Definition format of the 36 multi-option and stock pages, and the
@@ -1764,6 +1774,7 @@ section('links: internal href and src resolve, relative to the page', () => {
     }
   }
   check('links found', n > 100, String(n));
+  check('the volatility tutorial is among the pages checked', pages.includes('volatility/surface.html') && pages.includes('volatility/index.html'));
   // Header links: ui.js builds <ROOT><slug>/ for each section.
   const ui = readFileSync(new URL('assets/js/ui.js', root), 'utf8');
   const slugs = [...ui.matchAll(/\['([a-z]+)', '[A-Z][a-z]+'\]/g)].map((m) => m[1]);

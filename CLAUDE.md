@@ -6,6 +6,9 @@
 - Desktop only: reference width 1280px and up, sanity check at 1440px. No phone-specific
   work; existing responsive CSS stays only where it costs nothing.
 - Keep the codebase small: few files, no unused code, no unnecessary abstraction.
+- Serve locally with python3 scripts/serve.py (no-store, so no stale modules). A page whose data loads
+  late shows a static [data-loading] line and loads assets/js/stall.js (a classic script: a reload
+  hint after 12 s, even when the page's module failed). Check pages in Chromium and WebKit (Safari).
 
 ## Content
 - Educational content (text, formulas, derivations) is authored by the team. Never add,
@@ -15,6 +18,9 @@
   Greeks) live once, in basics/index.html; strategy pages never redefine them.
 - Derivations are complete, step by step, never "it can be shown"; authored as
   <details class="derivation">, shown collapsed.
+
+## Data
+- No raw market data in the repo or on the site: no file of quotes (bid, ask, sizes) from Databento. Derived results are fine (implied vols, fits, grids, statistics). At most 10 rows of real quotes may appear as an example.
 
 ## Strategy pages
 - Sections: 00 Basics, 01 Vanillas (40 pages: calls, puts and the strategies built from
@@ -88,11 +94,15 @@
 - Tables: fixed layout, shared widths per kind; math-only columns centered.
 
 ## Trade page
-- trade/index.html, rendered by assets/js/trade.js; engine assets/js/backtest.js (pure, no DOM);
-  shelf, search grid, sentence, rulebook and URL in assets/js/trade-strategies.js (pure).
-  A sticky bar (underlying, period, Find the best), then 01 Strategy shelf · 02 Your strategy ·
-  03 Factsheet · 04 Why · 05 When it pays · 06 Delta hedging · 07 Find the best · 08 Data and
-  method (collapsed). Each section answers its question in its first sentence.
+- trade/index.html is the guide (trade-guide.js, trade-guide.css): six steps, one decision each (underlying,
+  period, goal and structure, expiry, strike, how it is run), every choice with its Sharpe bar computed live
+  (★ on the best, with hindsight), then the result. Its twelve structures are templates in
+  trade-strategies.js (guideStrategy, guideOf); every run in a Web Worker (backtest-worker.js) with a cache.
+- trade/ holds the guide and Isabella Lai's KDE note (trade/pnl-distribution.html), linked from the guide's
+  header. Engine assets/js/backtest.js (pure, no DOM); the goals, templates, search grid and rulebook in
+  assets/js/trade-strategies.js (pure).
+- A vanilla page shows "Backtest on SPX →" only when a guide template runs its strategy: the slug-to-query
+  map BACKTEST in strategy.js (11 pages), checked in tests/bs.test.mjs against CATALOGUE and TEMPLATES.
 - Data: one implied-vol surface per day (scripts/trade/build_surface.py) in _gen/trade/, with
   the implied dividend yield q in its meta; T-bills from FRED DTB3 (_gen/trade/tbill.json);
   the search outputs (scripts/trade/search.mjs). Raw OPRA quotes stay in ../greeklab-data,
@@ -103,7 +113,7 @@
   the next roll date, strike % of spot or delta, quantity or 'pays'), schedule (one position
   rolled at expiry, N days before, every N trading days, on chosen Fridays or every Friday;
   or a ladder of slices every N trading days), notional (% of the value), daily delta hedge,
-  period. Every input has a visible one-line definition. The shelf: ten desk strategies.
+  period. Every input has a visible one-line definition.
 - Like an index: NAV starts at 100, entries sized on notional x NAV (compounding), cash in
   T-bills, the index and the hedge with dividends reinvested; costs = vega x half-spread on
   every open and close. Five metrics only (annual return, volatility, Sharpe ratio, max
@@ -112,8 +122,18 @@
 - Formats: returns in % with one decimal and a sign (daily averages two), dates 12 Mar 2026,
   missing values n/a with the reason on hover, numeric columns right-aligned (rN classes).
 
+## Notes
+- Isabella Lai's notes: volatility/box-spreads.html and trade/pnl-distribution.html, her LaTeX converted
+  verbatim (math between \( \) and \[ \] only, rendered by notes.js), her data figures as images in
+  assets/img/notes/; no bylines. Each ends with GreekLab's own section "On GreekLab's data". Methods in
+  kde.js and box.js (pure).
+
+## Volatility page
+- volatility/surface.html builds the SPX surface live (vol-page.js; pipeline vol.js in vol-worker.js, bit for bit with scripts/vol/surface.py on _gen/vol/; 3D vol-surface3d.js; vol.css: the only page with colour: viridis, --call, --put).
+- Its day files (_gen/vol/spx-<date>-vols.json, from scripts/vol/build_days.py) hold no prices: per quote the mid's implied vol and the relative spread, per expiry F and D; vol.js and surface.py rebuild bid and ask from them. References: spx-<date>-vols-ref.json. days.json names both files.
+
 ## Tests
-- node tests/bs.test.mjs, tests/barrier-mc.mjs and tests/backtest.test.mjs pass. Every formula in code is covered (finite differences,
+- node tests/bs.test.mjs, tests/barrier-mc.mjs, tests/backtest.test.mjs, tests/notes.test.mjs and tests/vol.test.mjs pass. Every formula in code is covered (finite differences,
   parity, reference values, PDE, bounds). Each live strategy has its exposure tags for all
   ten Greeks, its breakevens, and one <article> per Greek in GREEKS order.
 

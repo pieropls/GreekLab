@@ -214,7 +214,9 @@ export class Plot {
         })
         .on('dblclick.zoom', () => opts.onZoom(null));
     }
-    new ResizeObserver(() => this.resize()).observe(this.box);
+    // Redraw on the next frame: drawing inside the observer's callback resizes the box again
+    // in the same frame, which Safari reports as a ResizeObserver loop error.
+    new ResizeObserver(() => requestAnimationFrame(() => this.resize())).observe(this.box);
   }
 
   resize() {

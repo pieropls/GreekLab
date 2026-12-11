@@ -4,29 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Volatility · GreekLab</title>
-<meta name="description" content="Build an implied volatility surface and trade it against the market's.">
+<meta name="description" content="Recover rates from box spreads, then build the implied volatility surface from raw option quotes, step by step.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/greeklab.css">
+<link rel="stylesheet" href="../assets/css/vol.css">
 </head>
 <body>
 <main class="container">
   <div class="page-head">
     <div class="num">05</div>
     <h1>Volatility</h1>
-    <p>Build an implied volatility surface and trade it against the market's.</p>
-    <span class="tag">in progress</span>
+    <p>Recover rates from box spreads, then build the implied volatility surface from raw option quotes, step by step.</p>
+    <span class="tag live">live</span>
   </div>
-  <p class="muted small">Planned chapters</p>
-  <ol class="chapters">
-    <li><span class="n">01</span><span>Implied volatility from prices</span></li>
-    <li><span class="n">02</span><span>Smile, skew and term structure</span></li>
-    <li><span class="n">03</span><span>Fitting a surface (SVI)</span></li>
-    <li><span class="n">04</span><span>No-arbitrage checks (butterfly and calendar)</span></li>
-    <li><span class="n">05</span><span>Local volatility (Dupire)</span></li>
-    <li><span class="n">06</span><span>Realized vs implied, the variance risk premium</span></li>
-    <li><span class="n">07</span><span>Variance swaps and their replication</span></li>
-    <li><span class="n">08</span><span>Trading your surface against the market's: rich and cheap</span></li>
+  <p class="muted small">Chapters</p>
+  <ol class="chapters vol-chapters">
+    <li><span class="n">01</span><span><a href="box-spreads.html">Recovering many objects from box spreads</a> <span class="tag live">live</span></span></li>
+    <li><span class="n">02</span><div><a href="surface.html">Build a volatility surface from scratch</a> <span class="tag live">live</span>
+      <ol class="steps">
+        <li><a href="surface.html#raw">The raw quotes</a></li>
+        <li><a href="surface.html#clean">Clean the quotes</a></li>
+        <li><a href="surface.html#parity">Forward and discount</a></li>
+        <li><a href="surface.html#iv">Implied volatility</a></li>
+        <li><a href="surface.html#smile">Smile, skew and term structure</a></li>
+        <li><a href="surface.html#svi">A smooth smile: SVI</a></li>
+        <li><a href="surface.html#arbitrage">No free lunch: arbitrage checks</a></li>
+        <li><a href="surface.html#surface">The surface</a></li>
+        <li><a href="surface.html#local">Local volatility</a></li>
+        <li><a href="surface.html#vix">Your VIX</a></li>
+      </ol></div></li>
   </ol>
 </main>
 <script type="module">

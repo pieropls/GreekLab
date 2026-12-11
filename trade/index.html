@@ -4,108 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade · GreekLab</title>
-<meta name="description" content="Build an option strategy the way a desk does, and test it on real option prices.">
+<meta name="description" content="Learn how a desk sets up a systematic option strategy, one decision at a time, and test it on real option prices.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../assets/css/greeklab.css">
+<link rel="stylesheet" href="../assets/css/notes.css">
+<link rel="stylesheet" href="../assets/css/trade-guide.css">
 <script defer src="../vendor/katex/katex.min.js"></script>
 <script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../vendor/d3/d3.min.js"></script>
+<script defer src="../assets/js/stall.js"></script>
 </head>
 <body>
-<!-- Layout and numbers come from assets/js/trade.js (engine: assets/js/backtest.js; the
-     shelf, the search grid and the words: assets/js/trade-strategies.js; data:
-     _gen/trade/<underlying>-* and tbill.json, built by scripts/trade/). Elements with
-     data-live are filled from the run. -->
-<div class="container doc">
-  <nav class="toc" aria-label="On this page"></nav>
-  <main class="doc-main trade">
-    <header class="strat-head">
+<!-- The guided Trade page: six steps (underlying, period, goal and structure, expiry,
+     strike, how it is run), then the result. Rendered by assets/js/trade-guide.js; the runs
+     in a Web Worker (assets/js/backtest-worker.js, engine assets/js/backtest.js); the twelve
+     structures in assets/js/trade-strategies.js. The header links to Isabella Lai's note on
+     the P&L of one trade, trade/pnl-distribution.html. -->
+<div class="container">
+  <main class="doc-main guide trade">
+    <header class="strat-head g-head">
       <h1>Trade</h1>
-      <p class="lede">Build an option strategy the way a desk does, and test it on real option prices.</p>
+      <p class="lede">Learn how a desk sets up a systematic option strategy, one decision at a time, and test it on real option prices.</p>
+      <a class="g-note" href="pnl-distribution.html">Note: Kernel density estimation of option PnL →</a>
     </header>
-    <div class="trade-bar" data-mount="bar" hidden></div>
+    <div class="g-strip" data-mount="strip"></div>
     <p class="muted trade-loading" data-loading>Loading the SPX surface…</p>
-
-<section id="shelf" hidden>
-<h2><span class="n">01</span>Strategy shelf</h2>
-<p>Ten strategies that desks run as systematic indices, tested on the underlying and period above: click one to load it into <a href="#strategy">Your strategy</a>. Each card shows the strategy's value (black) against the index with dividends (grey) over the period, its Sharpe ratio and its annual return.</p>
-<div data-mount="shelf"></div>
-</section>
-
-<section id="strategy" hidden>
-<h2><span class="n">02</span>Your strategy</h2>
-<p>What you trade, when you trade, how much, and whether you hedge: every change reruns the test on the period above.</p>
-<div data-mount="builder"></div>
-</section>
-
-<section id="factsheet" hidden>
-<h2><span class="n">03</span>Factsheet</h2>
-<p data-live="factsheet"></p>
-<div data-mount="factsheet"></div>
-</section>
-
-<section id="why" hidden>
-<h2><span class="n">04</span>Why</h2>
-<p><span data-live="why"></span> Each day's return, split by the Greeks of the position at the start of the day, in % of the strategy's value; summed over the period.</p>
-<div data-mount="why"></div>
-</section>
-
-<section id="when" hidden>
-<h2><span class="n">05</span>When it pays</h2>
-<p><span data-live="when"></span> Days split into thirds by the level of 30-day at-the-money volatility over all the data built.</p>
-<div data-mount="when"></div>
-</section>
-
-<section id="hedging" hidden>
-<h2><span class="n">06</span>Delta hedging</h2>
-<p>Hedging the delta every day removes the bet on direction: what is left is the bet on volatility, gamma against theta, and vega. The hedge trades the index at no cost, so real hedging costs more.</p>
-<div data-mount="hedging"></div>
-</section>
-
-<section id="best" hidden>
-<h2><span class="n">07</span>Find the best</h2>
-<p data-live="best"></p>
-<div data-mount="best"></div>
-</section>
-
-<section id="method" hidden>
-<h2><span class="n">08</span>Data and method</h2>
-<p data-live="method"></p>
-<div class="method-box">
-<button type="button" class="formula-toggle method-toggle" aria-expanded="false" aria-controls="method-body">Data and method ↓</button>
-<div class="method-body" id="method-body" hidden>
-<h3>Sources</h3>
-<ul data-live="sources"></ul>
-<h3>Method</h3>
-<ul>
-<li><em>Forward and discount</em>, per expiry, from put-call parity $C - P = D\,(F - K)$, fitted on the strikes near the money.</li>
-<li><em>Implied vols</em> from the mid of the out-of-the-money options (puts below the forward, calls above), with Black's formula on the forward.</li>
-<li><em>The grid</em>: <span data-live="grid"></span>.</li>
-<li><em>Interpolation</em>: total variance $\sigma^2\tau$ linear in log-moneyness $\ln(K/F)$, then linear in time between expiries. The page prices every option from the grid the same way, with Black's formula.</li>
-<li><em>No extrapolation</em>: a strike or expiry outside the quotes of the day is left empty, and an entry that needs it is refused.</li>
-<li><em>Dividends</em>: the yield implied by the forward and the discount at 30 days, $q = -(\ln D + \ln(F/S))/\tau$, smoothed over 5 days. It gives the index with dividends and the carry of the hedge.</li>
-<li><em>Cash</em>: the 3-month T-bill on a discount basis $d$, converted to a bond-equivalent yield $y = 365\,d/(360 - 91\,d)$ and accrued daily.</li>
-<li><em>The search</em>: every strategy of the grid is run once over all the data built; a period is ranked on its month-end values.</li>
-</ul>
-<h3>Accuracy</h3>
-<p>Every quote of 50 random days, repriced from the grid as this page prices it, by expiry and moneyness.</p>
-<div data-mount="validation"></div>
-<h3>Simplifications</h3>
-<ul>
-<li>Prices are mids from a fitted surface at 15:45 New York time, not traded prices. Each trade pays half the measured bid-ask spread, as vega times the half-spread in vol.</li>
-<li>AM-settled monthly options settle on the morning print of their expiry date; the backtest settles every option on the 15:45 snapshot.</li>
-<li>The day's spot is the forward of the shortest expiry: the carry over one day is negligible.</li>
-<li>Expiries under 7 days use the 7-day vol at the same moneyness. A held option whose strike drifts outside the surface keeps the vol at its edge.</li>
-<li>The index and the delta hedge trade at no cost (futures are cheap).</li>
-<li>The search is in-sample: its best strategy is the best over a period already known. Section 07 shows how the winners did afterwards.</li>
-</ul>
-</div>
-</div>
-</section>
+    <section class="g-step" data-mount="step" hidden></section>
+    <section class="g-results" id="results" data-mount="results" hidden></section>
   </main>
 </div>
-<script type="module" src="../assets/js/trade.js"></script>
+<script type="module" src="../assets/js/trade-guide.js"></script>
 </body>
 </html>

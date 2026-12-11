@@ -1,0 +1,70 @@
+/* The notes (volatility/box-spreads.html, trade/pnl-distribution.html): Isabella Lai's two
+   LaTeX notes in the prose-page frame of exotics/barriers.html. Code listings, figures with
+   their captions, her tables (right-aligned columns on the decimal point), the four figures
+   redrawn natively, and each note's section "On GreekLab's data". */
+
+.note .strat-head h1 { margin-bottom: 18px; }
+.note .lead { margin: 0 0 8px; }
+
+/* Code: the site's mono at 13px, a 1px rule on the left, no fill, one line per line. */
+pre.code { font-family: var(--mono); font-size: 13px; line-height: 1.6; margin: 0 0 1.2em; padding: 2px 0 2px 12px; border-left: 1px solid var(--line); background: none; overflow-x: auto; white-space: pre; }
+pre.code code { font-size: inherit; border: 0; border-radius: 0; padding: 0; }
+
+/* Her tables: numbers right-aligned (rN: column N), aligned on the decimal point. */
+.note table { margin: 0; }
+.note table :is(td, th) { font-variant-numeric: tabular-nums; }
+table.r1 :is(td, th):nth-child(1) { text-align: right; }
+.note td .katex { font-size: 1em; }
+
+/* Figures: at the column width, the caption under it. */
+.note figure { margin: 8px 0 28px; }
+.note figure img { display: block; width: 100%; height: auto; }
+.note figcaption { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 10px 0 0; }
+
+/* The four figures redrawn from the worked example: a title, a line under it, panels side
+   by side, chips as the legend. */
+.nfig .fig-title { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+.nfig .fig-sub { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.nfig .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.nfig .panels.one { grid-template-columns: minmax(0, 1fr); }
+.nfig .panel-title { font-size: 12px; color: var(--accent); margin: 0 0 2px; }
+.nfig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nfig .ctl-chips { margin: 10px 0 0; }
+.nfig .ctl-chips .chip { cursor: default; }
+.nfig text { font-family: var(--mono); }
+.nfig .lab { font-size: 12px; fill: var(--ink); }
+.nfig .lab.muted { fill: var(--muted); }
+.nfig .lab.acc { fill: var(--accent); }
+.nfig .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+
+/* On GreekLab's data. */
+.on-data .ctl-chips { margin: 0 0 8px; }
+.on-data .chart { margin: 0 0 8px; }
+.on-data p.computed { margin: 12px 0 8px; }
+.on-data .limit { font-size: 13px; color: var(--muted); }
+.on-data .up { color: var(--pos); }
+.on-data .down { color: var(--neg); }
+
+/* The KDE panel: controls in rows, a label column then chips or fields. */
+.kde-panel .krow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.kde-panel .krow .klabel { flex: none; width: 128px; font-size: 12px; color: var(--muted); }
+.kde-panel .krow > .muted { font-size: 12px; margin: 0 4px; }
+.kde-panel .krow input.num { font-size: 13px; }
+.kde-panel .readouts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin: 18px 0 8px; }
+.kde-panel .readouts .r { display: flex; flex-direction: column; gap: 4px; }
+.kde-panel .readouts .v { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kde-panel .readouts .l { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.kde-panel .loss { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 13px; margin: 6px 0 14px; }
+.kde-panel .note-line { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.kde-panel .busy { color: var(--muted); font-size: 13px; }
+.kde-panel .err { color: var(--neg); font-size: 13px; }
+.kde-panel .err:empty { display: none; }
+.kde-panel .krow .def { flex-basis: 100%; padding-left: 134px; font-size: 12px; color: var(--muted); margin-top: -2px; }
+
+/* What one trade looks like (notes.js tradePanel), on the Trade guide's result. */
+.g-pnl .readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 10px 0 8px; }
+.g-pnl .r { display: flex; flex-direction: column; gap: 4px; }
+.g-pnl .r .v { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.g-pnl .r .l { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.g-pnl .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.g-pnl .note:empty { display: none; }

@@ -7,6 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { makeSurface, surfaceFrom, vol, forward, discount, option, black, strikeOf, run, backtest, metrics, factsheet, calendar, listedExpiry, rollDates, dayNumber, isoOf, PARTS, DAYS_PER_YEAR } from '../assets/js/backtest.js';
 import { mulberry32, polar } from '../assets/js/mc.js';
+import { price as bsPrice } from '../assets/js/bs.js';
+import { withCash, validate, entryPnl } from '../assets/js/backtest.js';
+import { TEMPLATES, GUIDE_EXPIRIES, guideStrategy, guideOf, sameStrategy, searchGrid } from '../assets/js/trade-strategies.js';
 
 let passed = 0;
 const failures = [];
@@ -476,6 +479,127 @@ section('page run: backtest() returns the strategy, its twin with the hedge swit
   check('a timeline of the first 60 days', bt.main.timeline.length >= 2 && bt.main.timeline.every((b) => b.from < 60));
   const refused = backtest(s, strat([put(-1, 30, { pct: 20 })]), { step: 0.01 });
   check('a strike outside the data on every entry: one sentence', /outside the data/.test(refused.error || ''), refused.error);
+});
+
+// Batch 10: the guide's twelve structures (trade-strategies.js) on the full SPX surface, and
+// the mapping of the batch-09 search onto them.
+const GEN10 = new URL('../_gen/trade/', import.meta.url);
+const spxFull = (() => {
+  const meta = JSON.parse(readFileSync(new URL('spx-meta.json', GEN10), 'utf8'));
+  const buf = readFileSync(new URL('spx-surface.bin', GEN10));
+  return withCash(surfaceFrom(meta, new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4)), JSON.parse(readFileSync(new URL('tbill.json', GEN10), 'utf8')));
+})();
+const refusalsByTemplate = [];
+
+section('guide: each of the twelve templates at its default is a valid strategy and runs over the full SPX span', () => {
+  check('twelve templates', TEMPLATES.length === 12);
+  for (const T of TEMPLATES) {
+    const st = guideStrategy(T.defaults);
+    check(`${T.id}: valid`, validate(st) === null, validate(st));
+    check(`${T.id}: default choice is the first`, T.defaults.k === T.choices[0]);
+    check(`${T.id}: expiries offered`, T.expiries.every((e) => GUIDE_EXPIRIES[e]) && T.expiries.includes(T.defaults.e));
+    const res = run(spxFull, st, { step: 5, log: false });
+    check(`${T.id}: runs`, !res.error && res.entries.length > 0, res.error);
+    check(`${T.id}: NAV finite`, res.nav.every(Number.isFinite));
+    // A refused entry is reported in the result and counted (the page says so).
+    check(`${T.id}: refusals counted`, Array.isArray(res.refused) && res.refused.every((r) => r.date && r.error));
+    refusalsByTemplate.push(`${T.id} ${res.refused.length}/${res.entries.length + res.refused.length}`);
+  }
+  console.log(`      refused / entries on SPX, full span: ${refusalsByTemplate.join(', ')}`);
+});
+
+section('guide: every search strategy maps onto a template with the identical strategy object, or lies outside the guide', () => {
+  const grid = searchGrid();
+  const stored = JSON.parse(readFileSync(new URL('spx-search.json', GEN10), 'utf8')).strategies;
+  check('the stored search is the grid', stored.length === grid.length && stored.every((x, i) => sameStrategy(x.strategy, grid[i].strategy)));
+  const only = [];
+  for (const x of grid) {
+    const g = guideOf(x.strategy);
+    if (!g) {
+      only.push(x.name);
+      continue;
+    }
+    const st = guideStrategy(g);
+    check(`${x.name}: identical object`, JSON.stringify(st) === JSON.stringify(x.strategy), `${JSON.stringify(st)} vs ${JSON.stringify(x.strategy)}`);
+  }
+  check('outside the guide: the four collars off the guide\'s strike pairs', JSON.stringify(only) === JSON.stringify(['Collar 90/102, monthly', 'Collar 90/102, 91 days', 'Collar 95/110, monthly', 'Collar 95/110, 91 days']), only.join('; '));
+  console.log(`      ${grid.length - only.length} of ${grid.length} map onto a template; outside the guide: ${only.join(', ')}`);
+  // Every guide state maps back onto itself.
+  for (const T of TEMPLATES) for (const k of T.choices) {
+    const g = { ...T.defaults, k };
+    check(`${T.id} ${k}: guideOf(guideStrategy) is the same strategy`, sameStrategy(guideStrategy(guideOf(guideStrategy(g))), guideStrategy(g)));
+  }
+});
+
+section('per-trade P&L: the trades, cash interest and the hedge add up to the run\'s P&L (1e-8)', () => {
+  const S = YEARS.map((_, k) => 100 * Math.exp(0.0004 * k + 0.06 * Math.sin(k / 9) + 0.02 * Math.cos(k / 3.7)));
+  const s = synth({ dates: YEARS, S, hs: 0.003, q: 0.015, y: 0.03 });
+  const cases = [
+    ['put-write monthly', strat([put(-1, { listed: 'monthly', minDays: 20 }, { pct: 95 })])],
+    ['ladder 30 days', strat([put(-1, 30, { pct: 95 })], ladder(1))],
+    ['ladder with the index', strat([index(), call(-1, 30, { pct: 102 })], ladder(2))],
+    ['buy-write', strat([index(), call(-1, { listed: 'monthly', minDays: 20 }, { pct: 102 })])],
+    ['straddle hedged', strat([call(-1, 30, { pct: 100 }), put(-1, 30, { pct: 100 })], single(), { hedge: true })],
+    ['91 days rolled every 21', strat([put(1, 91, { pct: 85 })], single({ every: 21 }))],
+    ['monthly rolled every 21', strat([put(-1, { listed: 'monthly', minDays: 20 }, { pct: 90 })], single({ every: 21 }))],
+    ['2nd and last Friday', strat([put(-1, { listed: 'nextRoll' }, { pct: 92 })], single({ fridays: [2, 'last'] }))],
+    ['risk reversal pays, 200%', strat([call(1, 60, { delta: 25 }), put(-1, 60, { delta: 25 }, 'pays')], single(), { notional: 200 })],
+    ['collar, 5 days before', strat([index(), put(1, 60, { pct: 90 }), call(-1, 60, { pct: 108 })], single({ before: 5 }))],
+  ];
+  for (const [name, st] of cases) {
+    const res = run(s, st, { step: 0.5 });
+    check(`${name}: runs`, !res.error && res.entries.length > 0, res.error);
+    if (res.error) continue;
+    const total = res.perTrade.reduce((v, t) => v + t.pnl, 0) + res.interest + res.hedgePnl;
+    near(`${name}: trades + interest + hedge = NAV end - 100`, total, res.nav.at(-1) - 100, 1e-8);
+    check(`${name}: one trade per entry`, res.perTrade.length === res.entries.length, `${res.perTrade.length} vs ${res.entries.length}`);
+    check(`${name}: % of notional`, res.perTrade.every((t) => Math.abs(t.pct - (100 * t.pnl) / t.base) < 1e-12 && t.base > 0));
+  }
+  // The twelve templates on the full SPX span.
+  for (const T of TEMPLATES) {
+    const res = run(spxFull, guideStrategy(T.defaults), { step: 5 });
+    const total = res.perTrade.reduce((v, t) => v + t.pnl, 0) + res.interest + res.hedgePnl;
+    near(`SPX ${T.id}: trades + interest + hedge = NAV end - 100`, total, res.nav.at(-1) - 100, 1e-8);
+  }
+});
+
+section('x_i(H): a straddle opened and marked H trading days later equals a hand computation', () => {
+  const S = YEARS.slice(0, 80).map((_, k) => 100 * Math.exp(0.002 * k + 0.03 * Math.sin(k / 5)));
+  const r = 0.04, sigma = 0.2;
+  const s = synth({ dates: YEARS.slice(0, 80), S, sigma, r });
+  const st = { ...strat([call(-1, 30, { pct: 100 }), put(-1, 30, { pct: 100 })]), start: YEARS[0], end: YEARS[40] };
+  for (const H of [1, 5, 10]) {
+    const { entries, refused } = entryPnl(s, st, H, { step: 0.0001 });
+    check(`H = ${H}: every day an entry`, refused.length === 0 && entries.length === 41, `${entries.length} entries, ${refused.length} refused`);
+    let worst = 0;
+    for (const e of entries) {
+      const i = e.i, j = i + H;
+      const K = Math.round(S[i] / 0.0001) * 0.0001;
+      const t0 = 30 / DAYS_PER_YEAR;
+      const t1 = (30 - (dayNumber(YEARS[j]) - dayNumber(YEARS[i]))) / DAYS_PER_YEAR;
+      // Black-Scholes on a non-dividend index (F = S e^{r tau}, D = e^{-r tau}): the engine's
+      // flat surface.
+      const v0 = bsPrice('call', S[i], K, t0, sigma, r) + bsPrice('put', S[i], K, t0, sigma, r);
+      const v1 = bsPrice('call', S[j], K, t1, sigma, r) + bsPrice('put', S[j], K, t1, sigma, r);
+      worst = Math.max(worst, Math.abs(e.x - (100 * (v0 - v1)) / S[i]));
+    }
+    near(`H = ${H}: largest gap to the hand computation (% of notional)`, worst, 0, 1e-9);
+  }
+  // Settled before the mark: a 7-day straddle marked 10 trading days later pays its intrinsic
+  // value on its expiry day, kept as cash.
+  const short = { ...strat([call(-1, 7, { pct: 100 }), put(-1, 7, { pct: 100 })]), start: YEARS[0], end: YEARS[10] };
+  const { entries } = entryPnl(s, short, 10, { step: 0.0001 });
+  let worst = 0;
+  for (const e of entries) {
+    const i = e.i;
+    const K = Math.round(S[i] / 0.0001) * 0.0001;
+    let d = i + 1;
+    while (dayNumber(YEARS[d]) < dayNumber(YEARS[i]) + 7) d++;
+    const v0 = bsPrice('call', S[i], K, 7 / DAYS_PER_YEAR, sigma, r) + bsPrice('put', S[i], K, 7 / DAYS_PER_YEAR, sigma, r);
+    worst = Math.max(worst, Math.abs(e.x - (100 * (v0 - Math.abs(S[d] - K))) / S[i]));
+    check(`entry ${e.date}: settled`, e.settled);
+  }
+  near('settled at expiry: largest gap (% of notional)', worst, 0, 1e-9);
 });
 
 console.log(`\n${passed} checks passed, ${failures.length} failed.`);
