@@ -25,7 +25,7 @@
 ## Sections
 - Two kinds of section landing. Catalogue sections (Vanillas, Exotics): cards. Chapter sections (Price,
   Volatility, Trade): page head (number, title, one sentence, tag), "Chapters", then each chapter linked
-  with its sub-sections linked to their anchors in two columns (ol.chapters, .steps in greeklab.css).
+  with its sub-sections linked to their anchors, one per row (ol.chapters, .steps in greeklab.css).
 - Chapters: Price 01 Theory and vanillas (price/vanillas.html), 02 Exotics (price/exotics.html); Volatility
   01 box spreads, 02 the surface; Trade 01 The guide (trade/guide.html), 02 Kernel density estimation of
   option PnL (trade/pnl-distribution.html). Every chapter page: breadcrumb Section / Chapter, and the
