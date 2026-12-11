@@ -224,4 +224,4 @@ node tests/bs.test.mjs
 python3 -m http.server 8000   # open http://localhost:8000/vanillas/<slug>.html
 ```
 
-Check the strategy page and its Greek pages at 1440px against the Long Call reference: same layout and spacing, no overlapping labels, the strike sliders and markers, breakeven, max-loss and max-gain markers where inside the range. Save screenshots to `docs/screenshots/<batch-name>/`. A wrong or missing slug shows a red message on the page instead of the layout.
+Check the strategy page and its Greek pages at 1440px against the Long Call reference: same layout and spacing, no overlapping labels, the strike sliders and markers, breakeven, max-loss and max-gain markers where inside the range. Keep screenshots outside the repo. A wrong or missing slug shows a red message on the page instead of the layout.

@@ -233,25 +233,6 @@ code {
 .cat-group h2 + .cat-note { margin: -8px 0 12px; }
 .cat-note { color: var(--muted); font-size: 13px; }
 .cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.cat-card {
-  display: grid;
-  grid-template-rows: 24px auto 1fr;
-  gap: 10px;
-  padding: 14px 16px;
-  min-height: 116px;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  color: var(--ink);
-}
-.cat-card .name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
-.cat-card .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
-.cat-card.off { opacity: 0.6; }
-.cat-card.off .name { font-weight: 400; color: var(--muted); }
-a.cat-card { transition: border-color 150ms; }
-a.cat-card:hover { border-color: var(--accent); text-decoration: none; }
-a.cat-card:hover .spark path { stroke: var(--accent); }
-a.cat-card:hover .arrow { color: var(--accent); }
-.cat-card .arrow { color: var(--ink); }
 .spark { display: block; width: 64px; height: 24px; overflow: visible; }
 .spark path { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .spark line { stroke: var(--line); stroke-width: 1; }
@@ -640,24 +621,13 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .greek-nav .back { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--muted); }
 .greek-nav .back:hover { color: var(--accent); }
 
-/* Trade page (trade.js): the builder reads as sentences (label column, then plain
-   controls); three key numbers above the equity curve; numeric table columns right-aligned
-   on the decimal point (rN); a missing value is a muted n/a with its reason on hover. */
+/* Trade guide (trade-guide.js): key numbers above the equity curve; numeric table columns
+   right-aligned on the decimal point (rN); a missing value is a muted n/a with its reason on hover. */
 
 .trade [hidden] { display: none !important; }
 .trade-loading { margin: 24px 0 0; }
-.brow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.brow .blabel { flex: none; width: 120px; font-size: 12px; color: var(--muted); }
-.brow .bctl { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 6px; }
-.brow .bctl > .muted { font-size: 12px; margin: 0 4px; }
-.brow.add { gap: 12px; margin: -6px 0 22px; }
-.builder .table-wrap { margin: 6px 0 12px; }
 .chip.off, .chip:disabled { opacity: 0.45; cursor: default; }
 .chip.off:hover, .chip:disabled:hover { border-color: var(--line); color: var(--muted); }
-.chip .soon { font-size: 11px; }
-label.chip.roll { cursor: pointer; }
-label.chip.roll input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
-label.chip.roll input.num { font-size: 12px; }
 
 /* Plain controls: a select or a number on an underline, like the control row's numbers. */
 .sel { position: relative; display: inline-flex; align-items: center; }
@@ -691,24 +661,10 @@ input.num.date { width: 12ch; text-align: left; }
 .sel select:hover, input.num:hover { border-bottom-color: var(--muted); }
 .sel select:focus, input.num:focus { outline: none; border-bottom-color: var(--accent); }
 
-table.legs td { padding: 7px 12px; white-space: nowrap; }
-table.legs .sel + input.num, table.legs input.num + .sel { margin-left: 10px; }
-table.legs .unit { font-size: 12px; color: var(--muted); margin: 0 14px 0 6px; }
-table.legs .cuts { display: inline-flex; gap: 9px; font-size: 12px; }
-table.legs .cuts a { color: var(--muted); }
-table.legs .cuts a:hover { color: var(--ink); text-decoration: none; }
-table.legs .cuts a.current { color: var(--accent); }
-table.legs td.rm { text-align: center; }
-button.remove { font: inherit; font-size: 15px; line-height: 1; color: var(--muted); background: none; border: 0; padding: 0 4px; cursor: pointer; }
-button.remove:hover { color: var(--neg); }
 .na { color: var(--muted); cursor: help; }
 .builder-error { color: var(--neg); margin: -4px 0 14px; }
-.builder-error:empty, .builder-info:empty { display: none; }
-.builder-info { margin: -4px 0 14px; }
-.runtime { margin: 0; text-align: right; }
-.runtime:empty { display: none; }
+.builder-error:empty { display: none; }
 
-.kpis { display: flex; gap: 72px; margin: 8px 0 28px; }
 .kpi { display: flex; flex-direction: column; gap: 6px; }
 .kpi .v { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .kpi .l { font-size: 12px; color: var(--muted); }
@@ -732,57 +688,17 @@ table td .muted { margin-right: 10px; }
 .method-body h3:first-child { margin-top: 20px; }
 .method-body > :last-child { margin-bottom: 0; }
 
-/* Trade, batch 09: the sticky bar (underlying, period, Find the best); the shelf; the four
-   blocks of the builder with their definition line; the sentence, the rulebook and the
-   timeline; five metric cards; the monthly map; the ranking and the strike x expiry map. */
-.trade-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; }
+/* Trade guide: bar rows, the rulebook and the timeline, five metric cards. */
 .bar-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bar-row + .bar-row { margin-top: 8px; }
 .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bar-group .blabel, .ctl-chips .blabel { font-size: 12px; color: var(--muted); margin: 0 6px 0 0; }
-.bar-group > .muted { font-size: 12px; margin: 0 2px; }
-.bar-group .small { font-size: 12px; margin-left: 10px; }
 .chip.go { color: var(--accent); border-color: var(--accent); }
 .chip.go:hover { color: var(--bg); background: var(--accent); }
 .trade section:first-of-type h2 { margin-top: 48px; }
 
-.shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.shelf-card { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 2px; background: transparent; color: var(--ink); cursor: pointer; transition: border-color 150ms; }
-.shelf-card:hover { border-color: var(--accent); }
-.shelf-card.on { border-color: var(--ink); }
-.shelf-card .name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; line-height: 1.35; }
-.shelf-card .text { font-size: 12px; color: var(--muted); line-height: 1.5; flex: 1; }
-.shelf-card .spark-box { height: 40px; }
-.spark.wide { width: 100%; height: 40px; }
-.spark path.bench { stroke: #C9C9C4; }
-.shelf-card:hover .spark path:not(.bench) { stroke: var(--accent); }
-.shelf-card .foot { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
-.shelf-card .sep { margin: 0 4px; }
-.shelf-card .sr { white-space: nowrap; font-size: 11px; }
-.shelf-card:hover .arrow { color: var(--accent); }
 
-.builder .block { margin: 0 0 26px; }
-.builder .block h3, .builder .views h3 { margin: 0 0 4px; font-size: 15px; }
-.builder p.def { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 2px 0 12px; max-width: 860px; }
-.builder .block > .brow { margin: 8px 0 4px; }
-.builder .block > .brow > span { font-size: 13px; }
-.nw { white-space: nowrap; }
-.builder .choice { margin: 10px 0 0; }
-.builder .choice > .bctl { display: inline-flex; gap: 6px; align-items: center; margin-left: 12px; }
-.builder .choice > .bctl .muted { font-size: 12px; }
-.builder .choice p.def { margin: 6px 0 0; }
-.builder .rules-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 24px; }
-.builder .rules-row.off { opacity: 0.45; }
-.builder .rules-row .chip { padding: 5px 9px; }
-.builder .rules-row input.num, .builder .rules-row .sel select { font-size: 12px; }
-.builder .choice:has(.rules-row) p.def { margin-left: 24px; }
-.builder .choice + .choice { margin-top: 14px; }
-.builder .loaded-note:empty { display: none; }
-.builder .loaded-note { margin: 0 0 6px; }
-.views { border-top: 1px solid var(--line); padding-top: 22px; }
-p.sentence { font-size: 19px; line-height: 1.55; letter-spacing: -0.01em; margin: 6px 0 10px; max-width: 900px; }
 p.refused:empty { display: none; }
-.views .fold { margin: 16px 0 28px; }
 ol.rules { margin: 12px 0 0; padding-left: 22px; font-size: 13px; }
 ol.rules li { margin: 0 0 6px; }
 .timeline { position: relative; margin: 10px 0 0; }
@@ -806,23 +722,9 @@ ol.rules li { margin: 0 0 6px; }
 .kpi .d { font-size: 11px; color: var(--muted); line-height: 1.5; }
 .ctl-chips .events { display: inline-flex; gap: 6px; margin-left: 18px; }
 .ctl-chips .events:empty { display: none; }
-.month-map { margin: 0 0 6px; }
-table.months { table-layout: fixed; font-size: 12px; }
-table.months th, table.months td { padding: 0 6px; height: 22px; text-align: center; font-weight: 400; color: var(--muted); }
-table.months thead th { height: 26px; }
-table.months tbody th { text-align: left; width: 60px; }
-table.months td.none { background: transparent; }
-.map-read { min-height: 1.7em; }
 .fold { margin: 24px 0 0; }
 .fold .method-body { padding-top: 12px; }
-table.log td, table.best td, table.best th { font-size: 12px; }
-table.best td:last-child { text-align: center; padding: 4px; }
-.chip.load { font-size: 11px; padding: 4px 7px; }
-table.smap { table-layout: fixed; font-size: 12px; max-width: 640px; }
-table.smap th, table.smap td { text-align: center; padding: 6px 8px; font-variant-numeric: tabular-nums; }
-table.smap tbody th { text-align: left; }
-table.smap td.loaded { outline: 2px solid var(--ink); outline-offset: -2px; }
-table.smap td.none { background: transparent; }
+table.log td { font-size: 12px; }
 
 /* Strategy pages: the link to the backtest at the right end of the breadcrumb row. */
 .crumbs .crumb-side { float: right; }

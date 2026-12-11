@@ -5,7 +5,7 @@
 // carries q, the implied dividend yield. Every option is priced from it with Black's formula
 // on the forward. Cash earns the 3-month T-bill (_gen/trade/tbill.json, attached by withCash).
 //
-// A strategy is data (the shelf and the search grid are in trade-strategies.js):
+// A strategy is data (the guide's templates and the search grid are in trade-strategies.js):
 //   { underlying, legs, schedule, notional, hedge, start, end }
 //   leg: { side: +1 buys | -1 sells, type: 'call' | 'put' | 'index', expiry, strike, qty }
 //     expiry { days: N } (N calendar days after entry) | { listed: 'monthly', minDays } (the
@@ -811,34 +811,10 @@ export function factsheet(s, res) {
 }
 
 // ---------------------------------------------------------------------------
-// Markets: regimes, big days, events, implied against realised
+// Markets: the at-the-money vol, big days, events
 
 // The 30-day at-the-money vol of day i.
 export const atmVol = (s, i) => vol(s, i, 30 / DAYS_PER_YEAR, 1);
-
-// Days of the run tagged by the terciles of the 30-day at-the-money vol over the whole
-// surface (low, middle, high), from the start of each day; per regime, the average daily
-// return (%), its volatility and the share of positive days.
-export function regimes(s, res) {
-  const all = Array.from({ length: s.n }, (_, i) => atmVol(s, i)).filter(Number.isFinite).sort((a, b) => a - b);
-  const q = (p) => all[Math.min(all.length - 1, Math.floor(p * all.length))];
-  const cuts = [q(1 / 3), q(2 / 3)];
-  const groups = [[], [], []];
-  for (let k = 1; k < res.dates.length; k++) {
-    const v = atmVol(s, res.i0 + k - 1);
-    if (!Number.isFinite(v)) continue;
-    groups[v < cuts[0] ? 0 : v < cuts[1] ? 1 : 2].push(100 * (res.nav[k] / res.nav[k - 1] - 1));
-  }
-  return {
-    cuts,
-    rows: ['low', 'middle', 'high'].map((name, g) => ({
-      name, days: groups[g].length,
-      mean: groups[g].length ? mean(groups[g]) : NaN,
-      vol: groups[g].length > 1 ? std(groups[g]) : NaN,
-      positive: groups[g].length ? groups[g].filter((x) => x > 0).length / groups[g].length : NaN,
-    })),
-  };
-}
 
 // The index's daily moves over the run: [{k, date, move, ret}] in %, sorted by size of move.
 export function moves(s, res) {
@@ -859,25 +835,6 @@ export function events(s, res, list) {
     const a = ks[0] - (ks[0] > 0 ? 1 : 0), b = ks.at(-1);
     return { name, from: res.dates[a], to: res.dates[b], ret: 100 * (res.nav[b] / res.nav[a] - 1), index: 100 * (res.index[b] / res.index[a] - 1) };
   }).filter(Boolean);
-}
-
-// 30-day at-the-money implied vol on each day of [i0, i1] against the realised vol of the
-// following 30 calendar days (sqrt(252 x mean of squared daily log returns)); averages over
-// the days that have both.
-export function impliedRealised(s, i0, i1) {
-  const iv = [], rv = [];
-  for (let i = i0; i <= i1; i++) {
-    iv.push(atmVol(s, i));
-    let n = 0, ss = 0, j = i;
-    while (j + 1 < s.n && s.day[j + 1] <= s.day[i] + 30) {
-      ss += Math.log(s.S[j + 1] / s.S[j]) ** 2;
-      n++;
-      j++;
-    }
-    rv.push(s.day[i] + 30 <= s.day[s.n - 1] && n > 5 ? Math.sqrt((TRADING_DAYS * ss) / n) : NaN);
-  }
-  const both = iv.map((v, k) => [v, rv[k]]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
-  return { iv, rv, days: both.length, iv0: both.length ? mean(both.map((x) => x[0])) : NaN, rv0: both.length ? mean(both.map((x) => x[1])) : NaN };
 }
 
 // ---------------------------------------------------------------------------

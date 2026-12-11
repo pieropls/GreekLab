@@ -119,7 +119,7 @@ assets/js/price-worker.js  Web Worker for the Price pages' heavy jobs, and the w
 scripts/serve.py           the local server (no-store, repo root, 127.0.0.1)
 scripts/trade/             Databento pull, T-bills, surface build (Python), search.mjs (Node); config.py holds every setting
 _gen/trade/                the built surfaces (<key>-meta.json, -surface.bin, -validation.json, -fixture.json), the search (<key>-search.json, -search.bin), tbill.json
-scripts/price/             build_reference.mjs (the files of _gen/price; thread.mjs, its worker threads), bench.mjs (timings, the table's budget), check-pages.mjs (pages in headless Chrome)
+scripts/price/             build_reference.mjs (the files of _gen/price; thread.mjs, its worker threads), bench.mjs (timings, the table's budget)
 _gen/price/                american-put-reference.json (PDE 8000 x 8000, LR cross-check), heston-reference.json (COS 1024, the trap preset), exotics-reference.json (discrete barriers, Asian reference, Turnbull-Wakeman error surface, distinct averages)
 assets/fonts/              JetBrains Mono (SIL OFL 1.1)
 vendor/                    D3 v7.9.0, KaTeX 0.16.22 (vendored, with licenses)
@@ -130,7 +130,6 @@ tests/vol.test.mjs         the volatility tutorial: vol.js against the Python re
 tests/backtest.test.mjs    Trade engine tests
 tests/price.test.mjs       Price engine tests
 docs/strategy-template.md  how to add a strategy (the authoritative guide)
-docs/screenshots/<batch>/  visual checks per batch, at 1440px
 CLAUDE.md                  standing rules for contributors and coding agents
 ```
 
