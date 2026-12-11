@@ -184,6 +184,25 @@ figcaption, .fig-caption, .plot-caption { font-size: 13px; color: var(--muted); 
 button, input, select, textarea { font-family: inherit; }
 input, select, textarea { color: var(--ink); }
 
+/* Shared by the chapter pages (batch 14: one copy instead of three or four). */
+/* The header's height is reserved before ui.js injects it, so no page shifts down when it lands. */
+body::before { content: ''; display: block; height: calc(var(--header-h) + 1px); }
+body:has(> .site-header)::before { display: none; }
+/* One sticky bar under the header: Price's model bar, the guide's strip, the tutorial's bar. */
+.price-bar, .g-strip, .vol-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; }
+/* Price's bar is built by its module: its height (two rows) is reserved, so the page does not shift. */
+.price-bar { min-height: 104px; }
+/* Price 02's what-works table grows when its errors arrive (a second line per cell): its final height is reserved. */
+.price [data-mount="what-works-table"] { min-height: 576px; }
+/* The guide's chapter navigation waits for the guide: shown at the top of an empty page it would jump down. */
+.trade [data-loading]:not([hidden]) ~ .greek-nav { visibility: hidden; }
+/* Gains and losses in text. */
+.up { color: var(--pos); }
+.down { color: var(--neg); }
+/* Keyboard focus on chips, as on links. */
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+table.r1 :is(td, th):nth-child(1) { text-align: right; font-variant-numeric: tabular-nums; }
+
 /* Tags: direction filled, volatility outlined, status muted. */
 
 .tag {
@@ -329,8 +348,6 @@ table.termsheet td:first-child { color: var(--muted); }
 .replica-caption { margin: 0 0 12px; }
 .plot-caption { margin: 8px 0 0; }
 .replica-readout { margin: -14px 0 8px; }
-.replica-readout .up { color: var(--pos); }
-.replica-readout .down { color: var(--neg); }
 .ctl-chips .chip.group { margin-left: 18px; }
 
 /* How barriers work: 2 x 2 payoff sketches (the four that trade under their sentence). */
@@ -703,8 +720,6 @@ input.num.date { width: 12ch; text-align: left; }
 .kpi { display: flex; flex-direction: column; gap: 6px; }
 .kpi .v { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .kpi .l { font-size: 12px; color: var(--muted); }
-.trade .up { color: var(--pos); }
-.trade .down { color: var(--neg); }
 .chart.equity .plot + .plot { margin-top: -8px; }
 .plot .brush { fill: var(--accent); fill-opacity: 0.08; }
 .plot .tickmark { stroke: var(--ink); stroke-width: 2.5; }
@@ -784,7 +799,6 @@ table.log td { font-size: 12px; }
 .surface3d .s3-quads path { shape-rendering: geometricPrecision; }
 
 /* The model bar: sticky under the site header, as the Trade bar. */
-.price-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; }
 .price-bar .bar-sliders { margin-top: 10px; display: block; }
 .price section:first-of-type h2 { margin-top: 48px; }
 

@@ -10,13 +10,13 @@
 }
 
 /* Sticky control bar under the site header: day, expiries, the pipeline dots. */
-.vol-bar { position: sticky; top: var(--header-h); z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0 10px; margin: 28px 0 0; min-height: 96px; }
+.vol-bar { min-height: 96px; }
 .vol-bar .bar-row + .bar-row { margin-top: 8px; }
 .vol-bar .bar-row { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
 .vol-bar .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .vol-bar .blabel { font-size: 12px; color: var(--muted); margin: 0 6px 0 0; }
 .vol-bar .sel-label { margin-left: 18px; }
-.chip:focus-visible, .pipe button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pipe button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Pipeline indicator: ten dots, filled when a step's result is ready. */
 .pipe { display: flex; align-items: center; gap: 0; position: relative; }
@@ -27,7 +27,7 @@
 .pipe button + button { margin-left: 2px; }
 .pipe .ptip { position: absolute; top: calc(100% + 8px); right: 0; z-index: 3; width: max-content; max-width: 320px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; padding: 5px 9px; font-size: 12px; line-height: 1.5; pointer-events: none; opacity: 0; transition: opacity 100ms; }
 .pipe .ptip.show { opacity: 1; }
-.pipe .plabel { font-size: 12px; color: var(--muted); margin-right: 8px; }
+.pipe .plabel { font-size: 12px; color: var(--muted); margin-right: 8px; min-width: 26ch; text-align: right; }
 @keyframes vol-pulse { 50% { opacity: 0.35; } }
 
 /* Jumps (table of contents, pipeline dots) land below the header and the sticky bar */

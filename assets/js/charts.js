@@ -157,6 +157,8 @@ export class Plot {
     this.o = { right: 16, highlight: true, endLabels: false, ...opts };
     this.box = document.createElement('div');
     this.box.className = 'plot';
+    // Its height is known now: reserved before the first draw, so the page does not shift.
+    this.box.style.minHeight = `${opts.height || 320}px`;
     mount.appendChild(this.box);
     this.hi = null;
     this.width = 0;

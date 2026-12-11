@@ -13,7 +13,6 @@ pre.code code { font-size: inherit; border: 0; border-radius: 0; padding: 0; }
 /* Her tables: numbers right-aligned (rN: column N), aligned on the decimal point. */
 .note table { margin: 0; }
 .note table :is(td, th) { font-variant-numeric: tabular-nums; }
-table.r1 :is(td, th):nth-child(1) { text-align: right; }
 .note td .katex { font-size: 1em; }
 
 /* Figures: at the column width, the caption under it. */
@@ -51,8 +50,6 @@ table.r1 :is(td, th):nth-child(1) { text-align: right; }
 .on-data .chart { margin: 0 0 8px; }
 .on-data p.computed { margin: 12px 0 8px; }
 .on-data .limit { font-size: 13px; color: var(--muted); }
-.on-data .up { color: var(--pos); }
-.on-data .down { color: var(--neg); }
 
 /* The KDE panel: controls in rows, a label column then chips or fields. */
 .kde-panel .krow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
