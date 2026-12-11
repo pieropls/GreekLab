@@ -30,6 +30,10 @@
   01 box spreads, 02 the surface; Trade 01 The guide (trade/guide.html), 02 Kernel density estimation of
   option PnL (trade/pnl-distribution.html). Every chapter page: breadcrumb Section / Chapter, and the
   chapter navigation at the bottom (prev · 01 02 · next, Back to Section).
+- Header (ui.js injectHeader, every page): a home link (house + wordmark, relative to the page) and the
+  six sections, each opening a menu of its parts (MENUS: Basics' sections, the catalogue families, the
+  chapters), keyboard reachable; its height is reserved in CSS. Tab titles: Page · Section · GreekLab.
+  404.html serves any missing address on GitHub Pages (and from scripts/serve.py).
 - Order: 00 Basics, 01 Vanillas, 02 Exotics, 03 Price, 04 Volatility, 05 Trade (folders unchanged). The last
   page of each section ends with "Next section: … →" (ui.js nextSection); Trade's leads back to the landing.
 
@@ -103,6 +107,8 @@
 - Headings never end with a dot. Body emphasis italic, never bold. No em dashes.
 - Tags: direction filled (bullish green, bearish red, neutral gray), vol outlined; exposure filled (long green, short red); catalogue labels filled (Long green, Short red, Open gray).
 - Tables: fixed layout, shared widths per kind; math-only columns centered.
+- One scale for figures: a title above (15px bold), the caption below (13px muted); big readouts 32px bold.
+  Greys only from the tokens (--grey, --dot, --num, --skel, --faint); one keyboard focus ring.
 
 ## Trade page
 - trade/guide.html is the guide (trade-guide.js, trade-guide.css): six steps, one decision each (underlying,
