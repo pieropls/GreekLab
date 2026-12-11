@@ -866,12 +866,12 @@ details.derivation .todo { margin: 0; }
 .pstatus .good { color: var(--pos); }
 .preadout { margin: 4px 0 28px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .preadout .gl { white-space: nowrap; }
-.busy { color: var(--muted); }
+.price .busy { color: var(--muted); }
 
 /* Two 490px panels side by side (price and error surfaces), or one full-width panel. */
-.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.panel { min-width: 0; }
-.panel-title { color: var(--muted); margin: 0 0 4px; }
+.price .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.price .panel { min-width: 0; }
+.price .panel-title { color: var(--muted); margin: 0 0 4px; }
 .chart-title { font-size: 14px; font-weight: 700; margin: 28px 0 4px; }
 .chart-sub { margin: 0 0 8px; }
 .pchart { margin: 0 0 12px; }
