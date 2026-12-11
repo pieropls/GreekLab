@@ -242,7 +242,9 @@ function fundingCurve(fig, d) {
     y: { label: '% a year, continuous', free: true, domain: d3.extent([...F.map((f) => f.rate), ...F.map((f) => f.benchmark)]).map((v, i) => v + (i ? 0.4 : -0.4)) },
     tip: { head: () => '', point: fTip },
     series: [...F.map((f, k) => seg(f, k, 'benchmark', DOT, '6 4')), ...F.map((f, k) => seg(f, k, 'rate', C.accent, null))],
-    scatter: [{ id: 'tsyf', color: DOT, r: 2.5, opacity: 1, points: ends('benchmark') }, { id: 'boxf', color: C.accent, r: 3, opacity: 1, points: ends('rate') }],
+    // Invisible points along each segment: the readout answers anywhere on it, not only at its ends.
+    scatter: [{ id: 'along', color: C.accent, r: 0, opacity: 0, points: F.flatMap((f, k) => d3.range(1, 8).flatMap((j) => { const t = dayNumber(f.start) + ((dayNumber(f.end) - dayNumber(f.start)) * j) / 8; return [[t, f.rate, k], [t, f.benchmark, k]]; })) },
+      { id: 'tsyf', color: DOT, r: 2.5, opacity: 1, points: ends('benchmark') }, { id: 'boxf', color: C.accent, r: 3, opacity: 1, points: ends('rate') }],
   }, false);
   line(fig, `Blue: fitted box rates (bars: the range every strike's bid and ask allows); grey dashed: the Treasury zero curve from FRED's 1-, 3-, 6- and 12-month yields of ${fmtDate(d.date)}, continuously compounded. Ours by expiry: ${E.map((e) => `${short(e.fixing)} ${pc(e.rate)}`).join(', ')} (hers ${E.map((e) => pc(e.her.rate)).join(', ')}); forwards ${F.map((f) => pc(f.rate)).join(', ')}.`);
 }
