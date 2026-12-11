@@ -3,328 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Price 01: Theory and Vanillas · GreekLab</title>
-<meta name="description" content="One option, every method: closed form, trees, PDEs, Monte Carlo, Fourier.">
+<title>Price · GreekLab</title>
+<meta name="description" content="One option, every method: closed form, trees, PDEs, Monte Carlo and Fourier, then barriers and Asians.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../assets/css/greeklab.css">
-<script defer src="../vendor/katex/katex.min.js"></script>
-<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
-<script defer src="../vendor/d3/d3.min.js"></script>
 </head>
 <body>
-<!-- Page 1 of Price (theory and vanillas). Interactive parts come from assets/js/price.js
-     (engines: price-pde.js, price-tree.js, price-mc.js, price-fourier.js; 3D surfaces:
-     surface3d.js; heavy jobs: price-worker.js; references: _gen/price/). Elements with
-     data-mount are filled by price.js. Each div.todo marks content Romain writes. -->
-<div class="container doc">
-  <nav class="toc" aria-label="On this page"></nav>
-  <main class="doc-main price">
-    <header class="strat-head">
-      <p class="pages-note small">Price has two pages: <a href="index.html" aria-current="page">Price 01: Theory and Vanillas</a> (this page), where each method is introduced, and <a href="exotics.html">Price 02: Exotics</a>, which tests the same methods on barrier and Asian options.</p>
-      <h1>Price 01: Theory and Vanillas</h1>
-      <p class="lede">One option, every method: how a price is computed when there is no formula, and how far each method can be trusted.</p>
-    </header>
-    <div class="price-bar" data-mount="bar"></div>
-
-<section id="overview">
-<h2><span class="n">01</span>Overview</h2>
-<h3>Two routes to a price</h3>
-<p>There are two ways to compute the price of an option. The first is to <em>solve a PDE</em>: hedging the option with the underlying removes all risk, so its value must satisfy the Black-Scholes equation, which can be solved on a grid. The second is to <em>take an expectation</em>: the price is the discounted expected payoff under the risk-neutral measure, which can be computed on a lattice, by simulation or in Fourier space.</p>
-<p>The Feynman-Kac theorem says that the two routes give the same number: the function</p>
-<div class="eq">$$V(S,t) = e^{-r\tau}\,\mathbb{E}^{\mathbb{Q}}\!\left[\text{payoff}(S_T) \mid S_t = S\right]$$</div>
-<p>is the solution of</p>
-<div class="eq">$$\Theta + \tfrac12\sigma^2S^2\,\Gamma + rS\,\Delta - rV = 0, \qquad V(S,T) = \text{payoff}(S).$$</div>
-<p>Every method on this page computes the same price (<a href="#risk-neutral">section 04</a> proves it). They differ in how they compute it, how fast, and where they fail.</p>
-<h3>The map of methods</h3>
-<ul>
-<li><em>Finite differences</em> (PDE route): the whole surface $V(S,t)$ in one solve, delta, gamma and theta for free, and the American put comes naturally. The grid grows too fast beyond two or three state variables.</li>
-<li><em>Binomial trees</em> (both routes: an explicit finite-difference scheme and a discrete expectation): simple and natural for early exercise, but the price converges in a zigzag.</li>
-<li><em>Monte Carlo</em> (expectation route): any payoff and any number of dimensions at the same $1/\sqrt{N}$ rate, but slow, noisy, and awkward for early exercise.</li>
-<li><em>Fourier</em> (expectation route): works from the characteristic function, so it prices models whose density has no closed form, such as Heston. Very fast for European payoffs, blind to the path.</li>
-</ul>
-<p>Each method section opens with tags: its route, its rate of convergence, in green what it does well and in red what it cannot do. Each box of the figure below links to its section. The same methods are tested on barrier and Asian options on <a href="exotics.html">Price 02: Exotics</a>.</p>
-<div data-mount="overview-figure"></div>
-</section>
-
-<section id="pde">
-<h2><span class="n">02</span>The Black-Scholes PDE</h2>
-<div class="tags sec-tags"><span class="tag dir neutral" title="Solves the Black-Scholes PDE of section 02">PDE route</span><span class="tag kind" title="The ideas the methods rest on">theory</span></div>
-<h3>The hedging argument</h3>
-<p>Hold one option and sell $\Delta = \partial V/\partial S$ units of the underlying. Over a short time, the random part of the option's move is exactly offset by the shares, so the portfolio is riskless. A riskless portfolio must earn the risk-free rate, otherwise there is an arbitrage. Written out, this gives the Black-Scholes PDE:</p>
-<div class="fbox"><div class="eq">$$\frac{\partial V}{\partial t} + \tfrac12\sigma^2S^2\frac{\partial^2 V}{\partial S^2} + rS\frac{\partial V}{\partial S} - rV = 0$$</div><details class="derivation"><summary>Derivation</summary><p>Under the real-world measure, the underlying follows $dS = \mu S\,dt + \sigma S\,dW$. By Itô's lemma, the option value $V(S,t)$ moves as</p>
-<div class="eq">$$dV = \left(V_t + \mu S V_S + \tfrac12\sigma^2S^2V_{SS}\right)dt + \sigma S V_S\,dW.$$</div>
-<p>Form the portfolio $\Pi = V - \Delta S$, holding $-\Delta$ units of the underlying, rebalanced continuously and self-financing:</p>
-<div class="eq">$$d\Pi = dV - \Delta\,dS = \left(V_t + \mu S V_S + \tfrac12\sigma^2S^2V_{SS} - \Delta\mu S\right)dt + \sigma S\,(V_S - \Delta)\,dW.$$</div>
-<p>Choose $\Delta = V_S$. The $dW$ term vanishes, and so does every term in $\mu$:</p>
-<div class="eq">$$d\Pi = \left(V_t + \tfrac12\sigma^2S^2V_{SS}\right)dt.$$</div>
-<p>$\Pi$ is riskless over $dt$, so absence of arbitrage requires $d\Pi = r\Pi\,dt = r\,(V - S V_S)\,dt$. Equating the two expressions:</p>
-<div class="eq">$$V_t + \tfrac12\sigma^2S^2V_{SS} + rSV_S - rV = 0. \qquad\blacksquare$$</div></details></div>
-<p>It is the relation $\Theta + \tfrac12\sigma^2S^2\Gamma + rS\Delta - rV = 0$ of <a href="../basics/index.html#greeks">the Greeks in Basics</a>: theta pays for gamma. Two consequences matter for everything that follows. The drift $\mu$ of the underlying has disappeared, so the price does not depend on the expected return (<a href="#risk-neutral">section 04</a> builds on this). And the equation is the same for every European option: only the conditions imposed on it change.</p>
-<h3>The American put</h3>
-<p>An American put can be exercised at any time, so its value can never fall below the exercise value: $V(S,t) \ge (K-S)^+$. The spot axis splits into two regions, separated by the exercise boundary $S^*(\tau)$:</p>
-<ul>
-<li>above $S^*$ (the continuation region), holding is better: the PDE holds and $V > K - S$;</li>
-<li>below $S^*$ (the exercise region), exercising is better: $V = K - S$, and the left-hand side of the PDE is $-rK &lt; 0$ there, so holding would lose value.</li>
-</ul>
-<p>The boundary is not known in advance: it is part of the solution. This is a <em>free-boundary problem</em>, and it is why the American put has no closed form. At the boundary, the value and its delta are continuous ($V = K - S^*$ and $\Delta = -1$: smooth pasting). Grid methods handle it naturally, by imposing $V \ge K - S$ at every time step (<a href="#finite-differences">finite differences</a>, <a href="#trees">trees</a>).</p>
-<h3>Explore</h3>
-<div data-mount="pde-explore"></div>
-<h3>Going further</h3>
-<details class="derivation"><summary>Terminal and boundary conditions</summary><p>The PDE alone has infinitely many solutions: the contract picks one. At expiry, the value is the payoff:</p>
-<div class="eq">$$V(S,T) = (S-K)^+ \;\text{(call)}, \qquad V(S,T) = (K-S)^+ \;\text{(put)}.$$</div>
-<p>On a grid the spot is also bounded, so values at the edges are needed. They follow from the behaviour of the option far from the strike:</p>
-<ul>
-<li>Call: $V(0,t) = 0$, since a worthless underlying stays worthless; for large $S$, $V(S,t) \approx S - Ke^{-r\tau}$, the forward, since exercise is almost certain.</li>
-<li>Put: for small $S$, $V(S,t) \approx Ke^{-r\tau} - S$; for large $S$, $V(S,t) \to 0$.</li>
-</ul>
-<p>These are the values the <a href="#finite-differences">finite-difference solver</a> imposes at the ends of its grid.</p></details>
-<details class="derivation"><summary>The PDE in τ and in ln S</summary><p>Two changes of variables make the equation easier to solve. With the time to expiry $\tau = T - t$, the terminal condition becomes an initial condition, and the equation runs forward in $\tau$ like a diffusion: the payoff at $\tau = 0$ is smoothed out as $\tau$ grows. With $x = \ln S$, the coefficients $\tfrac12\sigma^2S^2$ and $rS$ become constants:</p>
-<div class="eq">$$\frac{\partial V}{\partial \tau} = \tfrac12\sigma^2\frac{\partial^2 V}{\partial x^2} + \left(r - \tfrac12\sigma^2\right)\frac{\partial V}{\partial x} - rV.$$</div>
-<p>With constant coefficients, a uniform grid in $x$ treats every region of the spot axis alike: the spacing is a fixed percentage of the spot, which is the natural scale of the problem.</p><p><em>Derivation.</em></p><p>Write $V(S,t) = u(x,\tau)$ with $x = \ln S$ and $\tau = T - t$. The chain rule gives</p>
-<div class="eq">$$V_t = -u_\tau, \qquad V_S = \frac{u_x}{S}, \qquad V_{SS} = \frac{\partial}{\partial S}\!\left(\frac{u_x}{S}\right) = \frac{u_{xx}}{S^2} - \frac{u_x}{S^2}.$$</div>
-<p>Substituting into the PDE:</p>
-<div class="eq">$$-u_\tau + \tfrac12\sigma^2\left(u_{xx} - u_x\right) + r\,u_x - r\,u = 0,$$</div>
-<p>that is</p>
-<div class="eq">$$u_\tau = \tfrac12\sigma^2u_{xx} + \left(r - \tfrac12\sigma^2\right)u_x - r\,u. \qquad\blacksquare$$</div></details>
-</section>
-
-<section id="finite-differences">
-<h2><span class="n">03</span>Finite differences</h2>
-<div class="tags sec-tags"><span class="tag dir neutral" title="Solves the Black-Scholes PDE of section 02">PDE route</span><span class="tag vol" title="How fast the error falls as the grid, the tree or the sample grows">O(Δx² + Δτ²)</span><span class="tag exp long" title="What the method does well">American put</span><span class="tag exp long" title="What the method does well">Δ Γ Θ for free</span><span class="tag exp short" title="What the method cannot do, or does badly">high dimension</span></div>
-<p>Replace the derivatives of the <a href="#pde">PDE</a> by differences on a grid in $(x, \tau)$, $x = \ln S$, and march from the payoff at $\tau = 0$ to the price at $\tau = T$, one time step at a time. Each step solves one tridiagonal system; $\theta = 0$ is the explicit scheme, $\theta = 1$ the implicit one, $\theta = \tfrac12$ Crank-Nicolson:</p>
-<div class="fbox"><div class="eq">$$\left(I - \theta\Delta\tau\,\mathcal{L}\right)V^{n+1} = \left(I + (1-\theta)\Delta\tau\,\mathcal{L}\right)V^n + \text{boundary terms}, \qquad \theta \in [0, 1]$$</div><details class="derivation"><summary>Derivation</summary><p>Take a grid $x_i = x_{\min} + i\,\Delta x$ for $i = 0, \dots, M$, and $\tau_n = n\,\Delta\tau$ for $n = 0, \dots, N$, and write $V_i^n \approx u(x_i, \tau_n)$. Central differences in space are accurate to second order:</p>
-<div class="eq">$$u_{xx} \approx \frac{V_{i+1} - 2V_i + V_{i-1}}{\Delta x^2}, \qquad u_x \approx \frac{V_{i+1} - V_{i-1}}{2\Delta x}.$$</div>
-<p>With $\nu = r - \tfrac12\sigma^2$, the right-hand side of the PDE at node $i$ becomes a combination of three neighbours,</p>
-<div class="eq">$$(\mathcal{L}V)_i = a\,V_{i-1} + b\,V_i + c\,V_{i+1}, \qquad a = \frac{\sigma^2}{2\Delta x^2} - \frac{\nu}{2\Delta x}, \quad b = -\frac{\sigma^2}{\Delta x^2} - r, \quad c = \frac{\sigma^2}{2\Delta x^2} + \frac{\nu}{2\Delta x}.$$</div>
-<p>Collect the interior values in a vector $V^n$: $\mathcal{L}$ is then a tridiagonal matrix, and the boundary values $V_0$ and $V_M$ enter through a vector $\beta^n$ whose only non-zero components are the first, $a\,V_0^n$, and the last, $c\,V_M^n$. In time, take a weighted average of the operator at the two levels, with weight $\theta \in [0,1]$:</p>
-<div class="eq">$$\left(I - \theta\Delta\tau\,\mathcal{L}\right)V^{n+1} = \left(I + (1-\theta)\Delta\tau\,\mathcal{L}\right)V^n + \Delta\tau\left(\theta\,\beta^{n+1} + (1-\theta)\,\beta^n\right).$$</div>
-<p>$\theta = 0$ is the explicit scheme (no system to solve), $\theta = 1$ the implicit scheme, $\theta = \tfrac12$ Crank-Nicolson. The matrix on the left is tridiagonal, so each step is solved in $O(M)$ operations by the Thomas algorithm, Gaussian elimination without fill-in. A Taylor expansion around $(x_i, \tau_{n+1/2})$ gives a local error of order $\Delta x^2 + \Delta\tau$ for $\theta \ne \tfrac12$, and $\Delta x^2 + \Delta\tau^2$ for $\theta = \tfrac12$, where the time difference is centred.</p></details></div>
-<h3>Explore</h3>
-<div data-mount="fd-explore"></div>
-<h3>The method at a glance</h3><div class="table-wrap"><table class="c2 glance"><colgroup><col style="width: 22%"><col style="width: 10%"><col style="width: 68%"></colgroup><thead><tr><th>Property</th><th>Verdict</th><th>Detail</th></tr></thead><tbody><tr><td>Accuracy</td><td class="m"><span class="sign pos">+</span></td><td>$O(\Delta x^2 + \Delta\tau^2)$ with Crank-Nicolson, $O(\Delta x^2 + \Delta\tau)$ otherwise</td></tr><tr><td>Cost</td><td class="m"><span class="sign pos">+</span></td><td>$O(MN)$: one solve gives the whole surface $V(S, t)$</td></tr><tr><td>Greeks</td><td class="m"><span class="sign pos">+</span></td><td>delta, gamma and theta from the grid; vega and rho need a second solve</td></tr><tr><td>American put</td><td class="m"><span class="sign pos">+</span></td><td>natural: $V \ge K - S$ at every step (Brennan-Schwartz)</td></tr><tr><td>Stability</td><td class="m"><span class="sign mixed">±</span></td><td>explicit only if $\Delta\tau \le \Delta x^2/\sigma^2$; Crank-Nicolson oscillates at the strike without Rannacher</td></tr><tr><td>Dimensions</td><td class="m"><span class="sign neg">−</span></td><td>the grid grows exponentially beyond two or three state variables: <a href="#monte-carlo">Monte Carlo</a> takes over</td></tr></tbody></table></div>
-<h3>Where it breaks</h3>
-<p>Three cases, one click each: the chips load them into the charts above.</p>
-<div data-mount="fd-breaks"></div>
-<details class="derivation"><summary>Why each case breaks</summary><ul>
-<li><em>Explicit beyond its limit.</em> With $\theta = 0$ and a time step above $\Delta x^2/\sigma^2$, the highest-frequency mode is amplified at every step: after a few dozen steps the surface is noise of astronomical size. Halving $\Delta x$ forces four times as many time steps.</li>
-<li><em>Crank-Nicolson at one week.</em> With large time steps, the high frequencies of the payoff's kink are not damped ($g \approx -1$). The price looks fine, but gamma, a second derivative, oscillates around the strike. Rannacher's implicit start removes the oscillation.</li>
-<li><em>Domain too narrow.</em> The boundary values are approximations. Imposed too close to the region of interest, their error leaks inward and shows up near the edges of the error surface.</li>
-</ul></details>
-<h3>Going further</h3>
-<details class="derivation"><summary>Stability of the θ-scheme</summary><p>Decompose the error into Fourier modes $e^{ikx_i}$. On the diffusion part of the operator (the drift and the discounting do not change the conclusion), each mode is an eigenvector of $\mathcal{L}$, with eigenvalue</p>
-<div class="eq">$$\lambda_k = -\frac{2\sigma^2}{\Delta x^2}\sin^2\!\left(\frac{k\Delta x}{2}\right) \in \left[-\frac{2\sigma^2}{\Delta x^2},\, 0\right].$$</div>
-<p>One step of the $\theta$-scheme multiplies the mode by the amplification factor</p>
-<div class="eq">$$g(z) = \frac{1 + (1-\theta)z}{1 - \theta z}, \qquad z = \lambda_k\Delta\tau \le 0.$$</div>
-<p>The scheme is stable if $|g(z)| \le 1$ for every mode. Since $1 - \theta z > 0$, $g \le 1$ always holds, and $g \ge -1$ reads $-z(1 - 2\theta) \le 2$. For $\theta \ge \tfrac12$ this holds for every $z \le 0$: the implicit scheme and Crank-Nicolson are unconditionally stable. For $\theta &lt; \tfrac12$, the worst mode $z = -2\sigma^2\Delta\tau/\Delta x^2$ requires</p>
-<div class="eq">$$\frac{\sigma^2\Delta\tau\,(1 - 2\theta)}{\Delta x^2} \le 1, \qquad \text{that is} \qquad \Delta\tau \le \frac{\Delta x^2}{\sigma^2} \;\text{ for the explicit scheme.}$$</div>
-<p>Two more facts complete the picture. When $z \to -\infty$ (high frequencies, large steps), $g \to -(1-\theta)/\theta$: zero for the implicit scheme, which damps these modes like the true factor $e^{z}$, but $-1$ for Crank-Nicolson, which keeps them and flips their sign at each step. That is the source of its oscillations near the strike, and Rannacher's start (a few implicit half steps) removes them. Finally, $a$ and $c$ are non-negative only if $\Delta x \le \sigma^2/|r - \tfrac12\sigma^2|$; otherwise the scheme can produce negative values even when it is stable.</p></details>
-<details class="derivation"><summary>Algorithm, step by step</summary><ol>
-<li><em>Grid.</em> Choose $x_{\min}$ and $x_{\max}$ around the region of interest, $w$ standard deviations $\sigma\sqrt{T}$ on each side, with $M$ space steps and $N$ time steps; shift the grid so that $\ln K$ is a node.</li>
-<li><em>Initial condition.</em> Set $V^0$ to the payoff, averaged over each cell, so that the kink at the strike is represented without bias.</li>
-<li><em>Boundaries.</em> At each level, impose the edge values of section 02 at $x_{\min}$ and $x_{\max}$.</li>
-<li><em>Time steps.</em> For $n = 0$ to $N - 1$, build the right-hand side and solve the tridiagonal system for $V^{n+1}$ with the Thomas algorithm.</li>
-<li><em>Rannacher.</em> With Crank-Nicolson, replace each of the first two steps by two implicit half steps.</li>
-<li><em>American put.</em> Impose $V \ge K - S$ at each step: by projection (solve, then take the maximum), or better inside the solve (Brennan-Schwartz: eliminate from the top of the grid, then substitute upward, taking the maximum node by node).</li>
-<li><em>Results.</em> Interpolate $V$ at the spot. Delta and gamma come from differences in $x$ at the last level, theta from the last two levels, and the exercise boundary from the nodes where $V$ meets $K - S$.</li>
-</ol></details>
-<details class="derivation"><summary>In practice</summary><p>Desks use finite differences for problems with one or two state variables: American and Bermudan options, barriers, rate products driven by one or two factors. The usual choice is Crank-Nicolson with a Rannacher start, a grid uniform in $\ln S$ (or concentrated near the strike and the barriers), strikes and barriers placed on nodes, and a domain of four to six standard deviations. Beyond three state variables the grid grows too fast, and Monte Carlo takes over.</p></details>
-</section>
-
-<section id="risk-neutral">
-<h2><span class="n">04</span>Risk-neutral pricing</h2>
-<div class="tags sec-tags"><span class="tag dir neutral" title="Computes the risk-neutral expectation of section 04">expectation route</span><span class="tag kind" title="The ideas the methods rest on">theory</span></div>
-<h3>Changing the measure</h3>
-<p><a href="#pde">Section 02</a> showed that the price does not depend on $\mu$. We may therefore price in an artificial world where every asset earns the risk-free rate on average. Girsanov's theorem builds this world: changing the probability measure from $\mathbb{P}$ to an equivalent measure $\mathbb{Q}$ shifts the drift of the Brownian motion and leaves the volatility unchanged. Under $\mathbb{Q}$:</p>
-<div class="fbox"><div class="eq">$$dS = rS\,dt + \sigma S\,dW^{\mathbb{Q}}, \qquad S_T = S\exp\!\left(\left(r - \tfrac12\sigma^2\right)\tau + \sigma\sqrt{\tau}\,Z\right), \quad Z \sim \mathcal{N}(0,1)$$</div><details class="derivation"><summary>Derivation</summary><p>Define the market price of risk $\lambda = (\mu - r)/\sigma$ and the measure $\mathbb{Q}$ by its density with respect to $\mathbb{P}$:</p>
-<div class="eq">$$\frac{d\mathbb{Q}}{d\mathbb{P}} = \exp\!\left(-\lambda W_T - \tfrac12\lambda^2T\right).$$</div>
-<p>Girsanov's theorem states that under $\mathbb{Q}$, the process $W^{\mathbb{Q}}_t = W_t + \lambda t$ is a Brownian motion. Substituting $dW = dW^{\mathbb{Q}} - \lambda\,dt$ in the dynamics of $S$:</p>
-<div class="eq">$$dS = \mu S\,dt + \sigma S\left(dW^{\mathbb{Q}} - \lambda\,dt\right) = (\mu - \sigma\lambda)\,S\,dt + \sigma S\,dW^{\mathbb{Q}} = rS\,dt + \sigma S\,dW^{\mathbb{Q}}.$$</div>
-<p>The drift becomes $r$ and $\sigma$ is unchanged. By Itô's lemma, $d\left(e^{-rt}S_t\right) = \sigma e^{-rt}S_t\,dW^{\mathbb{Q}}_t$ has no drift: the discounted price is a martingale under $\mathbb{Q}$.</p>
-<div class="eq">$$\blacksquare$$</div></details></div>
-<p>Discounted prices $e^{-rt}S_t$ are then martingales. $\mathbb{Q}$ is a pricing device, not a forecast: it says nothing about where the market is going. Absence of arbitrage is equivalent to the existence of such a measure, and in a complete market like Black-Scholes it is unique (<a href="#fourier">Heston</a> is a model where it is not).</p>
-<h3>The pricing formula</h3>
-<p>Under $\mathbb{Q}$, every discounted price is a martingale, the option's included. Its value today is therefore the expected discounted payoff:</p>
-<div class="fbox"><div class="eq">$$V(S,t) = e^{-r\tau}\,\mathbb{E}^{\mathbb{Q}}\!\left[\text{payoff}(S_T) \mid S_t = S\right]$$</div><details class="derivation"><summary>Feynman-Kac</summary><p>Let $V$ solve the PDE with $V(S,T) = \text{payoff}(S)$, and apply Itô's lemma to $Y_t = e^{-rt}V(S_t,t)$ under $\mathbb{Q}$, where $dS = rS\,dt + \sigma S\,dW^{\mathbb{Q}}$:</p>
-<div class="eq">$$dY = e^{-rt}\left(V_t + rSV_S + \tfrac12\sigma^2S^2V_{SS} - rV\right)dt + e^{-rt}\sigma S V_S\,dW^{\mathbb{Q}}.$$</div>
-<p>The bracket is the PDE, which is zero, so $Y$ is a martingale (under the usual integrability conditions). A martingale is worth today the expectation of its final value:</p>
-<div class="eq">$$e^{-rt}V(S,t) = \mathbb{E}^{\mathbb{Q}}\!\left[e^{-rT}V(S_T,T) \mid S_t = S\right] = \mathbb{E}^{\mathbb{Q}}\!\left[e^{-rT}\,\text{payoff}(S_T) \mid S_t = S\right].$$</div>
-<p>Multiplying by $e^{rt}$ gives the pricing formula.</p>
-<div class="eq">$$\blacksquare$$</div></details></div>
-<p>For a call, computing this expectation with the log-normal law of $S_T$ gives the Black-Scholes formula; the derivation, step by step, is on <a href="../vanillas/long-call.html">Long call</a>. The Feynman-Kac theorem (the toggle above) shows that this function solves the <a href="#pde">PDE of section 02</a>: the two routes compute the same number. Every method of the expectation route (<a href="#trees">trees</a>, <a href="#monte-carlo">Monte Carlo</a>, <a href="#fourier">Fourier</a>) evaluates this expectation by a different numerical technique.</p>
-<h3>Explore</h3>
-<div data-mount="rn-explore"></div>
-<h3>Going further</h3>
-<details class="derivation"><summary>Two numéraires: N(d₂) and N(d₁)</summary><p>The Black-Scholes formula has two terms because it uses two numéraires. With the bank account as numéraire (the measure $\mathbb{Q}$), the probability that the call finishes in the money is $\mathbb{Q}(S_T > K) = N(d_2)$, so $Ke^{-r\tau}N(d_2)$ is the present value of the strike paid. With the stock as numéraire (the measure $\mathbb{Q}^S$, under which $S$ has drift $r + \sigma^2$), the same event has probability $\mathbb{Q}^S(S_T > K) = N(d_1)$, and $S\,N(d_1)$ is the present value of the stock received. This is why a cash-or-nothing digital is worth $e^{-r\tau}N(d_2)$ and an asset-or-nothing digital $S\,N(d_1)$. The density panel below shades both probabilities.</p></details>
-<details class="derivation"><summary>The American put as optimal stopping</summary><p>For an American put, the holder chooses when to exercise. The price is the value of the best exercise rule:</p>
-<div class="eq">$$V(S,t) = \sup_{\eta}\;\mathbb{E}^{\mathbb{Q}}\!\left[e^{-r(\eta - t)}\,(K - S_\eta)^+ \mid S_t = S\right],$$</div>
-<p>where $\eta$ ranges over the stopping times with values in $[t, T]$: exercise rules that decide using only the past. At each date the holder compares the exercise value with the continuation value, an expectation conditional on today's spot. Methods that move backward in time, <a href="#finite-differences">finite differences</a> and <a href="#trees">trees</a>, have the continuation value at hand. Monte Carlo moves forward and must estimate it by regression: that is Longstaff-Schwartz, in <a href="#monte-carlo">section 06</a>.</p></details>
-</section>
-
-<section id="trees">
-<h2><span class="n">05</span>Binomial trees</h2>
-<div class="tags sec-tags"><span class="tag dir neutral" title="An explicit finite-difference scheme and a discrete expectation at once">both routes</span><span class="tag vol" title="How fast the error falls as the grid, the tree or the sample grows">O(1/N) CRR · O(1/N²) Leisen-Reimer</span><span class="tag exp long" title="What the method does well">American put</span><span class="tag exp long" title="What the method does well">Δ Γ Θ for free</span><span class="tag exp short" title="What the method cannot do, or does badly">path dependence</span></div>
-<p>Replace the continuous path of the spot by a lattice where, at each step, the spot moves up by a factor $u$ or down by a factor $d$, and value the option from expiry back to today, each node being the discounted risk-neutral average of the two nodes one step ahead. The tree belongs to both routes: it computes a <a href="#risk-neutral">risk-neutral expectation</a> on a discrete law, and in $\ln S$ it is an explicit <a href="#finite-differences">finite-difference scheme</a> whose time step sits exactly at the stability limit $\Delta t = \Delta x^2/\sigma^2$.</p>
-<div class="fbox"><div class="eq">$$V = e^{-r\Delta t}\left[q\,V_u + (1-q)\,V_d\right], \qquad q = \frac{e^{r\Delta t} - d}{u - d}, \qquad u = e^{\sigma\sqrt{\Delta t}}, \quad d = \frac1u$$</div><details class="derivation"><summary>Derivation</summary><p><em>One step.</em> Over $\Delta t$ the spot goes from $S$ to $uS$ or $dS$, and the option from $V$ to $V_u$ or $V_d$. A portfolio of $\Delta$ shares and a bond $B$ replicates the option if</p>
-<div class="eq">$$\Delta\,uS + Be^{r\Delta t} = V_u, \qquad \Delta\,dS + Be^{r\Delta t} = V_d \quad\Longrightarrow\quad \Delta = \frac{V_u - V_d}{(u-d)\,S}.$$</div>
-<p>Its cost $\Delta S + B$ is the option's price, which rearranges into</p>
-<div class="eq">$$V = e^{-r\Delta t}\left[q\,V_u + (1-q)\,V_d\right], \qquad q = \frac{e^{r\Delta t} - d}{u - d}.$$</div>
-<p>The real probability of an up move never appears: $q$ is the risk-neutral probability. And $0 &lt; q &lt; 1$ requires $d &lt; e^{r\Delta t} &lt; u$; otherwise the tree contains an arbitrage.</p>
-<p><em>Cox-Ross-Rubinstein.</em> Choose $u = e^{\sigma\sqrt{\Delta t}}$ and $d = 1/u$. Under $q$, the log-return over one step has mean $(r - \tfrac12\sigma^2)\Delta t$ and variance $\sigma^2\Delta t$, up to terms of order $\Delta t^2$, as in continuous time. Since $ud = 1$ the tree recombines: after $n$ steps there are only $n + 1$ nodes, $S u^j d^{\,n-j}$.</p>
-<p><em>The limit.</em> After $N$ steps, $\ln(S_T/S)$ is a sum of $N$ independent two-point variables with this mean and variance. By the central limit theorem it converges to a normal with mean $(r - \tfrac12\sigma^2)T$ and variance $\sigma^2T$, the risk-neutral law of Black-Scholes, and the tree price converges to the Black-Scholes price. The error is of order $1/N$, but it oscillates with $N$, because the position of the strike between two terminal nodes changes with $N$.</p></details><details class="derivation"><summary>Leisen-Reimer</summary><p><em>Leisen-Reimer.</em></p><p>Leisen and Reimer choose the tree so that its probabilities of finishing in the money match the two normal probabilities of the Black-Scholes formula, $N(d_2)$ and $N(d_1)$, as closely as possible for a given $N$. The Peizer-Pratt inversion maps a normal quantile $z$ to a binomial probability (method 2, $N$ odd):</p>
-<div class="eq">$$h(z) = \tfrac12 + \tfrac12\,\text{sign}(z)\sqrt{1 - \exp\!\left(-\left(\frac{z}{N + \frac13 + \frac{0.1}{N+1}}\right)^{\!2}\left(N + \tfrac16\right)\right)}.$$</div>
-<p>Then</p>
-<div class="eq">$$q = h(d_2), \qquad q' = h(d_1), \qquad u = e^{r\Delta t}\,\frac{q'}{q}, \qquad d = \frac{e^{r\Delta t} - q\,u}{1 - q}.$$</div>
-<p>With these parameters the strike sits at the centre of the terminal nodes for every $N$, so the oscillation of CRR disappears: the error decreases smoothly, of order $1/N^2$, and a few dozen steps of Leisen-Reimer are more accurate at the money than a thousand steps of CRR.</p></details></div>
-<h3>Explore</h3>
-<div data-mount="tree-explore"></div>
-<h3>The method at a glance</h3><div class="table-wrap"><table class="c2 glance"><colgroup><col style="width: 22%"><col style="width: 10%"><col style="width: 68%"></colgroup><thead><tr><th>Property</th><th>Verdict</th><th>Detail</th></tr></thead><tbody><tr><td>Accuracy</td><td class="m"><span class="sign mixed">±</span></td><td>$O(1/N)$ with a zigzag for CRR; $O(1/N^2)$, smooth, for Leisen-Reimer</td></tr><tr><td>Cost</td><td class="m"><span class="sign pos">+</span></td><td>$O(N^2)$ time, $O(N)$ memory; one tree gives the values on its whole cone</td></tr><tr><td>Greeks</td><td class="m"><span class="sign pos">+</span></td><td>delta, gamma and theta from the nodes (extended tree); vega and rho need a second tree</td></tr><tr><td>American put</td><td class="m"><span class="sign pos">+</span></td><td>one maximum per node</td></tr><tr><td>Barriers</td><td class="m"><span class="sign mixed">±</span></td><td>only with a layer of nodes on the barrier: see the <a href="exotics.html#barriers">barrier zigzag</a></td></tr><tr><td>Path dependence</td><td class="m"><span class="sign neg">−</span></td><td>averages do not recombine: see <a href="exotics.html#asians">why trees break</a></td></tr></tbody></table></div>
-<h3>Where it breaks</h3>
-<p>The zigzag is on the <em>Error against N</em> chart above; the chip loads the case where $q$ leaves $(0, 1)$.</p>
-<div data-mount="tree-breaks"></div>
-<details class="derivation"><summary>Why it breaks</summary><p><em>The zigzag.</em> The CRR price oscillates around the true value as $N$ grows, with an error that changes sign from one $N$ to the next and shrinks only like $1/N$. The terminal nodes move relative to the strike as $N$ changes, so the coarse representation of the payoff's kink jumps around. Averaging the prices at $N$ and $N + 1$ cancels much of it; Leisen-Reimer removes it by construction.</p>
-<p><em>$q$ outside $(0, 1)$.</em> When $e^{r\Delta t}$ falls outside $[d, u]$, the probability $q$ exceeds 1 or turns negative: this happens with high rates, low volatility and few steps. The tree then prices an arbitrage, and its values cannot be trusted. Increasing $N$ always cures it, since $u - 1 \sim \sigma\sqrt{\Delta t}$ shrinks more slowly than $e^{r\Delta t} - 1 \sim r\Delta t$.</p></details>
-<h3>Going further</h3>
-<details class="derivation"><summary>Algorithm, step by step</summary><ol>
-<li><em>Parameters.</em> $\Delta t = T/N$, then $u$, $d$ and $q$ (CRR or Leisen-Reimer).</li>
-<li><em>Terminal nodes.</em> Spot $S u^j d^{\,N-j}$ and payoff, for $j = 0, \dots, N$.</li>
-<li><em>Backward induction.</em> For $n = N - 1$ down to $0$, each node takes $e^{-r\Delta t}\left[q\,V_{\text{up}} + (1-q)\,V_{\text{down}}\right]$. One column is kept in memory: $O(N)$ memory, $O(N^2)$ time.</li>
-<li><em>American put.</em> At each node, take the larger of the continuation value and $K - S$. The highest exercised node at each step traces the exercise boundary.</li>
-<li><em>Greeks.</em> Start the tree two steps before today, at $t = -2\Delta t$, so that the three nodes of step 2 are $Su^2$, $S$ and $Sd^2$ at $t = 0$. The price is the middle node; delta and gamma are differences across the three nodes; theta compares the middle node of step 4 (the same spot, two steps later) with the price. No extra tree is needed. Vega and rho do need a second tree, since $\sigma$ and $r$ change the lattice itself.</li>
-</ol></details>
-<details class="derivation"><summary>In practice</summary><p>Trees remain the quickest way to price an American or Bermudan option on a single underlying, and they are still used for convertible bonds. Desks prefer Leisen-Reimer or trinomial trees (an up, a middle and a down branch; the trinomial tree of Hull and White is the standard for short-rate models), and switch to finite differences when they need accurate Greeks or barriers.</p></details>
-</section>
-
-<section id="monte-carlo">
-<h2><span class="n">06</span>Monte Carlo</h2>
-<div class="tags sec-tags"><span class="tag dir neutral" title="Computes the risk-neutral expectation of section 04">expectation route</span><span class="tag vol" title="How fast the error falls as the grid, the tree or the sample grows">O(1/√N)</span><span class="tag exp long" title="What the method does well">any payoff</span><span class="tag exp long" title="What the method does well">many dimensions</span><span class="tag exp short" title="What the method cannot do, or does badly">early exercise</span></div>
-<p>The price is a <a href="#risk-neutral">risk-neutral expectation</a>, so estimate it by an average: simulate many values of the payoff under $\mathbb{Q}$, average them and discount. The law of large numbers makes the average converge; the central limit theorem gives its error bar:</p>
-<div class="fbox"><div class="eq">$$\hat V_N = \frac1N\sum_{k=1}^N e^{-r\tau}\,\text{payoff}\big(S_T^{(k)}\big), \qquad V \in \left[\hat V_N \pm 1.96\,\frac{\hat s}{\sqrt N}\right] \;\text{with probability 95\%}$$</div><details class="derivation"><summary>Derivation</summary><p>Let $X_k = e^{-r\tau}\,\text{payoff}\big(S_T^{(k)}\big)$, $k = 1, \dots, N$, be independent draws with mean $V$ and standard deviation $s$. The estimator</p>
-<div class="eq">$$\hat V_N = \frac1N\sum_{k=1}^N X_k$$</div>
-<p>is unbiased, and by the law of large numbers it converges to $V$. Its variance is $s^2/N$, and by the central limit theorem</p>
-<div class="eq">$$\sqrt{N}\left(\hat V_N - V\right) \longrightarrow \mathcal{N}(0, s^2), \qquad\text{so}\qquad V \in \left[\hat V_N - 1.96\,\frac{\hat s}{\sqrt N},\; \hat V_N + 1.96\,\frac{\hat s}{\sqrt N}\right] \;\text{with probability 95\%},$$</div>
-<p>where $\hat s$ is the sample standard deviation. The error falls like $1/\sqrt{N}$: one more correct digit costs a hundred times more paths. This rate does not depend on the dimension of the problem (the number of dates or of underlyings), which is why Monte Carlo is the method of choice for path-dependent and multi-asset products. Under Black-Scholes, $S_T = S\exp\!\left((r - \tfrac12\sigma^2)\tau + \sigma\sqrt{\tau}\,Z\right)$ is simulated exactly, so the statistical error is the only error.</p></details></div>
-<h3>Explore</h3>
-<div data-mount="mc-explore"></div>
-<h3>The method at a glance</h3><div class="table-wrap"><table class="c2 glance"><colgroup><col style="width: 22%"><col style="width: 10%"><col style="width: 68%"></colgroup><thead><tr><th>Property</th><th>Verdict</th><th>Detail</th></tr></thead><tbody><tr><td>Accuracy</td><td class="m"><span class="sign mixed">±</span></td><td>$O(1/\sqrt{N})$: one more digit costs a hundred times more paths</td></tr><tr><td>Dimensions</td><td class="m"><span class="sign pos">+</span></td><td>the same rate for any number of dates or underlyings</td></tr><tr><td>Variance reduction</td><td class="m"><span class="sign pos">+</span></td><td>antithetic and control variates divide the variance at little cost (below)</td></tr><tr><td>Surfaces</td><td class="m"><span class="sign mixed">±</span></td><td>one run per point; the same normals in every cell keep the surface smooth</td></tr><tr><td>Greeks</td><td class="m"><span class="sign neg">−</span></td><td>none for free: each needs its own estimator (<a href="#mc-greeks">section 07</a>)</td></tr><tr><td>American put</td><td class="m"><span class="sign mixed">±</span></td><td>Longstaff-Schwartz, biased low (below)</td></tr></tbody></table></div>
-<h3>Where it breaks</h3>
-<p>Two cases, one click each: the chips load them into the charts above.</p>
-<div data-mount="mc-breaks"></div>
-<details class="derivation"><summary>Why each case breaks</summary><ul>
-<li><em>Antithetic on the straddle.</em> The straddle pays $|S_T - K|$, which is nearly symmetric in $Z$. $Z$ and $-Z$ give almost the same payoff, the pair correlation is close to $+1$, and the efficiency is at best that of plain Monte Carlo, often worse once the extra cost is counted.</li>
-<li><em>The deep out-of-the-money call.</em> At $S = 60$ and $K = 100$ over three months, almost no path ends in the money. The estimate rests on a handful of paths, or none: its relative error is huge, and with no positive payoff at all, the estimate and its standard error are both zero, a confident wrong answer. Importance sampling, which shifts the draws toward the region where the payoff is non-zero, is the cure.</li>
-</ul></details>
-<h3>Going further</h3>
-<details class="derivation"><summary>Antithetic and control variates</summary><p><em>Antithetic variates.</em> Pair each draw $Z$ with $-Z$ and average the two payoffs, $Y = \tfrac12\left(X(Z) + X(-Z)\right)$. Then</p>
-<div class="eq">$$\text{Var}(Y) = \tfrac12\,\text{Var}(X)\,(1 + \rho), \qquad \rho = \text{Corr}\big(X(Z), X(-Z)\big).$$</div>
-<p>For the same number of payoffs ($N/2$ pairs), the variance falls if $\rho &lt; 0$, which is the case when the payoff is monotone in $Z$ (calls and puts). For a symmetric payoff such as a straddle, $X(Z)$ and $X(-Z)$ are close, $\rho$ is near 1, and nothing is gained. The standard error must be computed on the pair averages, which are independent, not on the individual payoffs, which are not.</p>
-<p><em>Control variates.</em> Take a variable $Y$ correlated with $X$ whose expectation is known exactly, and correct the estimator:</p>
-<div class="eq">$$\hat V_{cv} = \bar X - \beta\left(\bar Y - \mathbb{E}[Y]\right).$$</div>
-<p>It is unbiased for any $\beta$. Its variance, $\text{Var}(\bar X) - 2\beta\,\text{Cov}(\bar X, \bar Y) + \beta^2\,\text{Var}(\bar Y)$, is smallest at $\beta^* = \text{Cov}(X,Y)/\text{Var}(Y)$, where</p>
-<div class="eq">$$\text{Var}\big(\hat V_{cv}\big) = \left(1 - \rho_{XY}^2\right)\text{Var}(\bar X).$$</div>
-<p>For a call, $Y = e^{-r\tau}S_T$ with $\mathbb{E}[Y] = S$ is a natural control. The gain depends only on the correlation: 0.9 divides the variance by about 5, and 0.99 by 50. Estimating $\beta^*$ on the same sample adds a bias of order $1/N$, negligible next to the standard error.</p></details>
-<details class="derivation"><summary>Longstaff-Schwartz for the American put</summary><p>For an American put (an <a href="#risk-neutral">optimal stopping problem</a>), the holder at date $t_m$ exercises if $K - S_{t_m}$ exceeds the continuation value, the expected discounted future cash flows given the current spot, $C_m(S)$. Longstaff and Schwartz estimate this conditional expectation by least squares across paths. Going backward from the last date, on the paths that are in the money at $t_m$, regress the realised discounted cash flows on a few functions of the spot, for instance $1$, $S/K$ and $(S/K)^2$:</p>
-<div class="eq">$$\hat C_m(S) = \sum_j \hat\beta_j\,\phi_j(S/K), \qquad \hat\beta = \arg\min_\beta \sum_{\text{paths}} \Big(\text{CF} - \sum_j \beta_j\,\phi_j(S/K)\Big)^2.$$</div>
-<p>The conditional expectation is the best predictor of the cash flows given $S$ in the least-squares sense, so the regression approximates it within the span of the basis. Exercise where $K - S > \hat C_m(S)$, and update the cash flows of those paths. The estimated exercise rule is sub-optimal, so the price it produces on fresh paths is biased low; estimating the rule and pricing on the same paths would bias it high, by fitting the noise. Two independent sets of paths keep the bias on the low side.</p></details>
-<details class="derivation"><summary>Algorithm, step by step</summary><ol>
-<li><em>Draw</em> $N$ standard normals with a fixed seed, so that results are reproducible ($N/2$ with antithetic variates).</li>
-<li><em>Simulate</em> $S_T = S\exp\!\left((r - \tfrac12\sigma^2)\tau + \sigma\sqrt{\tau}\,Z\right)$ exactly.</li>
-<li><em>Discount</em> each payoff by $e^{-r\tau}$, and apply the control variate if one is used.</li>
-<li><em>Average</em>, and report the standard error $\hat s/\sqrt{N}$ and the 95% interval.</li>
-</ol>
-<p>Longstaff-Schwartz for the American put:</p>
-<ol>
-<li>Simulate a set A of paths on the exercise dates $t_1 &lt; \dots &lt; t_D = T$; each path's cash flow starts as the payoff at $T$.</li>
-<li>For $t_{D-1}$ down to $t_1$: on the in-the-money paths, regress the discounted cash flows on the basis; where $K - S$ exceeds the fitted value, exercise, and the cash flow becomes $K - S$ at that date.</li>
-<li>Simulate a set B of paths, independent of A, and apply the exercise rule estimated on A, date by date.</li>
-<li>The price is the larger of $K - S$ (exercise now) and the average discounted cash flow over B.</li>
-</ol></details>
-<details class="derivation"><summary>In practice</summary><p>Monte Carlo is the workhorse for path-dependent and multi-asset products: autocalls, baskets, Asian and lookback options, and anything priced under models with several factors. Desks combine it with variance reduction (control variates, quasi-random Sobol sequences), Longstaff-Schwartz for early exercise, and adjoint differentiation for the Greeks of large books.</p></details>
-</section>
-
-<section id="mc-greeks">
-<h2><span class="n">07</span>Greeks by simulation</h2>
-<div class="tags sec-tags"><span class="tag dir neutral" title="Computes the risk-neutral expectation of section 04">expectation route</span><span class="tag exp long" title="What the method does well">pathwise: low variance</span><span class="tag exp long" title="What the method does well">likelihood ratio: any payoff</span><span class="tag exp short" title="What the method cannot do, or does badly">pathwise: no jumps</span></div>
-<p>A <a href="../basics/index.html#greeks">Greek</a> is the derivative of an expectation. A simulation gives it in three ways: <em>bump and revalue</em> (finite differences between simulated prices), <em>pathwise</em> (differentiate the payoff along each path) and <em>likelihood ratio</em> (differentiate the density of $S_T$ instead of the payoff). For the delta:</p>
-<div class="fbox"><div class="eq">$$\Delta^{\text{pathwise}} = \mathbb{E}\!\left[e^{-r\tau}f\,'(S_T)\,\frac{S_T}{S}\right], \qquad \Delta^{\text{LR}} = \mathbb{E}\!\left[e^{-r\tau}f(S_T)\,\frac{Z}{S\sigma\sqrt{\tau}}\right]$$</div><details class="derivation"><summary>Derivation</summary><p>Write the price as $V(\alpha) = \mathbb{E}\!\left[e^{-r\tau}f(S_T(\alpha))\right]$, with $\alpha$ the spot or the volatility, and $S_T = S\exp\!\left((r - \tfrac12\sigma^2)\tau + \sigma\sqrt{\tau}\,Z\right)$.</p>
-<p><em>Pathwise.</em> If $f$ is continuous and differentiable almost everywhere, the derivative and the expectation can be exchanged:</p>
-<div class="eq">$$\frac{\partial V}{\partial \alpha} = \mathbb{E}\!\left[e^{-r\tau}f'(S_T)\,\frac{\partial S_T}{\partial \alpha}\right], \qquad \frac{\partial S_T}{\partial S} = \frac{S_T}{S}, \qquad \frac{\partial S_T}{\partial \sigma} = S_T\left(\sqrt{\tau}\,Z - \sigma\tau\right).$$</div>
-<p>For a call, $f'(S_T) = \mathbf{1}_{\{S_T > K\}}$, so</p>
-<div class="eq">$$\Delta = \mathbb{E}\!\left[e^{-r\tau}\,\mathbf{1}_{\{S_T > K\}}\,\frac{S_T}{S}\right], \qquad \nu = \mathbb{E}\!\left[e^{-r\tau}\,\mathbf{1}_{\{S_T > K\}}\,S_T\left(\sqrt{\tau}\,Z - \sigma\tau\right)\right].$$</div>
-<p><em>Likelihood ratio.</em> Write the expectation against the density $p(x;\alpha)$ of $S_T$ and differentiate the density, not the payoff:</p>
-<div class="eq">$$\frac{\partial V}{\partial \alpha} = \int e^{-r\tau}f(x)\,\frac{\partial p}{\partial \alpha}(x;\alpha)\,dx = \mathbb{E}\!\left[e^{-r\tau}f(S_T)\,\frac{\partial \ln p}{\partial \alpha}(S_T;\alpha)\right].$$</div>
-<p>For the log-normal density, with $\ln S_T = \ln S + (r - \tfrac12\sigma^2)\tau + \sigma\sqrt{\tau}\,Z$, the scores are expressed through $Z$:</p>
-<div class="eq">$$\frac{\partial \ln p}{\partial S} = \frac{Z}{S\sigma\sqrt{\tau}}, \qquad \frac{1}{p}\frac{\partial^2 p}{\partial S^2} = \frac{Z^2 - 1 - Z\sigma\sqrt{\tau}}{S^2\sigma^2\tau}, \qquad \frac{\partial \ln p}{\partial \sigma} = \frac{Z^2 - 1}{\sigma} - Z\sqrt{\tau}.$$</div>
-<p>Hence</p>
-<div class="eq">$$\Delta = \mathbb{E}\!\left[e^{-r\tau}f(S_T)\,\frac{Z}{S\sigma\sqrt{\tau}}\right], \quad \Gamma = \mathbb{E}\!\left[e^{-r\tau}f(S_T)\,\frac{Z^2 - 1 - Z\sigma\sqrt{\tau}}{S^2\sigma^2\tau}\right], \quad \nu = \mathbb{E}\!\left[e^{-r\tau}f(S_T)\left(\frac{Z^2 - 1}{\sigma} - Z\sqrt{\tau}\right)\right].$$</div>
-<p>The payoff is never differentiated, so this works for any payoff, digitals included.</p></details></div>
-<h3>Explore</h3>
-<div data-mount="greeks-explore"></div>
-<h3>The estimators at a glance</h3><div class="table-wrap"><table class="c2 glance"><colgroup><col style="width: 22%"><col style="width: 10%"><col style="width: 68%"></colgroup><thead><tr><th>Estimator</th><th>Verdict</th><th>Detail</th></tr></thead><tbody><tr><td>Bump and revalue</td><td class="m"><span class="sign mixed">±</span></td><td>biased in $h^2$; with common random numbers, fine for delta, noisy for gamma; 2 or 3 prices per Greek</td></tr><tr><td>Pathwise</td><td class="m"><span class="sign pos">+</span></td><td>unbiased, low variance, one pass; needs a continuous payoff</td></tr><tr><td>Likelihood ratio</td><td class="m"><span class="sign mixed">±</span></td><td>unbiased, any payoff, one pass; high variance, growing as $\tau \to 0$</td></tr><tr><td>Digital payoffs</td><td class="m"><span class="sign neg">−</span></td><td>the pathwise delta is exactly 0: use the likelihood ratio</td></tr></tbody></table></div>
-<h3>Where it breaks</h3>
-<details class="derivation"><summary>The choice of h, and the digital</summary><p><em>The choice of $h$.</em> Finite differences trade bias against variance. A large $h$ gives a biased Greek (the error of the difference quotient, of order $h^2$); a small $h$ gives a noisy one. With common random numbers, delta survives a small $h$ but gamma does not: the second difference of a call payoff is concentrated at the strike, and its variance grows like $1/(Nh)$ even with the same normals. The chart of the error against $h$ shows both ends.</p>
-<p><em>The pathwise delta of a digital.</em> A digital pays a step: its derivative is zero everywhere except at the strike, where it does not exist. The pathwise estimator averages zeros and returns a delta of exactly 0, whatever $N$, while the true delta is positive: all of it sits in the jump, which the method cannot see. The likelihood ratio, which never differentiates the payoff, gets it right.</p></details>
-<h3>Going further</h3>
-<details class="derivation"><summary>Algorithm</summary><ul>
-<li><em>Bump and revalue with common random numbers.</em> Price at $S + h$, $S$ and $S - h$ <em>with the same normals</em>, then $\Delta \approx \left(V(S+h) - V(S-h)\right)/2h$ and $\Gamma \approx \left(V(S+h) - 2V(S) + V(S-h)\right)/h^2$. Most of the noise is common to the three prices and cancels in the differences. With independent normals it does not, and the variance of delta grows like $1/(Nh^2)$.</li>
-<li><em>Pathwise.</em> On the same paths as the price, average $e^{-r\tau}f'(S_T)\,\partial S_T/\partial\alpha$: one pass, no bump, low variance.</li>
-<li><em>Likelihood ratio.</em> On the same paths, average $e^{-r\tau}f(S_T)$ times the score: one pass, any payoff, higher variance.</li>
-</ul>
-<p>Each estimator is an average of independent terms, so it comes with a standard error, computed exactly as for the price.</p></details>
-<details class="derivation"><summary>In practice</summary><p>Desks compute pathwise Greeks for continuous payoffs at scale, with adjoint algorithmic differentiation (AAD): all the sensitivities of a book for a few times the cost of one price. Discontinuous payoffs (digitals, barriers) are smoothed first, or handled with likelihood-ratio weights. Bump and revalue with common random numbers remains the simple, robust fallback, and the standard check for the other two.</p></details>
-</section>
-
-<section id="fourier">
-<h2><span class="n">08</span>Fourier and Heston</h2>
-<div class="tags sec-tags"><span class="tag dir neutral" title="Computes the risk-neutral expectation of section 04">expectation route</span><span class="tag vol" title="How fast the error falls as the grid, the tree or the sample grows">exponential in N</span><span class="tag exp long" title="What the method does well">European payoffs</span><span class="tag exp long" title="What the method does well">Heston and jump models</span><span class="tag exp short" title="What the method cannot do, or does badly">path dependence</span></div>
-<h3>The Heston model</h3>
-<p>In Heston's model, the variance is itself random and mean-reverting:</p>
-<div class="fbox"><div class="eq">$$dS = rS\,dt + \sqrt{v}\,S\,dW_1, \qquad dv = \kappa(\theta - v)\,dt + \xi\sqrt{v}\,dW_2, \qquad d\langle W_1, W_2\rangle = \rho\,dt$$</div></div>
-
-
-<p>Five parameters shape the smile: $v_0$, the current variance (the level of short-dated implied volatility); $\theta$, the long-run variance (the level of long-dated implied volatility); $\kappa$, the speed at which $v$ returns to $\theta$ (the term structure); $\xi$, the volatility of variance (the curvature of the smile, that is, fat tails); and $\rho$, the correlation between spot and variance (the skew: with $\rho &lt; 0$, volatility rises when the market falls, as on equity indices). The Feller condition $2\kappa\theta \ge \xi^2$ keeps $v$ strictly positive; calibrated parameters often violate it. With two sources of risk and one traded asset the market is incomplete (<a href="#risk-neutral">section 04</a>): the risk-neutral measure is not unique, and in practice the parameters are set by calibration to option prices.</p>
-<h3>The characteristic function</h3>
-<p>The price is an integral of the payoff against the density of $S_T$, and under Heston that density has no closed form. Its Fourier transform does: Heston is an <em>affine</em> model, so the characteristic function of $\ln(S_T/S)$ is the exponential of a function linear in $v_0$, with $C$ and $D$ in closed form.</p>
-<div class="fbox"><div class="eq">$$\varphi(u) = \mathbb{E}^{\mathbb{Q}}\!\left[e^{iu\ln(S_T/S)}\right] = \exp\!\left(C(u,T) + D(u,T)\,v_0\right)$$</div><details class="derivation"><summary>The closed form</summary><div class="eq">$$\varphi(u) = \mathbb{E}^{\mathbb{Q}}\!\left[e^{iuX}\right],$$</div>
-<p>determines the law of $X$ entirely. Heston is an <em>affine</em> model: the drift and the variance of $(\ln S, v)$ are linear in $v$, so $\varphi$ is the exponential of a function linear in $v_0$, $\varphi(u) = \exp\!\left(C(u,T) + D(u,T)\,v_0\right)$, where $C$ and $D$ solve Riccati equations that integrate in closed form:</p>
-<div class="eq">$$d = \sqrt{(\rho\xi iu - \kappa)^2 + \xi^2(iu + u^2)}, \qquad g = \frac{\kappa - \rho\xi iu - d}{\kappa - \rho\xi iu + d},$$</div>
-<div class="eq">$$C = riuT + \frac{\kappa\theta}{\xi^2}\left[(\kappa - \rho\xi iu - d)\,T - 2\ln\frac{1 - g\,e^{-dT}}{1 - g}\right], \qquad D = \frac{\kappa - \rho\xi iu - d}{\xi^2}\cdot\frac{1 - e^{-dT}}{1 - g\,e^{-dT}}.$$</div>
-<p>This is the form of Albrecher and co-authors (2007). Heston's original form writes the same function with $e^{+dT}$ and $1/g$; it is algebraically equal, but takes the complex logarithm across its branch cut at long maturities (see <em>Where it breaks</em>). Under Black-Scholes, $\varphi(u) = \exp\!\left(iu(r - \tfrac12\sigma^2)T - \tfrac12\sigma^2u^2T\right)$, a useful check.</p></details><details class="derivation"><summary>The Heston formula with P₁ and P₂</summary><p><em>The Heston formula with $P_1$ and $P_2$.</em></p><p>Write the call as two terms, like Black-Scholes:</p>
-<div class="eq">$$C = e^{-rT}\,\mathbb{E}^{\mathbb{Q}}\!\left[S_T\,\mathbf{1}_{\{S_T > K\}}\right] - Ke^{-rT}\,\mathbb{Q}(S_T > K) = S\,P_1 - Ke^{-rT}P_2,$$</div>
-<p>with $P_2 = \mathbb{Q}(S_T > K)$ and $P_1 = \mathbb{Q}^S(S_T > K)$, the probability under the stock numéraire of <a href="#risk-neutral">section 04</a> (the first term is $e^{-rT}\,\mathbb{E}^{\mathbb{Q}}[S_T]\,P_1 = S\,P_1$). Each probability is recovered from a characteristic function by the Gil-Pelaez inversion formula,</p>
-<div class="eq">$$P_j = \frac12 + \frac1\pi\int_0^\infty \text{Re}\!\left[\frac{e^{-iu\ln K}f_j(u)}{iu}\right]du,$$</div>
-<p>with $f_2(u) = \Phi(u)$, the characteristic function of $\ln S_T$ under $\mathbb{Q}$ ($\Phi(u) = e^{iu\ln S}\varphi(u)$), and $f_1(u) = \Phi(u - i)/\Phi(-i)$, that of $\ln S_T$ under $\mathbb{Q}^S$: changing numéraire multiplies the density by $S_T/\mathbb{E}^{\mathbb{Q}}[S_T]$, and $e^{iu\ln S_T}S_T = e^{i(u - i)\ln S_T}$. Under Black-Scholes, $P_1$ and $P_2$ reduce to $N(d_1)$ and $N(d_2)$.</p>
-<div class="eq">$$\blacksquare$$</div></details></div>
-<h3>COS</h3>
-<p>The COS method of Fang and Oosterlee (2008) expands the density of $y = \ln(S_T/K)$ in a cosine series on a truncated interval $[a, b]$. The coefficients of that series are, up to a known factor, values of the characteristic function at the points $u_k = k\pi/(b-a)$, and the cosine coefficients $U_k$ of the payoff are known in closed form for calls and puts. The price is a short sum:</p><div class="fbox"><div class="eq">$$V \approx Ke^{-rT}\,{\sum_{k=0}^{N-1}}{}^{\prime}\;\text{Re}\!\left[\varphi(u_k)\,e^{iu_k(x - a)}\right]U_k, \qquad u_k = \frac{k\pi}{b-a}, \quad x = \ln(S/K)$$</div><details class="derivation"><summary>Derivation</summary><p>On $[a, b]$, expand the density of $y$ in a cosine series:</p>
-<div class="eq">$$f(y) \approx {\sum_{k=0}^{N-1}}{}^{\prime}\,A_k\cos\big(u_k(y - a)\big), \qquad A_k = \frac{2}{b-a}\int_a^b f(y)\cos\big(u_k(y - a)\big)\,dy.$$</div>
-<p>Since $f$ is negligible outside $[a, b]$, the integral can be extended to the whole line, where it is a characteristic function. With $y = x + X$:</p>
-<div class="eq">$$A_k \approx \frac{2}{b-a}\,\text{Re}\!\left[\int_{-\infty}^{\infty} f(y)\,e^{iu_k(y - a)}\,dy\right] = \frac{2}{b-a}\,\text{Re}\!\left[\varphi(u_k)\,e^{iu_k(x - a)}\right].$$</div>
-<p>The put is worth $e^{-rT}\int v(y)f(y)\,dy$ with payoff $v(y) = K\,(1 - e^y)^+$. Substituting the series and exchanging the sum and the integral:</p>
-<div class="eq">$$V \approx e^{-rT}{\sum_k}{}^{\prime}A_k\int_a^b v(y)\cos\big(u_k(y-a)\big)\,dy = Ke^{-rT}{\sum_k}{}^{\prime}\,\text{Re}\!\left[\varphi(u_k)\,e^{iu_k(x - a)}\right]U_k,$$</div>
-<div class="eq">$$U_k = \frac{2}{b-a}\int_a^b (1 - e^y)^+\cos\big(u_k(y - a)\big)\,dy.$$</div>
-<p>The payoff is positive for $y &lt; 0$, so with $d = \min(b, 0)$ (and $U_k = 0$ if $a \ge 0$),</p>
-<div class="eq">$$U_k = \frac{2}{b-a}\left(\psi_k(a,d) - \chi_k(a,d)\right),$$</div>
-<p>where $\chi_k(c,d) = \int_c^d e^y\cos\big(u_k(y-a)\big)\,dy$ and $\psi_k(c,d) = \int_c^d \cos\big(u_k(y-a)\big)\,dy$ are elementary integrals:</p>
-<div class="eq">$$\chi_k(c,d) = \frac{\cos\big(u_k(d-a)\big)e^d - \cos\big(u_k(c-a)\big)e^c + u_k\sin\big(u_k(d-a)\big)e^d - u_k\sin\big(u_k(c-a)\big)e^c}{1 + u_k^2},$$</div>
-<div class="eq">$$\psi_k(c,d) = \frac{\sin\big(u_k(d-a)\big) - \sin\big(u_k(c-a)\big)}{u_k} \;\;(k \ge 1), \qquad \psi_0(c,d) = d - c. \qquad\blacksquare$$</div></details></div>
-
-<p>the prime meaning that the first term is halved. The interval is centred on the mean of $y$, $x + c_1$, with a half-width of $L\sqrt{c_2 + \sqrt{c_4}}$, where $c_n$ are the cumulants of $X$. For a smooth density the error falls exponentially in $N$: under Black-Scholes, 128 terms give eight digits; under Heston, with its fatter tails and wider interval, a few hundred terms are needed for the same accuracy. The same values $\varphi(u_k)$ serve every strike and every spot at one maturity, which makes a whole volatility surface cheap. Puts are priced first and calls follow from put-call parity, which is numerically more stable.</p>
-<h3>Explore</h3>
-<div data-mount="fourier-explore"></div>
-<h3>The method at a glance</h3><div class="table-wrap"><table class="c2 glance"><colgroup><col style="width: 22%"><col style="width: 10%"><col style="width: 68%"></colgroup><thead><tr><th>Property</th><th>Verdict</th><th>Detail</th></tr></thead><tbody><tr><td>Accuracy</td><td class="m"><span class="sign pos">+</span></td><td>exponential in the number of terms for a smooth density</td></tr><tr><td>Cost</td><td class="m"><span class="sign pos">+</span></td><td>the values $\varphi(u_k)$ serve every strike and spot at one maturity: a whole volatility surface in milliseconds</td></tr><tr><td>Models</td><td class="m"><span class="sign pos">+</span></td><td>any model with a known characteristic function: Heston, jumps; Black-Scholes as a check</td></tr><tr><td>Short maturities</td><td class="m"><span class="sign mixed">±</span></td><td>a narrow density needs more terms</td></tr><tr><td>Payoffs</td><td class="m"><span class="sign neg">−</span></td><td>European only: it sees the law of $S_T$, not the path (<a href="exotics.html#what-works">Price 02: Exotics</a>)</td></tr></tbody></table></div>
-<h3>Where it breaks</h3>
-<p>The <em>The trap</em> and <em>Convergence</em> charts above show both cases.</p>
-<details class="derivation"><summary>Why it breaks</summary><p><em>The trap.</em> Heston's original characteristic function is algebraically equal to the corrected one, but it evaluates a complex logarithm whose argument winds around zero as $u$ and $T$ grow. Numerical libraries return the principal branch, which jumps by $2\pi i$ each time the argument crosses the negative real axis, and the price jumps with it. At short maturities nothing happens; at long ones, with a high volatility of variance, the original form gives wrong prices, as the trap chart shows. The corrected form keeps the argument away from the cut.</p>
-<p><em>When COS needs many terms.</em> The exponential convergence of COS assumes a smooth density spread over the interval. At short maturities the density is a narrow peak, and with extreme parameters (the Feller condition badly violated, a high volatility of variance with a strongly negative correlation) it has fat, skewed tails: a hundred terms are then not enough, and the short, far out-of-the-money cells of the implied volatility surface go wrong first. Raising $N$ fixes it, at a cost linear in $N$.</p></details>
-<h3>Going further</h3>
-<details class="derivation"><summary>In practice</summary><p>Fourier methods are the standard engine for calibrating stochastic-volatility and jump models: a calibration prices thousands of vanillas at every iteration of the optimiser, and COS or Carr-Madan (which uses the fast Fourier transform to price a whole strip of strikes at once) do it in milliseconds. Once a model is calibrated, exotics under it are priced by Monte Carlo or finite differences. Fourier methods see only the law of $S_T$, so they do not price path-dependent payoffs directly.</p></details>
-</section>
-
-<p class="page-nav"><a href="exotics.html">Next: Price 02: Exotics →</a></p>
-  </main>
-</div>
-<script type="module" src="../assets/js/price.js"></script>
+<main class="container">
+  <div class="page-head">
+    <div class="num">03</div>
+    <h1>Price</h1>
+    <p>One option, every method: closed form, trees, PDEs, Monte Carlo and Fourier, then barriers and Asians.</p>
+    <span class="tag live">live</span>
+  </div>
+  <p class="muted small">Chapters</p>
+  <ol class="chapters">
+    <li><span class="n">01</span><div><a href="vanillas.html">Theory and vanillas</a> <span class="tag live">live</span>
+      <ol class="steps">
+        <li><a href="vanillas.html#overview">Overview</a></li>
+        <li><a href="vanillas.html#pde">The Black-Scholes PDE</a></li>
+        <li><a href="vanillas.html#finite-differences">Finite differences</a></li>
+        <li><a href="vanillas.html#risk-neutral">Risk-neutral pricing</a></li>
+        <li><a href="vanillas.html#trees">Binomial trees</a></li>
+        <li><a href="vanillas.html#monte-carlo">Monte Carlo</a></li>
+        <li><a href="vanillas.html#mc-greeks">Greeks by simulation</a></li>
+        <li><a href="vanillas.html#fourier">Fourier and Heston</a></li>
+      </ol></div></li>
+    <li><span class="n">02</span><div><a href="exotics.html">Exotics</a> <span class="tag live">live</span>
+      <ol class="steps">
+        <li><a href="exotics.html#what-works">What works where</a></li>
+        <li><a href="exotics.html#barriers">Barrier options</a></li>
+        <li><a href="exotics.html#asians">Asian options</a></li>
+        <li><a href="exotics.html#in-practice">In practice</a></li>
+      </ol></div></li>
+  </ol>
+</main>
+<script type="module">
+  import { injectHeader } from '../assets/js/ui.js';
+  injectHeader();
+</script>
 </body>
 </html>

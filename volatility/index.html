@@ -8,7 +8,6 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/greeklab.css">
-<link rel="stylesheet" href="../assets/css/vol.css">
 </head>
 <body>
 <main class="container">
@@ -19,8 +18,19 @@
     <span class="tag live">live</span>
   </div>
   <p class="muted small">Chapters</p>
-  <ol class="chapters vol-chapters">
-    <li><span class="n">01</span><span><a href="box-spreads.html">Recovering many objects from box spreads</a> <span class="tag live">live</span></span></li>
+  <ol class="chapters">
+    <li><span class="n">01</span><div><a href="box-spreads.html">Recovering many objects from box spreads</a> <span class="tag live">live</span>
+      <ol class="steps">
+        <li><a href="box-spreads.html#build-the-fixed-payment">Build the fixed payment</a></li>
+        <li><a href="box-spreads.html#extract-the-discount-factor-and-forward">Extract the discount factor and forward</a></li>
+        <li><a href="box-spreads.html#read-the-same-chain-as-a-lender-a-borrower-and-an-equity-trader">Another way to see the option chain</a></li>
+        <li><a href="box-spreads.html#what-net-carry-says-about-basket-funding-and-dividends">What net carry shows us about basket funding and dividends</a></li>
+        <li><a href="box-spreads.html#from-quotes-to-a-strike-pair">From quotes to a strike pair</a></li>
+        <li><a href="box-spreads.html#estimate-the-rate-and-the-range-the-chain-supports">Estimate the rate and the range the chain supports</a></li>
+        <li><a href="box-spreads.html#compare-indices-and-maturities">Compare indices and maturities</a></li>
+        <li><a href="box-spreads.html#on-greeklab-data">On GreekLab's data</a></li>
+        <li><a href="box-spreads.html#additional-resource">Additional resource</a></li>
+      </ol></div></li>
     <li><span class="n">02</span><div><a href="surface.html">Build a volatility surface from scratch</a> <span class="tag live">live</span>
       <ol class="steps">
         <li><a href="surface.html#raw">The raw quotes</a></li>

@@ -22,6 +22,15 @@
 ## Data
 - No raw market data in the repo or on the site: no file of quotes (bid, ask, sizes) from Databento. Derived results are fine (implied vols, fits, grids, statistics). At most 10 rows of real quotes may appear as an example.
 
+## Sections
+- Two kinds of section landing. Catalogue sections (Vanillas, Exotics): cards. Chapter sections (Price,
+  Trade, Volatility): page head (number, title, one sentence, tag), "Chapters", then each chapter linked
+  with its sub-sections linked to their anchors in two columns (ol.chapters, .steps in greeklab.css).
+- Chapters: Price 01 Theory and vanillas (price/vanillas.html), 02 Exotics (price/exotics.html); Trade 01
+  The guide (trade/guide.html), 02 Kernel density estimation of option PnL (trade/pnl-distribution.html);
+  Volatility 01 box spreads, 02 the surface. Every chapter page: breadcrumb Section / Chapter, and the
+  chapter navigation at the bottom (prev · 01 02 · next, Back to Section).
+
 ## Strategy pages
 - Sections: 00 Basics, 01 Vanillas (40 pages: calls, puts and the strategies built from
   them), 02 Exotics (24 pages: four digitals, four Asians, twelve barriers, four structured
@@ -94,15 +103,15 @@
 - Tables: fixed layout, shared widths per kind; math-only columns centered.
 
 ## Trade page
-- trade/index.html is the guide (trade-guide.js, trade-guide.css): six steps, one decision each (underlying,
+- trade/guide.html is the guide (trade-guide.js, trade-guide.css): six steps, one decision each (underlying,
   period, goal and structure, expiry, strike, how it is run), every choice with its Sharpe bar computed live
   (★ on the best, with hindsight), then the result. Its twelve structures are templates in
   trade-strategies.js (guideStrategy, guideOf); every run in a Web Worker (backtest-worker.js) with a cache.
-- trade/ holds the guide and Isabella Lai's KDE note (trade/pnl-distribution.html), linked from the guide's
-  header. Engine assets/js/backtest.js (pure, no DOM); the goals, templates, search grid and rulebook in
+- trade/ holds the Trade landing (index.html), the guide (chapter 01) and Isabella Lai's KDE note
+  (trade/pnl-distribution.html, chapter 02), also linked from the guide's header. Engine assets/js/backtest.js (pure, no DOM); the goals, templates, search grid and rulebook in
   assets/js/trade-strategies.js (pure).
 - A vanilla page shows "Backtest on SPX →" only when a guide template runs its strategy: the slug-to-query
-  map BACKTEST in strategy.js (11 pages), checked in tests/bs.test.mjs against CATALOGUE and TEMPLATES.
+  map BACKTEST in strategy.js (11 pages, links to ../trade/guide.html?<query>), checked in tests/bs.test.mjs against CATALOGUE and TEMPLATES.
 - Data: one implied-vol surface per day (scripts/trade/build_surface.py) in _gen/trade/, with
   the implied dividend yield q in its meta; T-bills from FRED DTB3 (_gen/trade/tbill.json);
   the search outputs (scripts/trade/search.mjs). Raw OPRA quotes stay in ../greeklab-data,

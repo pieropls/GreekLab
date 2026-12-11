@@ -60,7 +60,7 @@ function searchName({ family, map }) {
 }
 
 // ---------------------------------------------------------------------------
-// The guide (trade/index.html): five goals, twelve structures. A structure is a template:
+// The guide (trade/guide.html): five goals, twelve structures. A structure is a template:
 // its legs from the step-5 choice, its choices (default first), the step-4 expiries it
 // offers, its step-6 defaults. The guide's state {t, e, k, r, x, h} (structure, expiry,
 // strike choice, schedule, size, hedge) gives a strategy object (guideStrategy); every

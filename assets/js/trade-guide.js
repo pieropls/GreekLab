@@ -1,4 +1,4 @@
-// The guided Trade page (trade/index.html): six decisions, one at a time (the underlying,
+// The Trade guide (trade/guide.html): six decisions, one at a time (the underlying,
 // the period, what the position should do and its structure, the expiry, the strike, how it
 // is run), each choice showing its effect on the chosen underlying and period, then the
 // result. The runs happen in a Web Worker (backtest-worker.js) with a cache, so the many
@@ -991,6 +991,7 @@ async function loadUnderlying() {
 
 async function start() {
   injectHeader();
+  const hash = location.hash; // read before writeURL replaces the URL
   readURL();
   try {
     await loadUnderlying();
@@ -1003,9 +1004,18 @@ async function start() {
   }
   stripMount(q1('[data-mount="strip"]'));
   stepMount(q1('[data-mount="step"]'));
-  if (state.results) showResults(false);
+  if (state.results || hash === '#results') showResults(false);
   else openStep(1, false);
   syncStrip();
+  // Links from the Trade landing and the header menu: #step-1 … #step-6 open that step,
+  // #results the result (writeURL drops the hash, so the same link works again).
+  const jump = (h) => {
+    const m = /^#step-([1-6])$/.exec(h);
+    if (m) openStep(+m[1]);
+    else if (h === '#results') showResults(true);
+  };
+  jump(hash);
+  addEventListener('hashchange', () => jump(location.hash));
 }
 start();
 

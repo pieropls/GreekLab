@@ -1,5 +1,5 @@
-// The Price page, page 2 (price/exotics.html): barrier and Asian options. The model bar
-// (case, S, K, T, sigma, r) is page 1's, without the product chips; each section has its own
+// Price, chapter 02 (price/exotics.html): barrier and Asian options. The model bar
+// (case, S, K, T, sigma, r) is chapter 01's, without the product chips; each section has its own
 // product chips. Specification: price-exotics-spec.md 5. Shared parts (bar, tiers, worker
 // client, line chart, surfaces) come from price.js; engines from price-pde.js, price-tree.js,
 // price-mc.js; heavy jobs run in price-worker.js; references in _gen/price/exotics-reference.json.
@@ -63,11 +63,11 @@ const WW_ROWS = [
 ];
 const WW_COLS = [['call', 'European call'], ['american', 'American put'], ['down', 'Down-and-out call'], ['up', 'Up-and-out call'], ['geometric', 'Geometric Asian'], ['arithmetic', 'Arithmetic Asian']];
 const MC_ROWS = new Set(['mc', 'bridge', 'control']);
-// Where each cell is demonstrated: a page 1 section, or a panel of this page.
+// Where each cell is demonstrated: a section of chapter 01 (vanillas.html), or a panel of this page.
 const WW_TARGET = {
-  pde: { call: 'index.html#finite-differences', american: 'index.html#finite-differences', down: 'barriers-surfaces', up: 'barriers-gamma', arithmetic: 'asians-trees' },
-  tree: { call: 'index.html#trees', american: 'index.html#trees', down: 'barriers-zigzag', up: 'barriers-zigzag', arithmetic: 'asians-trees' },
-  mc: { call: 'index.html#monte-carlo', american: 'index.html#monte-carlo', down: 'barriers-bridge', up: 'barriers-bridge', geometric: 'asians-geometric', arithmetic: 'asians-mc' },
+  pde: { call: 'vanillas.html#finite-differences', american: 'vanillas.html#finite-differences', down: 'barriers-surfaces', up: 'barriers-gamma', arithmetic: 'asians-trees' },
+  tree: { call: 'vanillas.html#trees', american: 'vanillas.html#trees', down: 'barriers-zigzag', up: 'barriers-zigzag', arithmetic: 'asians-trees' },
+  mc: { call: 'vanillas.html#monte-carlo', american: 'vanillas.html#monte-carlo', down: 'barriers-bridge', up: 'barriers-bridge', geometric: 'asians-geometric', arithmetic: 'asians-mc' },
   bridge: { down: 'barriers-bridge', up: 'barriers-bridge' },
   control: { arithmetic: 'asians-mc' },
   tw: { arithmetic: 'asians-tw' },
@@ -105,7 +105,7 @@ function whatWorksSection() {
   }
   wrap.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-target]');
-    if (!a || a.dataset.target.includes('#')) return; // page 1 links navigate
+    if (!a || a.dataset.target.includes('#')) return; // chapter 01 links navigate
     e.preventDefault();
     const t = mountOf(a.dataset.target);
     revealPanel(t);

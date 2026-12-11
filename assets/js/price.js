@@ -1,4 +1,4 @@
-// The Price page, page 1 (price/index.html): one option priced by every method, always next to
+// Price, chapter 01 (price/vanillas.html): one option priced by every method, always next to
 // a reference. The model bar (product, case, S, K, T, sigma, r) drives every section; each
 // section's own controls hold only the parameters of its method. Specification:
 // price-spec.md 6. Engines: price-pde.js, price-tree.js, price-mc.js, price-fourier.js (pure);

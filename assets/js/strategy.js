@@ -158,7 +158,7 @@ function render() {
   // A vanilla page with a matching Trade guide template links to that template's result,
   // at the right end of the row (BACKTEST).
   const query = entry.section === 'vanillas' && BACKTEST[entry.slug];
-  const backtest = query ? `<a class="crumb-side" href="../trade/index.html?${query}">Backtest on ${UNDERLYINGS.find((u) => u.live).label} →</a>` : '';
+  const backtest = query ? `<a class="crumb-side" href="../trade/guide.html?${query}">Backtest on ${UNDERLYINGS.find((u) => u.live).label} →</a>` : '';
   head.appendChild(el('nav', 'crumbs', `${backtest}<a href="./">${SECTION_NAMES[entry.section]}</a> / <a href="${entry.slug}.html" aria-current="page">${entry.name}</a>`));
   head.append(el('h1', null, entry.name), el('div', 'tags', tagsHTML(entry)));
   // A barrier's regime tag follows the controls.

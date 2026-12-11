@@ -1,4 +1,4 @@
-// The Trade guide's engine thread (trade/index.html): the backtest engine (backtest.js) runs
+// The Trade guide's engine thread (trade/guide.html): the backtest engine (backtest.js) runs
 // here, so the guide's many small runs never freeze the page. Each underlying's surface is
 // loaded once, with the T-bills; every result is cached under its request (the operation,
 // the underlying and the strategy object), so going back to a choice costs nothing.

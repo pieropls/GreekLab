@@ -4,37 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade · GreekLab</title>
-<meta name="description" content="Learn how a desk sets up a systematic option strategy, one decision at a time, and test it on real option prices.">
+<meta name="description" content="Set up a systematic option strategy one step at a time, the way a desk does, test it on real option prices, and read its P&amp;amp;L as a distribution.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23111'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%23FAFAF8' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="../assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../assets/css/greeklab.css">
-<link rel="stylesheet" href="../assets/css/notes.css">
-<link rel="stylesheet" href="../assets/css/trade-guide.css">
-<script defer src="../vendor/katex/katex.min.js"></script>
-<script defer src="../vendor/katex/contrib/auto-render.min.js"></script>
-<script defer src="../vendor/d3/d3.min.js"></script>
-<script defer src="../assets/js/stall.js"></script>
 </head>
 <body>
-<!-- The guided Trade page: six steps (underlying, period, goal and structure, expiry,
-     strike, how it is run), then the result. Rendered by assets/js/trade-guide.js; the runs
-     in a Web Worker (assets/js/backtest-worker.js, engine assets/js/backtest.js); the twelve
-     structures in assets/js/trade-strategies.js. The header links to Isabella Lai's note on
-     the P&L of one trade, trade/pnl-distribution.html. -->
-<div class="container">
-  <main class="doc-main guide trade">
-    <header class="strat-head g-head">
-      <h1>Trade</h1>
-      <p class="lede">Learn how a desk sets up a systematic option strategy, one decision at a time, and test it on real option prices.</p>
-      <a class="g-note" href="pnl-distribution.html">Note: Kernel density estimation of option PnL →</a>
-    </header>
-    <div class="g-strip" data-mount="strip"></div>
-    <p class="muted trade-loading" data-loading>Loading the SPX surface…</p>
-    <section class="g-step" data-mount="step" hidden></section>
-    <section class="g-results" id="results" data-mount="results" hidden></section>
-  </main>
-</div>
-<script type="module" src="../assets/js/trade-guide.js"></script>
+<main class="container">
+  <div class="page-head">
+    <div class="num">04</div>
+    <h1>Trade</h1>
+    <p>Set up a systematic option strategy one step at a time, the way a desk does, test it on real option prices, and read its P&amp;L as a distribution.</p>
+    <span class="tag live">live</span>
+  </div>
+  <p class="muted small">Chapters</p>
+  <ol class="chapters">
+    <li><span class="n">01</span><div><a href="guide.html">The guide</a> <span class="tag live">live</span>
+      <ol class="steps">
+        <li><a href="guide.html#step-1">Choose the underlying</a></li>
+        <li><a href="guide.html#step-2">Choose the period</a></li>
+        <li><a href="guide.html#step-3">What do you want the position to do?</a></li>
+        <li><a href="guide.html#step-4">Choose the expiry</a></li>
+        <li><a href="guide.html#step-5">Choose the strike</a></li>
+        <li><a href="guide.html#step-6">Choose how you run it</a></li>
+        <li><a href="guide.html#results">The result</a></li>
+      </ol></div></li>
+    <li><span class="n">02</span><div><a href="pnl-distribution.html">Kernel density estimation of option PnL</a> <span class="tag live">live</span>
+      <ol class="steps">
+        <li><a href="pnl-distribution.html#observations">Observations</a></li>
+        <li><a href="pnl-distribution.html#three-displays-of-one-trade">Three displays of one trade</a></li>
+        <li><a href="pnl-distribution.html#the-kernel-density-estimate">The kernel density estimate</a></li>
+        <li><a href="pnl-distribution.html#tail-probability-and-shortfall">Tail probability and shortfall</a></li>
+        <li><a href="pnl-distribution.html#changing-scenario-probabilities">Changing scenario probabilities</a></li>
+        <li><a href="pnl-distribution.html#dependence-between-entries">Dependence between entries</a></li>
+        <li><a href="pnl-distribution.html#point-masses-at-settlement">Point masses at settlement</a></li>
+        <li><a href="pnl-distribution.html#on-greeklab-data">On GreekLab's data</a></li>
+        <li><a href="pnl-distribution.html#additional-resource">Additional resource</a></li>
+      </ol></div></li>
+  </ol>
+</main>
+<script type="module">
+  import { injectHeader } from '../assets/js/ui.js';
+  injectHeader();
+</script>
 </body>
 </html>

@@ -335,6 +335,8 @@ section('catalogue: two sections, 8 + 4 groups, unique slugs, valid tags, Long C
   const src = readFileSync(new URL('../assets/js/strategy.js', import.meta.url), 'utf8');
   const map = [...(src.match(/const BACKTEST = \{([\s\S]*?)\};/) || ['', ''])[1].matchAll(/'([a-z-]+)': '([^']+)'/g)].map((m) => [m[1], new URLSearchParams(m[2])]);
   check('backtest links: 11 vanilla pages', map.length === 11, String(map.length));
+  // Batch 14: the guide moved to trade/guide.html (trade/index.html is the Trade landing).
+  check('backtest links open trade/guide.html', src.includes('href="../trade/guide.html?${query}"') && existsSync(new URL('../trade/guide.html', import.meta.url)));
   for (const [slug, q] of map) {
     check(`backtest link ${slug}: a vanilla page of the catalogue`, CATALOGUE.some((e) => e.slug === slug && e.section === 'vanillas'));
     check(`backtest link ${slug}: t=${q.get('t')} is a guide template`, TEMPLATES.some((T) => T.id === q.get('t')));
@@ -1768,6 +1770,13 @@ section('links: internal href and src resolve, relative to the page', () => {
       const url = new URL(raw, new URL(page, root));
       const target = new URL(url.pathname, url);
       check(`${page}: ${raw} resolves`, exists(target), target.pathname);
+      // Batch 14: an anchor names an id of its page (the guide's #step-1 … #step-6 and #results
+      // are opened by trade-guide.js; Greek pages and JS-built anchors are not static).
+      const frag = url.hash.slice(1);
+      if (frag && target.pathname.endsWith('.html') && exists(target)) {
+        const guide = target.pathname.endsWith('/trade/guide.html') && /^(step-[1-6]|results)$/.test(frag);
+        check(`${page}: ${raw} anchor exists`, guide || readFileSync(target, 'utf8').includes(`id="${frag}"`), frag);
+      }
       const s = url.searchParams.get('s');
       if (url.pathname.endsWith('/greek.html') && s) check(`${page}: ${raw} names a live page of its section`, live.has(`${url.pathname.split('/').at(-2)}/${s}`));
       n++;

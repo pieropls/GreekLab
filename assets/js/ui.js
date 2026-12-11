@@ -15,7 +15,7 @@ const SECTIONS = [
 // opens a small menu of its pages. Written as objects so that the header test of
 // tests/bs.test.mjs, which reads the [slug, Name] pairs above, sees the six sections only.
 const SUBPAGES = {
-  price: [{ href: 'price/', label: 'Price 01: Theory and Vanillas' }, { href: 'price/exotics.html', label: 'Price 02: Exotics' }],
+  price: [{ href: 'price/vanillas.html', label: 'Price 01: Theory and Vanillas' }, { href: 'price/exotics.html', label: 'Price 02: Exotics' }],
 };
 
 export const DAYS_PER_YEAR = 365;
